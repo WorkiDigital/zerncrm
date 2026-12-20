@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useUsageSummary } from '@/hooks/useUsage';
 import { formatCount, type UsageLevel } from '@/lib/usage';
 import { cn } from '@/lib/utils';
@@ -63,5 +64,26 @@ export function UsageDot() {
         LEVEL_BAR[s.level],
       )}
     />
+  );
+}
+
+/** Versão compacta para a barra do topo no computador: leva à seção Consumo de Resultados. */
+export function UsagePill({ className }: { className?: string }) {
+  const s = useUsageSummary();
+  if (!s) return null;
+  return (
+    <Link
+      href="/resultados#consumo"
+      title="Mensagens enviadas no mês contra o limite grátis da Zernio"
+      className={cn('flex h-9 w-36 flex-col justify-center gap-1.5 rounded-md px-2 hover:bg-accent', className)}
+    >
+      <span className="flex items-baseline justify-between gap-2 text-[11px] leading-none">
+        <span className="text-muted-foreground">Enviadas</span>
+        <span className={cn('font-medium tabular-nums', LEVEL_TEXT[s.level])}>
+          {formatCount(s.total)}/{formatCount(s.usage.settings.monthly_allowance)}
+        </span>
+      </span>
+      <ProgressBar pct={s.pct} level={s.level} className="h-1.5" />
+    </Link>
   );
 }

@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { BarChart3, Inbox, KanbanSquare, SlidersHorizontal, Users } from 'lucide-react';
+import { BarChart3, Inbox, KanbanSquare, LogOut, Settings, SlidersHorizontal, Users } from 'lucide-react';
 import { AppMenu } from '@/components/app-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { UsagePill } from '@/components/usage/usage-meter';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/hooks/useCrm';
 import { cn } from '@/lib/utils';
 
-type Page = 'inbox' | 'pipeline' | 'results' | 'funnel' | 'team';
+type Page = 'inbox' | 'pipeline' | 'results' | 'funnel' | 'team' | 'settings';
 
 const TITLES: Record<Page, string> = {
   inbox: 'Conversas',
@@ -16,6 +17,7 @@ const TITLES: Record<Page, string> = {
   results: 'Resultados',
   funnel: 'Configurar funil',
   team: 'Equipe',
+  settings: 'Conta de WhatsApp',
 };
 
 export function CrmNav({ active, children }: { active: Page; children?: React.ReactNode }) {
@@ -46,23 +48,37 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
         </Link>
       </Button>
       {me?.role === 'admin' && (
-        <Button variant="ghost" size="sm" asChild className={cn(link('funnel'), 'hidden md:inline-flex')}>
+        <Button variant="ghost" size="sm" asChild className={cn(link('funnel'), 'hidden lg:inline-flex')}>
           <Link href="/settings/funil">
             <SlidersHorizontal /> Funil
           </Link>
         </Button>
       )}
       {me?.role === 'admin' && (
-        <Button variant="ghost" size="sm" asChild className={cn(link('team'), 'hidden md:inline-flex')}>
+        <Button variant="ghost" size="sm" asChild className={cn(link('team'), 'hidden lg:inline-flex')}>
           <Link href="/team">
             <Users /> Equipe
           </Link>
         </Button>
       )}
+      <Button variant="ghost" size="sm" asChild className={cn(link('settings'), 'hidden lg:inline-flex')}>
+        <Link href="/settings">
+          <Settings /> WhatsApp
+        </Link>
+      </Button>
       <div className="ml-auto flex items-center gap-1">
         {children}
+        <UsagePill className="hidden xl:flex" />
         <ThemeToggle />
-        <AppMenu />
+        <form action="/auth/signout" method="post" className="hidden lg:block">
+          <Button type="submit" variant="ghost" size="icon" aria-label="Sair" title="Sair">
+            <LogOut className="size-4" />
+          </Button>
+        </form>
+        {/* No computador largo tudo já está na barra; o menu fica para telas menores. */}
+        <div className="lg:hidden">
+          <AppMenu />
+        </div>
       </div>
     </header>
   );
