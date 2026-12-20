@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilterCount, campaignOptions, EMPTY_FILTERS, leadMatches, NO_CAMPAIGN } from '../crm-filters';
+import { activeFilterCount, campaignOptions, EMPTY_FILTERS, leadMatches, NO_CAMPAIGN, type LeadFilters } from '../crm-filters';
 import type { Lead } from '../crm-types';
 
 const now = new Date('2026-01-10T12:00:00');
@@ -96,5 +96,19 @@ describe('helpers', () => {
   it('lists distinct campaigns alphabetically', () => {
     const list = campaignOptions([lead(), lead({ id: 'l2', source: { campaignName: 'Alfa' } }), lead({ id: 'l3', source: {} })]);
     expect(list).toEqual(['Alfa', 'Camp A']);
+  });
+
+  it('filters by radar only in open stages', () => {
+    const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+    const waiting = lead({ last_direction: 'incoming', last_message_at: hoursAgo(3) });
+    const fresh = lead({ last_direction: 'incoming', last_message_at: hoursAgo(0.2) });
+    const cooling = lead({ last_direction: 'outgoing', last_message_at: hoursAgo(72) });
+    const f = (radar: LeadFilters['radar']) => ({ ...EMPTY_FILTERS, radar });
+    expect(leadMatches(waiting, f('waiting'), ctx())).toBe(true);
+    expect(leadMatches(fresh, f('waiting'), ctx())).toBe(false);
+    expect(leadMatches(cooling, f('cooling'), ctx())).toBe(true);
+    expect(leadMatches(cooling, f('waiting'), ctx())).toBe(false);
+    expect(leadMatches(lead({ ...waiting, stage_id: 'won1' }), f('waiting'), ctx())).toBe(false);
+    expect(activeFilterCount(f('late'))).toBe(1);
   });
 });

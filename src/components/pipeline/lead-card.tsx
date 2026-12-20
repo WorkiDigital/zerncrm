@@ -15,6 +15,7 @@ import { formatPhonePretty } from '@/lib/format';
 import { pickFormHighlights } from '@/lib/lead-form';
 import { FreeWindowBadge } from '@/components/pipeline/free-window-badge';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
+import { RadarBadge } from '@/components/pipeline/radar-badge';
 import { TagChip } from '@/components/pipeline/lead-tags';
 import { cn } from '@/lib/utils';
 
@@ -98,7 +99,8 @@ export function LeadCard({
         </p>
       )}
       {open && (
-        <div>
+        <div className="flex flex-wrap gap-1">
+          <RadarBadge lead={lead} />
           <FreeWindowBadge lead={lead} />
         </div>
       )}

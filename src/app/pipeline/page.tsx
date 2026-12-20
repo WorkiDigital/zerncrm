@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { FilterBar } from '@/components/pipeline/filter-bar';
 import { LeadCard } from '@/components/pipeline/lead-card';
 import { LeadPanel } from '@/components/pipeline/lead-panel';
+import { RadarStrip } from '@/components/pipeline/radar-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLeads, useLeadSync, useStages, useTags, useTagsByLead, useTeam } from '@/hooks/useCrm';
@@ -13,6 +14,7 @@ import { useStageMove } from '@/hooks/useStageMove';
 import { formatBRL } from '@/lib/crm-format';
 import { campaignOptions, EMPTY_FILTERS, leadMatches, type LeadFilters } from '@/lib/crm-filters';
 import type { Lead } from '@/lib/crm-types';
+import { radarCounts } from '@/lib/radar';
 import { cn } from '@/lib/utils';
 
 export default function PipelinePage() {
@@ -28,13 +30,21 @@ export default function PipelinePage() {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<string | null>(null);
 
+  // O Radar depende da hora: reavalia a cada minuto sem precisar de mensagem nova.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const openStageIds = useMemo(
+    () => new Set((stages.data ?? []).filter((s) => s.kind === 'open').map((s) => s.id)),
+    [stages.data],
+  );
   const visible = useMemo(() => {
-    const ctx = {
-      tagsByLead,
-      openStageIds: new Set((stages.data ?? []).filter((s) => s.kind === 'open').map((s) => s.id)),
-    };
+    const ctx = { tagsByLead, openStageIds, now };
     return (leads.data ?? []).filter((l) => leadMatches(l, filters, ctx));
-  }, [leads.data, stages.data, filters, tagsByLead]);
+  }, [leads.data, openStageIds, filters, tagsByLead, now]);
+  const radar = useMemo(() => radarCounts(leads.data ?? [], openStageIds, now), [leads.data, openStageIds, now]);
   const campaigns = useMemo(() => campaignOptions(leads.data ?? []), [leads.data]);
   const byStage = useMemo(() => {
     const map = new Map<string, Lead[]>();
@@ -79,6 +89,8 @@ export default function PipelinePage() {
         shown={visible.length}
         total={leads.data?.length ?? 0}
       />
+
+      <RadarStrip counts={radar} value={filters.radar} onChange={(radar) => setFilters({ ...filters, radar })} />
 
       {(leads.error || stages.error) && (
         <p role="alert" className="border-b border-[var(--chat-border)] p-3 text-sm text-destructive">
