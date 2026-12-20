@@ -479,4 +479,15 @@ describe('evento da etapa por caminho', () => {
     expect(stageMetaSummary(stages[1])).toBe('Form: Qualificado · WhatsApp: Qualificado');
     expect(stageMetaSummary(stages[2])).toBe('WhatsApp: Checkout');
   });
+
+  it('"Lead enviado" só existe no WhatsApp e sai pela etapa do Novo lead', () => {
+    const rows = [{ id: 'novo', meta_event: 'QualifiedLead', meta_event_whatsapp: 'LeadSubmitted' }];
+    expect(stageEventsFor(rows, 'whatsapp').get('novo')).toBe('LeadSubmitted');
+    const asForm = stageEventsFor([{ id: 'novo', meta_event: 'LeadSubmitted' }], 'lead_form');
+    expect(asForm.size).toBe(0);
+    const lead = { id: 'L1', stage_id: 'novo', stage_changed_at: hoursAgo(2), deal_value: null, meta_lead_id: null, ctwa_captured_at: hoursAgo(2) };
+    const r = planEnqueue([lead], stageEventsFor(rows, 'whatsapp'), [], new Set(), false, NOW, 'whatsapp');
+    expect(r.map((e) => e.event_name)).toEqual(['LeadSubmitted']);
+    expect(r[0].event_id).toBe('zerncrm:wa:L1:LeadSubmitted');
+  });
 });

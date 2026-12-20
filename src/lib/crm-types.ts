@@ -11,7 +11,7 @@ export interface PipelineStage {
   /** Evento enviado à Meta pelo caminho do formulário quando o lead chega aqui (nulo = nenhum). */
   meta_event: 'QualifiedLead' | 'Purchase' | null;
   /** Mesmo, pelo caminho do WhatsApp (clique no anúncio). Pode ser diferente do formulário. */
-  meta_event_whatsapp?: 'QualifiedLead' | 'InitiateCheckout' | 'Purchase' | null;
+  meta_event_whatsapp?: 'LeadSubmitted' | 'QualifiedLead' | 'InitiateCheckout' | 'Purchase' | null;
 }
 
 export type StageKind = 'open' | 'won' | 'lost';

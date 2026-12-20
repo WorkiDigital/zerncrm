@@ -13,6 +13,7 @@ import { CHANNEL_EVENTS, coverage, MIN_COVERAGE_PCT, type MetaChannel, type Meta
 import { cn } from '@/lib/utils';
 
 const EVENT_LABEL: Record<MetaEventName, string> = {
+  LeadSubmitted: 'Lead enviado',
   QualifiedLead: 'Lead qualificado',
   InitiateCheckout: 'Início de checkout',
   Purchase: 'Compra',
@@ -53,7 +54,7 @@ function Health({ o, showWhatsApp }: { o: MetaOverview; showWhatsApp: boolean })
       value: String(count(o, e, 'sent', false, 'lead_form')),
     })),
     ...(showWhatsApp
-      ? (['QualifiedLead', 'InitiateCheckout', 'Purchase'] as const).map((e) => ({
+      ? (['LeadSubmitted', 'QualifiedLead', 'InitiateCheckout', 'Purchase'] as const).map((e) => ({
           label: `${EVENT_LABEL[e]} enviados (WhatsApp)`,
           value: String(count(o, e, 'sent', false, 'whatsapp')),
         }))

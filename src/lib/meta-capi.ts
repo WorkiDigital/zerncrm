@@ -16,14 +16,14 @@
  * A Meta não aceita "Schedule" nesse segundo caminho: agendamento vai como QualifiedLead.
  */
 
-export type MetaEventName = 'QualifiedLead' | 'InitiateCheckout' | 'Purchase';
-export const META_EVENTS: MetaEventName[] = ['QualifiedLead', 'InitiateCheckout', 'Purchase'];
+export type MetaEventName = 'LeadSubmitted' | 'QualifiedLead' | 'InitiateCheckout' | 'Purchase';
+export const META_EVENTS: MetaEventName[] = ['LeadSubmitted', 'QualifiedLead', 'InitiateCheckout', 'Purchase'];
 
 export type MetaChannel = 'lead_form' | 'whatsapp';
-/** O que cada caminho aceita. InitiateCheckout só existe para conversa de WhatsApp. */
+/** O que cada caminho aceita. LeadSubmitted e InitiateCheckout só existem para conversa de WhatsApp. */
 export const CHANNEL_EVENTS: Record<MetaChannel, MetaEventName[]> = {
   lead_form: ['QualifiedLead', 'Purchase'],
-  whatsapp: ['QualifiedLead', 'InitiateCheckout', 'Purchase'],
+  whatsapp: ['LeadSubmitted', 'QualifiedLead', 'InitiateCheckout', 'Purchase'],
 };
 
 /** Etapa com o evento de cada caminho (formulário e WhatsApp). */
@@ -48,6 +48,7 @@ export function stageEventsFor(stages: StageEventRow[], channel: MetaChannel): M
 
 /** Nomes curtos dos eventos, para selos e listas. */
 export const EVENT_SHORT_LABEL: Record<MetaEventName, string> = {
+  LeadSubmitted: 'Lead',
   QualifiedLead: 'Qualificado',
   InitiateCheckout: 'Checkout',
   Purchase: 'Compra',
