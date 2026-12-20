@@ -7,6 +7,7 @@ import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { Empty, HBars, Columns, Panel, StatCard } from '@/components/results/charts';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { UsagePanel } from '@/components/usage/usage-panel';
 import { useLeads, useLeadSync, useMetrics, useStages, useTeam } from '@/hooks/useCrm';
 import { dueState, formatBRL, formatDueLabel } from '@/lib/crm-format';
 import {
@@ -405,6 +406,7 @@ export default function ResultsPage() {
             </>
           )}
           <LiveLists />
+          <UsagePanel />
         </div>
       </main>
     </div>

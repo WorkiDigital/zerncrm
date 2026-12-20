@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { activeFilterCount, EMPTY_FILTERS, NO_CAMPAIGN, type LeadFilters } from '@/lib/crm-filters';
 import type { Tag, TeamMember } from '@/lib/crm-types';
+import type { WindowFilter } from '@/lib/free-window';
 import { cn } from '@/lib/utils';
 
 function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -85,6 +86,17 @@ export function FilterBar({
             {c}
           </option>
         ))}
+      </select>
+      <select
+        aria-label="Janela grátis"
+        className={select}
+        value={filters.window}
+        onChange={(e) => set({ window: e.target.value as WindowFilter })}
+      >
+        <option value="">Janela grátis: todas</option>
+        <option value="open">Janela aberta</option>
+        <option value="closing">Fecha em 24 h</option>
+        <option value="awaiting">Responder em até 24 h</option>
       </select>
       <Toggle on={filters.waiting} onClick={() => set({ waiting: !filters.waiting })}>
         Aguardando resposta

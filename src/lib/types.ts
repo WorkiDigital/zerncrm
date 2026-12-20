@@ -36,6 +36,8 @@ export interface Message {
   senderName?: string;
   attachments?: Attachment[];
   metadata?: Record<string, unknown>;
+  /** Como a Zernio diz que a mensagem saiu (api, dashboard, automação...). */
+  sentVia?: string;
   deliveryStatus?: 'sent' | 'delivered' | 'read' | 'failed' | 'deleted';
   deliveryError?: { code?: string | number; title?: string; message?: string };
   isEdited?: boolean;

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { MessageCircle } from 'lucide-react';
+import { FreeWindowSection } from '@/components/pipeline/free-window-badge';
 import {
   DealSection,
   FormAnswersSection,
@@ -87,6 +88,7 @@ function PanelBody({
           </Button>
         )}
 
+        {stage?.kind === 'open' && <FreeWindowSection lead={lead} />}
         <TagsSection lead={lead} />
         <DealSection lead={lead} stage={stage} />
         <FormAnswersSection lead={lead} />

@@ -60,10 +60,37 @@ describe('leadMatches', () => {
   });
 });
 
+describe('free window filter', () => {
+  const H = 3_600_000;
+  const base = new Date('2026-01-10T12:00:00').getTime();
+  const iso = (hours: number) => new Date(base + hours * H).toISOString();
+  // Respondeu 10 h atrás: a janela de 7 dias fecha em 158 h (aberta, não está fechando).
+  const open = lead({ first_inbound_at: iso(-11), first_reply_at: iso(-10) });
+  // Respondeu 150 h atrás: faltam 18 h.
+  const closing = lead({ first_inbound_at: iso(-151), first_reply_at: iso(-150) });
+  const awaiting = lead({ first_inbound_at: iso(-3), first_reply_at: null });
+
+  it('matches open, closing and awaiting leads', () => {
+    expect(leadMatches(open, { ...EMPTY_FILTERS, window: 'open' }, ctx())).toBe(true);
+    expect(leadMatches(open, { ...EMPTY_FILTERS, window: 'closing' }, ctx())).toBe(false);
+    expect(leadMatches(closing, { ...EMPTY_FILTERS, window: 'closing' }, ctx())).toBe(true);
+    expect(leadMatches(awaiting, { ...EMPTY_FILTERS, window: 'awaiting' }, ctx())).toBe(true);
+    expect(leadMatches(awaiting, { ...EMPTY_FILTERS, window: 'open' }, ctx())).toBe(false);
+  });
+
+  it('ignores leads that did not come from an ad and leads already closed or lost', () => {
+    const organic = lead({ source: {}, first_inbound_at: iso(-11), first_reply_at: iso(-10) });
+    expect(leadMatches(organic, { ...EMPTY_FILTERS, window: 'open' }, ctx())).toBe(false);
+    const won = lead({ stage_id: 'won1', first_inbound_at: iso(-11), first_reply_at: iso(-10) });
+    expect(leadMatches(won, { ...EMPTY_FILTERS, window: 'open' }, ctx())).toBe(false);
+  });
+});
+
 describe('helpers', () => {
   it('counts active filters except the search text', () => {
     expect(activeFilterCount({ ...EMPTY_FILTERS, query: 'x' })).toBe(0);
     expect(activeFilterCount({ ...EMPTY_FILTERS, owner: 'u1', waiting: true, tagId: 't' })).toBe(3);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, window: 'open' })).toBe(1);
   });
 
   it('lists distinct campaigns alphabetically', () => {

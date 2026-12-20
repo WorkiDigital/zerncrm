@@ -20,6 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { UsageDot, UsageMeterRow } from '@/components/usage/usage-meter';
 import { useMe } from '@/hooks/useCrm';
 
 /** One menu with every area of the CRM, so the headers stay clean on small screens. */
@@ -30,8 +31,9 @@ export function AppMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Menu">
+        <Button variant="ghost" size="icon" aria-label="Menu" className="relative">
           <Menu className="size-4" />
+          <UsageDot />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
@@ -70,6 +72,12 @@ export function AppMenu() {
         <DropdownMenuItem asChild>
           <Link href="/settings">
             <Settings /> Conta de WhatsApp
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/resultados#consumo" className="flex-col items-stretch py-2">
+            <UsageMeterRow />
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

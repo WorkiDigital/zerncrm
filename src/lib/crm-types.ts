@@ -46,6 +46,7 @@ export interface Lead {
   engaged_at: string | null;
   last_direction: 'incoming' | 'outgoing' | null;
   messages_synced_at: string | null;
+  ledger_synced_at: string | null;
   created_at: string;
   updated_at: string;
 }

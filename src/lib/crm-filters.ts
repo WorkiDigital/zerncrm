@@ -1,5 +1,6 @@
 import type { Lead } from './crm-types';
 import { dueState } from './crm-format';
+import { freeWindow, matchesWindowFilter, type WindowFilter } from './free-window';
 
 export interface LeadFilters {
   query: string;
@@ -13,6 +14,8 @@ export interface LeadFilters {
   waiting: boolean;
   /** Next action is already late. */
   overdue: boolean;
+  /** Janela grátis da Meta: '' (qualquer), aberta, fechando em 24 h ou aguardando a 1ª resposta. */
+  window: WindowFilter;
 }
 
 export const NO_CAMPAIGN = '__none__';
@@ -24,6 +27,7 @@ export const EMPTY_FILTERS: LeadFilters = {
   campaign: '',
   waiting: false,
   overdue: false,
+  window: '',
 };
 
 export interface FilterContext {
@@ -58,6 +62,7 @@ export function leadMatches(lead: Lead, f: LeadFilters, ctx: FilterContext): boo
   const open = ctx.openStageIds.has(lead.stage_id);
   if (f.waiting && !(open && lead.last_direction === 'incoming')) return false;
   if (f.overdue && !(open && dueState(lead.next_action_at, ctx.now) === 'overdue')) return false;
+  if (f.window && !(open && matchesWindowFilter(freeWindow(lead, ctx.now), f.window))) return false;
   return true;
 }
 
@@ -68,7 +73,8 @@ export function activeFilterCount(f: LeadFilters): number {
     (f.tagId ? 1 : 0) +
     (f.campaign ? 1 : 0) +
     (f.waiting ? 1 : 0) +
-    (f.overdue ? 1 : 0)
+    (f.overdue ? 1 : 0) +
+    (f.window ? 1 : 0)
   );
 }
 

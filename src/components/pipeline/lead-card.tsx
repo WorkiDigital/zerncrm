@@ -13,6 +13,7 @@ import {
 import type { Lead, StageKind, Tag } from '@/lib/crm-types';
 import { formatPhonePretty } from '@/lib/format';
 import { pickFormHighlights } from '@/lib/lead-form';
+import { FreeWindowBadge } from '@/components/pipeline/free-window-badge';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { TagChip } from '@/components/pipeline/lead-tags';
 import { cn } from '@/lib/utils';
@@ -95,6 +96,11 @@ export function LeadCard({
           <Megaphone className="size-3 flex-none" />
           <span className="truncate">{lead.source.campaignName}</span>
         </p>
+      )}
+      {open && (
+        <div>
+          <FreeWindowBadge lead={lead} />
+        </div>
       )}
       {lead.deal_value !== null && (
         <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
