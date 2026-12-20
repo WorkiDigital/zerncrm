@@ -408,6 +408,13 @@ describe('classifyWhatsAppResponse', () => {
     expect(classifyWhatsAppResponse(422, { error: 'conversation has no captured ctwa_clid' }).kind).toBe('skipped');
     expect(classifyWhatsAppResponse(422, { error: 'account has no metaCapiDatasetId' }).kind).toBe('failed');
   });
+  it('chave da Zernio sem o grupo ads vira um aviso claro, sem repetir', () => {
+    const r = classifyWhatsAppResponse(403, {
+      error: "This API key has the 'ads' resource group disabled. POST /api/v1/whatsapp/conversions requires it.",
+    });
+    expect(r.kind).toBe('failed');
+    expect(r.kind === 'failed' && r.message).toContain('grupo "ads"');
+  });
   it('5xx e 429 repetem; 401 e 404 esperam a pessoa', () => {
     expect(classifyWhatsAppResponse(503, null).kind).toBe('retry');
     expect(classifyWhatsAppResponse(429, null).kind).toBe('retry');

@@ -328,6 +328,12 @@ export function classifyWhatsAppResponse(status: number, body: unknown): WhatsAp
   if (status === 422 && /ctwa_clid|click/i.test(text ?? '')) {
     return { kind: 'skipped', message: 'Conversa sem clique de anúncio (ctwa_clid)' };
   }
+  if (/resource group disabled/i.test(text ?? '')) {
+    return {
+      kind: 'failed',
+      message: 'A chave da Zernio (ZERNIO_API_KEY) está sem o grupo "ads". Ligue em Chaves de API no painel da Zernio.',
+    };
+  }
   const message = text ?? `Zernio respondeu ${status}`;
   return isTransientStatus(status) ? { kind: 'retry', message } : { kind: 'failed', message };
 }
