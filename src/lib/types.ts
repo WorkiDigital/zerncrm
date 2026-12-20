@@ -64,6 +64,15 @@ export interface Conversation {
   url?: string | null;
   contactBlocked?: boolean;
   metadata?: Record<string, unknown>;
+  /** Click-to-WhatsApp ad that started the conversation (when known). */
+  adAttribution?: {
+    adId?: string;
+    name?: string;
+    campaignId?: string;
+    campaignName?: string;
+    adSetId?: string;
+    adSetName?: string;
+  };
 }
 
 /** A conversation selected in the UI; conversations are only unique per account. */

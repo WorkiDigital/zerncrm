@@ -1,0 +1,240 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { apiFetch } from '@/lib/api-client';
+import type { Lead, LeadEvent, LeadNote, PipelineStage, TeamMember } from '@/lib/crm-types';
+import { createClient } from '@/lib/supabase/client';
+
+const SYNC_INTERVAL_MS = 60_000;
+const LEADS_REFRESH_MS = 20_000;
+
+export const crmKeys = {
+  stages: ['crm', 'stages'] as const,
+  leads: ['crm', 'leads'] as const,
+  team: ['crm', 'team'] as const,
+  me: ['crm', 'me'] as const,
+  notes: (leadId: string) => ['crm', 'notes', leadId] as const,
+  events: (leadId: string) => ['crm', 'events', leadId] as const,
+};
+
+function fail(error: { message: string } | null): asserts error is null {
+  if (error) throw new Error(error.message);
+}
+
+export function useStages() {
+  return useQuery({
+    queryKey: crmKeys.stages,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<PipelineStage[]> => {
+      const { data, error } = await createClient()
+        .from('pipeline_stages')
+        .select('*')
+        .order('position');
+      fail(error);
+      return (data ?? []) as PipelineStage[];
+    },
+  });
+}
+
+export function useLeads() {
+  return useQuery({
+    queryKey: crmKeys.leads,
+    refetchInterval: LEADS_REFRESH_MS,
+    queryFn: async (): Promise<Lead[]> => {
+      const supabase = createClient();
+      const all: Lead[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from('leads')
+          .select('*')
+          .order('last_message_at', { ascending: false, nullsFirst: false })
+          .range(from, from + 999);
+        fail(error);
+        all.push(...((data ?? []) as Lead[]));
+        if (!data || data.length < 1000) break;
+      }
+      return all;
+    },
+  });
+}
+
+/** Signed-in team member (role, approval) and the approved team, for owner pickers. */
+export function useTeam() {
+  return useQuery({
+    queryKey: crmKeys.team,
+    staleTime: 60_000,
+    queryFn: async (): Promise<TeamMember[]> => {
+      const { data, error } = await createClient()
+        .from('team_members')
+        .select('*')
+        .order('created_at');
+      fail(error);
+      return (data ?? []) as TeamMember[];
+    },
+  });
+}
+
+export function useMe() {
+  return useQuery({
+    queryKey: crmKeys.me,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const supabase = createClient();
+      const { data: userData } = await supabase.auth.getUser();
+      const user = userData.user;
+      if (!user) return null;
+      const { data, error } = await supabase
+        .from('team_members')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      fail(error);
+      return (data as TeamMember | null) ?? null;
+    },
+  });
+}
+
+/** Pulls new WhatsApp conversations from Zernio into the leads table. */
+export function useLeadSync() {
+  const queryClient = useQueryClient();
+  const [syncing, setSyncing] = useState(false);
+
+  const sync = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      setSyncing(true);
+      try {
+        const result = await apiFetch<{ created: number; updated: number; total: number }>(
+          '/api/leads/sync',
+          { method: 'POST' },
+        );
+        await queryClient.invalidateQueries({ queryKey: crmKeys.leads });
+        if (!opts?.silent) {
+          toast.success(
+            result.created > 0 ? `${result.created} novo(s) lead(s)` : 'Leads atualizados',
+          );
+        }
+      } catch (err) {
+        if (!opts?.silent) {
+          toast.error(err instanceof Error ? err.message : 'Falha ao sincronizar');
+        }
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [queryClient],
+  );
+
+  useEffect(() => {
+    void sync({ silent: true });
+    const id = setInterval(() => void sync({ silent: true }), SYNC_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [sync]);
+
+  return { sync, syncing };
+}
+
+export function useUpdateLead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Pick<Lead, 'stage_id' | 'owner_id'>> }) => {
+      const { error } = await createClient().from('leads').update(patch).eq('id', id);
+      fail(error);
+    },
+    onMutate: async ({ id, patch }) => {
+      await queryClient.cancelQueries({ queryKey: crmKeys.leads });
+      const previous = queryClient.getQueryData<Lead[]>(crmKeys.leads);
+      queryClient.setQueryData<Lead[]>(crmKeys.leads, (old) =>
+        old?.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+      );
+      return { previous };
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.previous) queryClient.setQueryData(crmKeys.leads, ctx.previous);
+      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar');
+    },
+    onSettled: (_d, _e, vars) => {
+      void queryClient.invalidateQueries({ queryKey: crmKeys.leads });
+      void queryClient.invalidateQueries({ queryKey: crmKeys.events(vars.id) });
+    },
+  });
+}
+
+export function useLeadNotes(leadId: string) {
+  return useQuery({
+    queryKey: crmKeys.notes(leadId),
+    queryFn: async (): Promise<LeadNote[]> => {
+      const { data, error } = await createClient()
+        .from('lead_notes')
+        .select('*')
+        .eq('lead_id', leadId)
+        .order('created_at', { ascending: false });
+      fail(error);
+      return (data ?? []) as LeadNote[];
+    },
+  });
+}
+
+export function useAddNote(leadId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: string) => {
+      const supabase = createClient();
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) throw new Error('Sessão expirada. Entre de novo.');
+      const { error } = await supabase
+        .from('lead_notes')
+        .insert({ lead_id: leadId, author_id: userData.user.id, body: body.trim() });
+      fail(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: crmKeys.notes(leadId) }),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Não foi possível salvar a nota'),
+  });
+}
+
+export function useDeleteNote(leadId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await createClient().from('lead_notes').delete().eq('id', id);
+      fail(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: crmKeys.notes(leadId) }),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Não foi possível apagar'),
+  });
+}
+
+export function useLeadEvents(leadId: string) {
+  return useQuery({
+    queryKey: crmKeys.events(leadId),
+    queryFn: async (): Promise<LeadEvent[]> => {
+      const { data, error } = await createClient()
+        .from('lead_events')
+        .select('*')
+        .eq('lead_id', leadId)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      fail(error);
+      return (data ?? []) as LeadEvent[];
+    },
+  });
+}
+
+export function useUpdateMember() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      patch,
+    }: {
+      userId: string;
+      patch: Partial<Pick<TeamMember, 'approved' | 'role'>>;
+    }) => {
+      const { error } = await createClient().from('team_members').update(patch).eq('user_id', userId);
+      fail(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: crmKeys.team }),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Não foi possível salvar'),
+  });
+}

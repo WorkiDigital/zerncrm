@@ -12,6 +12,8 @@ import {
   Search,
   SearchX,
   Settings,
+  KanbanSquare,
+  LogOut,
   SquarePen,
   X,
 } from 'lucide-react';
@@ -334,11 +336,21 @@ export function ConversationListPane({
               onSoundChange={handleSoundChange}
             />
           )}
+          <Button variant="ghost" size="icon" asChild aria-label="Pipeline">
+            <Link href="/pipeline">
+              <KanbanSquare className="size-4" />
+            </Link>
+          </Button>
           <Button variant="ghost" size="icon" asChild aria-label="Settings">
             <Link href="/settings">
               <Settings className="size-4" />
             </Link>
           </Button>
+          <form action="/auth/signout" method="post">
+            <Button type="submit" variant="ghost" size="icon" aria-label="Sair">
+              <LogOut className="size-4" />
+            </Button>
+          </form>
           <Tooltip>
             <TooltipTrigger asChild>
               <span

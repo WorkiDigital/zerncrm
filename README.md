@@ -1,3 +1,22 @@
+# Zerncrm
+
+CRM leve sobre a API do Zernio: caixa de entrada unificada (WhatsApp oficial e outras redes), login por e-mail e senha, e um pipeline em kanban com notas e histórico. Fork do [Unified Inbox](https://github.com/zernio-dev/unified-inbox) (MIT).
+
+## O que tem a mais que o Unified Inbox
+
+- **Login** (Supabase Auth). O primeiro cadastro vira admin; os demais ficam pendentes até um admin aprovar na página **Equipe**.
+- **Pipeline** (`/pipeline`): Novo lead, Call agendada, Call feita, Matriculado e Perdido. Cada conversa de WhatsApp vira um lead, com origem do anúncio e respostas do formulário nativo da Meta.
+- **Painel do lead**: etapa, responsável, notas e histórico de mudanças de etapa.
+
+## Configuração
+
+1. Crie um projeto no Supabase e rode `supabase/migrations/20261219000000_crm_schema.sql` no SQL Editor.
+2. Copie `.env.example` para `.env.local` e preencha `ZERNIO_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+3. No Supabase, em Authentication > URL Configuration, coloque a URL do site em **Site URL** e adicione `https://SEU-DOMINIO/auth/callback` em **Redirect URLs**. Se não quiser confirmação por e-mail, desligue **Confirm email** em Authentication > Sign In / Providers > Email.
+4. `npm install && npm run dev` e abra http://localhost:4100.
+
+---
+
 # Unified Inbox
 
 **Open source unified inbox for WhatsApp, Instagram, Messenger, Telegram, X (Twitter), Reddit, and Bluesky.** A WhatsApp Web-style chat UI for all your social DMs, built on the [Zernio API](https://zernio.com).
