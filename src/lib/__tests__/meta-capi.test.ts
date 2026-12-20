@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   buildEventId,
   buildSendBody,
+  buildWhatsAppBody,
+  classifyWhatsAppResponse,
   coverage,
+  ctwaCapturedAt,
   effectiveEventTime,
   isTransientStatus,
   matchFormLeads,
@@ -270,5 +273,145 @@ describe('status e cobertura', () => {
     expect(coverage(10, 5)).toEqual({ pct: 50, level: 'low' });
     expect(coverage(10, 6)).toEqual({ pct: 60, level: 'ok' });
     expect(coverage(3, 9).pct).toBe(100);
+  });
+});
+
+describe('caminho do WhatsApp (ctwa_clid)', () => {
+  const stages = new Map<string, 'QualifiedLead' | 'InitiateCheckout' | 'Purchase'>([
+    ['s-agenda', 'QualifiedLead'],
+    ['s-checkout', 'InitiateCheckout'],
+    ['s-compra', 'Purchase'],
+  ]);
+  const lead = (patch: Partial<QueueLead> = {}): QueueLead => ({
+    id: 'L1',
+    stage_id: 's-agenda',
+    stage_changed_at: hoursAgo(4),
+    deal_value: null,
+    meta_lead_id: null,
+    ctwa_captured_at: hoursAgo(30),
+    ...patch,
+  });
+
+  it('só entra quem tem clique registrado, mesmo sem Lead ID', () => {
+    const r = planEnqueue([lead()], stages, [], new Set(), false, NOW, 'whatsapp');
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({
+      channel: 'whatsapp',
+      event_name: 'QualifiedLead',
+      event_id: buildEventId('L1', 'QualifiedLead', 'whatsapp'),
+    });
+    expect(planEnqueue([lead({ ctwa_captured_at: null })], stages, [], new Set(), false, NOW, 'whatsapp')).toEqual([]);
+  });
+  it('o caminho do formulário continua pedindo Lead ID e ignora o clique', () => {
+    expect(planEnqueue([lead()], stages, [], new Set(), false, NOW, 'lead_form')).toEqual([]);
+    const r = planEnqueue([lead({ meta_lead_id: '123456789012345' })], stages, [], new Set(), false, NOW);
+    expect(r[0]?.channel).toBe('lead_form');
+  });
+  it('o id do evento é diferente em cada caminho', () => {
+    expect(buildEventId('L1', 'Purchase', 'whatsapp')).toBe('zerncrm:wa:L1:Purchase');
+    expect(buildEventId('L1', 'Purchase')).toBe('zerncrm:L1:Purchase');
+  });
+  it('início de checkout só existe no WhatsApp', () => {
+    const l = lead({ stage_id: 's-checkout', meta_lead_id: '123456789012345' });
+    const wa = planEnqueue([l], stages, [], new Set(), false, NOW, 'whatsapp');
+    expect(wa.map((e) => e.event_name)).toEqual(['InitiateCheckout']);
+    expect(planEnqueue([l], stages, [], new Set(), false, NOW, 'lead_form')).toEqual([]);
+  });
+  it('compra leva valor e ganha a qualificação antes, como no formulário', () => {
+    const r = planEnqueue(
+      [lead({ stage_id: 's-compra', deal_value: 6700, stage_changed_at: hoursAgo(2) })],
+      stages,
+      [],
+      new Set(),
+      true,
+      NOW,
+      'whatsapp',
+    );
+    expect(r.map((e) => e.event_name).sort()).toEqual(['Purchase', 'QualifiedLead']);
+    expect(r.find((e) => e.event_name === 'Purchase')?.value).toBe(6700);
+    expect(r.every((e) => e.is_test && e.channel === 'whatsapp')).toBe(true);
+  });
+});
+
+describe('ctwaCapturedAt', () => {
+  it('usa a data da captura e ignora conversa sem clique', () => {
+    expect(ctwaCapturedAt({ ctwa_clid: 'abc', ctwa_captured_at: '2026-12-20T00:50:51.693Z' }, hoursAgo(1))).toBe(
+      '2026-12-20T00:50:51.693Z',
+    );
+    expect(ctwaCapturedAt({ ctwa_source_id: '1' }, hoursAgo(1))).toBeNull();
+    expect(ctwaCapturedAt({ ctwa_clid: '' }, hoursAgo(1))).toBeNull();
+    expect(ctwaCapturedAt(undefined, hoursAgo(1))).toBeNull();
+  });
+  it('sem data de captura, cai na data da conversa', () => {
+    expect(ctwaCapturedAt({ ctwa_clid: 'abc' }, hoursAgo(5))).toBe(hoursAgo(5));
+  });
+});
+
+describe('buildWhatsAppBody', () => {
+  const wa = { ...SETTINGS, whatsapp_enabled: true, whatsapp_test_code: null as string | null };
+  const ev = (patch = {}) => ({
+    event_name: 'Purchase' as const,
+    event_id: 'zerncrm:wa:L1:Purchase',
+    event_time: hoursAgo(2),
+    value: 6700 as number | null,
+    account_id: 'acc1',
+    conversation_id: 'conv1',
+    ctwa_captured_at: hoursAgo(30) as string | null,
+    ...patch,
+  });
+  it('monta o envio com a conversa, o valor e o código de teste', () => {
+    const body = buildWhatsAppBody({ ...wa, whatsapp_test_code: 'TEST31336' }, ev(), NOW);
+    expect(body).toEqual({
+      accountId: 'acc1',
+      eventName: 'Purchase',
+      eventId: 'zerncrm:wa:L1:Purchase',
+      eventTime: Math.floor(Date.parse(hoursAgo(2)) / 1000),
+      conversationId: 'conv1',
+      value: 6700,
+      currency: 'BRL',
+      testCode: 'TEST31336',
+    });
+  });
+  it('só compra leva valor, e sem código de teste ele não aparece', () => {
+    const q = buildWhatsAppBody(wa, ev({ event_name: 'QualifiedLead' }), NOW);
+    expect(q).not.toHaveProperty('value');
+    expect(q).not.toHaveProperty('currency');
+    expect(q).not.toHaveProperty('testCode');
+    expect(buildWhatsAppBody(wa, ev({ value: null }), NOW)).not.toHaveProperty('value');
+  });
+  it('não manda o evento antes do clique nem no futuro', () => {
+    const early = buildWhatsAppBody(wa, ev({ event_time: hoursAgo(40) }), NOW);
+    expect(early.eventTime).toBe(Math.floor((Date.parse(hoursAgo(30)) + 1000) / 1000));
+    const future = buildWhatsAppBody(wa, ev({ event_time: '2027-01-01T00:00:00Z' }), NOW);
+    expect(future.eventTime).toBe(Math.floor(NOW.getTime() / 1000));
+  });
+});
+
+describe('classifyWhatsAppResponse', () => {
+  it('200 com evento recebido é enviado', () => {
+    expect(classifyWhatsAppResponse(200, { eventsReceived: 1, eventsFailed: 0, failures: [], traceId: 'x' })).toEqual({
+      kind: 'sent',
+    });
+  });
+  it('200 com falha da Meta é erro definitivo, com o motivo', () => {
+    const r = classifyWhatsAppResponse(200, {
+      eventsReceived: 0,
+      eventsFailed: 1,
+      failures: [{ eventId: 'e', message: 'Messaging Event Invalid Event Type', code: '2804066' }],
+    });
+    expect(r).toEqual({ kind: 'failed', message: 'Messaging Event Invalid Event Type' });
+  });
+  it('200 sem confirmação tenta de novo', () => {
+    expect(classifyWhatsAppResponse(200, {}).kind).toBe('retry');
+  });
+  it('422 por falta de clique é ignorado, outros 422 são erro', () => {
+    expect(classifyWhatsAppResponse(422, { error: 'conversation has no captured ctwa_clid' }).kind).toBe('skipped');
+    expect(classifyWhatsAppResponse(422, { error: 'account has no metaCapiDatasetId' }).kind).toBe('failed');
+  });
+  it('5xx e 429 repetem; 401 e 404 esperam a pessoa', () => {
+    expect(classifyWhatsAppResponse(503, null).kind).toBe('retry');
+    expect(classifyWhatsAppResponse(429, null).kind).toBe('retry');
+    expect(classifyWhatsAppResponse(401, { error: 'Unauthorized' })).toEqual({ kind: 'failed', message: 'Unauthorized' });
+    expect(classifyWhatsAppResponse(404, null).kind).toBe('failed');
   });
 });

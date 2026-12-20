@@ -9,32 +9,58 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useMe, useStages } from '@/hooks/useCrm';
 import { useMetaActions, useMetaOverview, useMetaSettings, useMetaSync, type MetaOverview } from '@/hooks/useMeta';
 import { formatDateTimePt } from '@/lib/crm-format';
-import { coverage, MIN_COVERAGE_PCT, type MetaEventName } from '@/lib/meta-capi';
+import { coverage, MIN_COVERAGE_PCT, type MetaChannel, type MetaEventName } from '@/lib/meta-capi';
 import { cn } from '@/lib/utils';
 
 const EVENT_LABEL: Record<MetaEventName, string> = {
   QualifiedLead: 'Lead qualificado',
+  InitiateCheckout: 'Início de checkout',
   Purchase: 'Compra',
 };
 
-function count(o: MetaOverview, event: MetaEventName, status: string, test: boolean): number {
-  return o.events.filter((e) => e.event === event && e.status === status && e.test === test).reduce((a, e) => a + e.n, 0);
+const CHANNEL_LABEL: Record<MetaChannel, string> = { lead_form: 'formulário', whatsapp: 'WhatsApp' };
+
+function count(o: MetaOverview, event: MetaEventName, status: string, test: boolean, channel: MetaChannel): number {
+  return o.events
+    .filter((e) => e.event === event && e.status === status && e.test === test && e.channel === channel)
+    .reduce((a, e) => a + e.n, 0);
 }
 
-function Health({ o }: { o: MetaOverview }) {
+function total(o: MetaOverview, status: string, channel: MetaChannel): number {
+  return o.events.filter((e) => e.status === status && !e.test && e.channel === channel).reduce((a, e) => a + e.n, 0);
+}
+
+function Health({ o, showWhatsApp }: { o: MetaOverview; showWhatsApp: boolean }) {
   const cov = coverage(o.ad_leads, o.matched);
-  const failed = o.events.filter((e) => e.status === 'failed' && !e.test).reduce((a, e) => a + e.n, 0);
-  const pending = o.events.filter((e) => e.status === 'pending' && !e.test).reduce((a, e) => a + e.n, 0);
+  const failed = total(o, 'failed', 'lead_form') + total(o, 'failed', 'whatsapp');
+  const pending = total(o, 'pending', 'lead_form') + total(o, 'pending', 'whatsapp');
   const rows: { label: string; value: string; tone?: 'warn' | 'bad' | 'ok' }[] = [
     {
       label: 'Leads de anúncio com Lead ID (30 dias)',
       value: cov.pct === null ? 'Sem leads de anúncio ainda' : `${o.matched} de ${o.ad_leads} (${cov.pct}%)`,
       tone: cov.level === 'ok' ? 'ok' : cov.level === 'low' ? 'warn' : undefined,
     },
+    ...(showWhatsApp
+      ? [
+          {
+            label: 'Leads com clique de anúncio de WhatsApp (30 dias)',
+            value: o.ad_leads <= 0 ? 'Sem leads de anúncio ainda' : `${o.ctwa} de ${o.ad_leads}`,
+          },
+        ]
+      : []),
     ...(['QualifiedLead', 'Purchase'] as const).map((e) => ({
-      label: `${EVENT_LABEL[e]} enviados`,
-      value: String(count(o, e, 'sent', false)),
+      label: `${EVENT_LABEL[e]} enviados (formulário)`,
+      value: String(count(o, e, 'sent', false, 'lead_form')),
     })),
+    ...(showWhatsApp
+      ? (['QualifiedLead', 'InitiateCheckout', 'Purchase'] as const).map((e) => ({
+          label: `${EVENT_LABEL[e]} enviados (WhatsApp)`,
+          value: String(count(o, e, 'sent', false, 'whatsapp')),
+        }))
+      : []),
+    ...(showWhatsApp && total(o, 'skipped', 'whatsapp') > 0
+      ? [{ label: 'WhatsApp sem clique de anúncio (ignorados)', value: String(total(o, 'skipped', 'whatsapp')) }]
+      : []),
     { label: 'Na fila', value: String(pending) },
     { label: 'Com erro', value: String(failed), tone: failed > 0 ? ('bad' as const) : undefined },
     { label: 'Último envio', value: o.last_sent_at ? formatDateTimePt(o.last_sent_at) : 'Nenhum ainda' },
@@ -73,8 +99,8 @@ function Health({ o }: { o: MetaOverview }) {
         <ul className="mt-2 space-y-1 text-xs text-red-700 dark:text-red-400">
           {o.recent_errors.map((e, i) => (
             <li key={i}>
-              {EVENT_LABEL[e.event]}
-              {e.test ? ' (teste)' : ''}: {e.error ?? 'erro sem detalhe'}
+              {EVENT_LABEL[e.event]} ({CHANNEL_LABEL[e.channel]}
+              {e.test ? ', teste' : ''}): {e.error ?? 'erro sem detalhe'}
             </li>
           ))}
         </ul>
@@ -96,10 +122,12 @@ export function MetaPanel() {
 
   const [testCode, setTestCode] = useState('');
   const [source, setSource] = useState('');
+  const [waTestCode, setWaTestCode] = useState('');
   useEffect(() => {
     if (s) {
       setTestCode(s.test_code ?? '');
       setSource(s.lead_event_source);
+      setWaTestCode(s.whatsapp_test_code ?? '');
     }
   }, [s]);
 
@@ -125,6 +153,14 @@ export function MetaPanel() {
       ? { text: 'Ligado em modo de teste', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400' }
       : { text: 'Ligado: enviando de verdade', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' };
 
+  const waOn = Boolean(s.whatsapp_enabled);
+  const waTesting = Boolean(s.whatsapp_test_code);
+  const waStatus = !waOn
+    ? { text: 'WhatsApp desligado', cls: 'bg-muted text-muted-foreground' }
+    : waTesting
+      ? { text: 'WhatsApp em modo de teste', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400' }
+      : { text: 'WhatsApp enviando de verdade', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' };
+
   const openStages = stages.filter((st) => st.kind !== 'lost');
 
   return (
@@ -136,7 +172,10 @@ export function MetaPanel() {
             Quando um lead muda de etapa, o CRM avisa a Meta (pela Zernio) para o anúncio aprender quais leads viram cliente.
           </p>
         </div>
-        <span className={cn('flex-none rounded-full px-2.5 py-1 text-xs font-medium', status.cls)}>{status.text}</span>
+        <div className="flex flex-none flex-col items-end gap-1">
+          <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', status.cls)}>{status.text}</span>
+          <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', waStatus.cls)}>{waStatus.text}</span>
+        </div>
       </div>
 
       <div className="mt-3 space-y-4 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-4">
@@ -165,6 +204,52 @@ export function MetaPanel() {
           <p className="text-xs text-muted-foreground">Só o administrador liga ou muda esta integração.</p>
         )}
 
+        {isAdmin && (
+          <div className="space-y-3 rounded-lg border border-[var(--chat-border)] p-3">
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-primary"
+                checked={waOn}
+                disabled={saveSettings.isPending}
+                onChange={(e) =>
+                  void run(
+                    saveSettings.mutateAsync({ whatsapp_enabled: e.target.checked }),
+                    e.target.checked ? 'Envio pelo WhatsApp ligado' : 'Envio pelo WhatsApp desligado',
+                  )
+                }
+              />
+              <span>
+                Enviar também pela conversa do WhatsApp (clique no anúncio)
+                <span className="block text-xs text-muted-foreground">
+                  Vale para quem chegou por anúncio e tem o clique registrado pela Zernio. O agendamento vai como “Lead
+                  qualificado”, porque a Meta não aceita “Schedule” nesse caminho.
+                  {s.whatsapp_dataset_id ? ` Conjunto de dados: ${s.whatsapp_dataset_id}.` : ''}
+                </span>
+              </span>
+            </label>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="min-w-[14rem] flex-1 space-y-1 text-xs text-muted-foreground">
+                Código de teste do conjunto de dados do WhatsApp (vazio = envia de verdade)
+                <Input
+                  value={waTestCode}
+                  onChange={(e) => setWaTestCode(e.target.value)}
+                  placeholder="Ex.: TEST12345"
+                  maxLength={40}
+                />
+              </label>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={saveSettings.isPending || waTestCode.trim() === (s.whatsapp_test_code ?? '')}
+                onClick={() => void run(saveSettings.mutateAsync({ whatsapp_test_code: waTestCode.trim() || null }), 'Salvo')}
+              >
+                Salvar código
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div>
           <h3 className="text-xs font-semibold text-muted-foreground">Qual evento cada etapa envia</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -191,6 +276,7 @@ export function MetaPanel() {
                 >
                   <option value="">Não envia</option>
                   <option value="QualifiedLead">Lead qualificado</option>
+                  <option value="InitiateCheckout">Início de checkout (só WhatsApp)</option>
                   <option value="Purchase">Compra (com valor)</option>
                 </select>
               </li>
@@ -244,14 +330,14 @@ export function MetaPanel() {
                   Tentar de novo os erros
                 </Button>
               )}
-              <Button size="sm" variant="ghost" disabled={syncing || !s.enabled} onClick={() => void sync()}>
+              <Button size="sm" variant="ghost" disabled={syncing || (!s.enabled && !waOn)} onClick={() => void sync()}>
                 <RefreshCw className={cn('size-4', syncing && 'animate-spin')} />
                 Sincronizar agora
               </Button>
             </div>
           </div>
           <div className="mt-2">
-            {overview.data ? <Health o={overview.data} /> : <Skeleton className="h-32 w-full rounded-lg" />}
+            {overview.data ? <Health o={overview.data} showWhatsApp={waOn || overview.data.ctwa > 0} /> : <Skeleton className="h-32 w-full rounded-lg" />}
           </div>
         </div>
       </div>

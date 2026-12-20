@@ -9,7 +9,7 @@ export interface PipelineStage {
   /** open = em andamento; won = matriculado; lost = perdido. */
   kind: StageKind;
   /** Evento enviado à Meta quando o lead chega aqui (nulo = nenhum). */
-  meta_event: 'QualifiedLead' | 'Purchase' | null;
+  meta_event: 'QualifiedLead' | 'InitiateCheckout' | 'Purchase' | null;
 }
 
 export type StageKind = 'open' | 'won' | 'lost';
@@ -59,6 +59,8 @@ export interface Lead {
   /** Lead ID da Meta (formulário do anúncio), achado pelo telefone. */
   meta_lead_id: string | null;
   meta_lead_created_at: string | null;
+  /** Quando a Zernio registrou o clique do anúncio de WhatsApp (ctwa_clid); nulo = sem clique. */
+  ctwa_captured_at: string | null;
   created_at: string;
   updated_at: string;
 }

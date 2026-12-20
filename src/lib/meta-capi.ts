@@ -7,11 +7,24 @@
  * - o corpo enviado à Zernio e a leitura da resposta.
  *
  * O evento "Lead" bruto a Zernio já cria sozinha para cada lead de formulário: aqui só vão
- * QualifiedLead e Purchase.
+ * QualifiedLead e Purchase (e, pelo WhatsApp, InitiateCheckout).
+ *
+ * Há dois caminhos, escolhidos por lead:
+ * - `lead_form`: o lead tem Lead ID do formulário da Meta (POST /v1/events, Conversion Leads);
+ * - `whatsapp`: a conversa veio de clique em anúncio de WhatsApp e tem ctwa_clid, guardado pela
+ *   Zernio (POST /v1/whatsapp/conversions, Conversions API para Business Messaging).
+ * A Meta não aceita "Schedule" nesse segundo caminho: agendamento vai como QualifiedLead.
  */
 
-export type MetaEventName = 'QualifiedLead' | 'Purchase';
-export const META_EVENTS: MetaEventName[] = ['QualifiedLead', 'Purchase'];
+export type MetaEventName = 'QualifiedLead' | 'InitiateCheckout' | 'Purchase';
+export const META_EVENTS: MetaEventName[] = ['QualifiedLead', 'InitiateCheckout', 'Purchase'];
+
+export type MetaChannel = 'lead_form' | 'whatsapp';
+/** O que cada caminho aceita. InitiateCheckout só existe para conversa de WhatsApp. */
+export const CHANNEL_EVENTS: Record<MetaChannel, MetaEventName[]> = {
+  lead_form: ['QualifiedLead', 'Purchase'],
+  whatsapp: ['QualifiedLead', 'InitiateCheckout', 'Purchase'],
+};
 
 /** A Meta só aceita eventos de até 7 dias atrás; paramos 1 h antes para não esbarrar no limite. */
 export const WINDOW_MS = 7 * 24 * 3_600_000;
@@ -33,6 +46,10 @@ export interface MetaSettings {
   currency: string;
   /** Formulários que viram card no pipeline (nulo = todos). Não entra no envio à Meta. */
   import_form_ids?: string[] | null;
+  /** Caminho do WhatsApp (ctwa_clid). Nasce desligado, com código de teste próprio. */
+  whatsapp_enabled?: boolean;
+  whatsapp_test_code?: string | null;
+  whatsapp_dataset_id?: string | null;
 }
 
 // ---------- Telefone e Lead ID ----------
@@ -117,8 +134,8 @@ export function effectiveEventTime(eventTime: string, leadCreatedAt: string | nu
   return new Date(Math.min(t, now.getTime()));
 }
 
-export function buildEventId(leadId: string, event: MetaEventName): string {
-  return `zerncrm:${leadId}:${event}`;
+export function buildEventId(leadId: string, event: MetaEventName, channel: MetaChannel = 'lead_form'): string {
+  return channel === 'whatsapp' ? `zerncrm:wa:${leadId}:${event}` : `zerncrm:${leadId}:${event}`;
 }
 
 export interface QueueLead {
@@ -127,6 +144,25 @@ export interface QueueLead {
   stage_changed_at: string;
   deal_value: number | null;
   meta_lead_id: string | null;
+  /** Quando a Zernio registrou o clique do anúncio de WhatsApp (nulo = sem ctwa_clid). */
+  ctwa_captured_at?: string | null;
+}
+
+/**
+ * Quando a Zernio registrou o clique de anúncio de WhatsApp da conversa (nulo = sem ctwa_clid).
+ * O código do clique não é copiado para o CRM: fica na Zernio, que o repete em cada envio.
+ */
+export function ctwaCapturedAt(metadata: Record<string, unknown> | null | undefined, fallback: string): string | null {
+  const m = metadata ?? {};
+  if (typeof m.ctwa_clid !== 'string' || m.ctwa_clid === '') return null;
+  const at = typeof m.ctwa_captured_at === 'string' ? Date.parse(m.ctwa_captured_at) : Number.NaN;
+  const t = Number.isNaN(at) ? Date.parse(fallback) : at;
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
+}
+
+/** O lead pode usar este caminho? Formulário pede Lead ID; WhatsApp pede clique registrado. */
+export function eligibleFor(lead: QueueLead, channel: MetaChannel): boolean {
+  return channel === 'whatsapp' ? Boolean(lead.ctwa_captured_at) : isMetaLeadId(lead.meta_lead_id);
 }
 
 export interface StageMove {
@@ -142,6 +178,7 @@ export interface PlannedEvent {
   event_time: string;
   value: number | null;
   is_test: boolean;
+  channel: MetaChannel;
 }
 
 const key = (leadId: string, event: MetaEventName) => `${leadId}|${event}`;
@@ -159,7 +196,9 @@ export function planEnqueue(
   existing: Set<string>,
   isTest: boolean,
   now: Date,
+  channel: MetaChannel = 'lead_form',
 ): PlannedEvent[] {
+  const allowed = CHANNEL_EVENTS[channel];
   const hasQualifiedStage = [...stageEvents.values()].includes('QualifiedLead');
   const firstAt = new Map<string, number>();
   const note = (leadId: string, event: MetaEventName, iso: string) => {
@@ -176,12 +215,12 @@ export function planEnqueue(
 
   const out: PlannedEvent[] = [];
   for (const lead of leads) {
-    if (!isMetaLeadId(lead.meta_lead_id)) continue;
+    if (!eligibleFor(lead, channel)) continue;
     const current = stageEvents.get(lead.stage_id);
     if (current) note(lead.id, current, lead.stage_changed_at);
 
     const want: [MetaEventName, number][] = [];
-    for (const event of META_EVENTS) {
+    for (const event of allowed) {
       const t = firstAt.get(key(lead.id, event));
       if (t !== undefined) want.push([event, t]);
     }
@@ -197,10 +236,11 @@ export function planEnqueue(
       out.push({
         lead_id: lead.id,
         event_name: event,
-        event_id: buildEventId(lead.id, event),
+        event_id: buildEventId(lead.id, event, channel),
         event_time: iso,
         value: event === 'Purchase' && lead.deal_value != null && lead.deal_value >= 0 ? lead.deal_value : null,
         is_test: isTest,
+        channel,
       });
     }
   }
@@ -237,6 +277,59 @@ export function buildSendBody(settings: MetaSettings, events: SendableEvent[], n
       platformData: { event_source: 'crm', lead_event_source: settings.lead_event_source },
     })),
   };
+}
+
+// ---------- WhatsApp (ctwa_clid): um envio por evento ----------
+
+export interface WhatsAppSendable {
+  event_name: MetaEventName;
+  event_id: string;
+  event_time: string;
+  value: number | null;
+  /** Conta de WhatsApp na Zernio e conversa do lead (a Zernio guarda o ctwa_clid nela). */
+  account_id: string;
+  conversation_id: string;
+  ctwa_captured_at: string | null;
+}
+
+/** Corpo de POST /v1/whatsapp/conversions. A Zernio repete o ctwa_clid e o id da WABA. */
+export function buildWhatsAppBody(settings: MetaSettings, e: WhatsAppSendable, now: Date) {
+  return {
+    accountId: e.account_id,
+    eventName: e.event_name,
+    eventId: e.event_id,
+    eventTime: Math.floor(effectiveEventTime(e.event_time, e.ctwa_captured_at, now).getTime() / 1000),
+    conversationId: e.conversation_id,
+    ...(e.value != null && e.event_name === 'Purchase' ? { value: e.value, currency: settings.currency } : {}),
+    ...(settings.whatsapp_test_code ? { testCode: settings.whatsapp_test_code } : {}),
+  };
+}
+
+export type WhatsAppResult =
+  | { kind: 'sent' }
+  /** Sem clique para atribuir (conversa não veio de anúncio): não adianta tentar de novo. */
+  | { kind: 'skipped'; message: string }
+  | { kind: 'failed'; message: string }
+  | { kind: 'retry'; message: string };
+
+/** Lê a resposta de POST /v1/whatsapp/conversions. Um 200 só diz que chegou: confere eventsFailed. */
+export function classifyWhatsAppResponse(status: number, body: unknown): WhatsAppResult {
+  const b = obj(body);
+  const text = str(b.error) ?? str(b.message);
+  if (status >= 200 && status < 300) {
+    const failures = arr(b.failures);
+    if (num(b.eventsFailed) > 0 || failures.length > 0) {
+      const f = failures[0] ?? {};
+      return { kind: 'failed', message: str(f.message) ?? str(f.code) ?? 'A Meta recusou o evento' };
+    }
+    if (num(b.eventsReceived) >= 1) return { kind: 'sent' };
+    return { kind: 'retry', message: 'A Zernio não confirmou o evento' };
+  }
+  if (status === 422 && /ctwa_clid|click/i.test(text ?? '')) {
+    return { kind: 'skipped', message: 'Conversa sem clique de anúncio (ctwa_clid)' };
+  }
+  const message = text ?? `Zernio respondeu ${status}`;
+  return isTransientStatus(status) ? { kind: 'retry', message } : { kind: 'failed', message };
 }
 
 // ---------- Resposta da Zernio ----------

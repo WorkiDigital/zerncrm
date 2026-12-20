@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
 import { crmKeys } from '@/hooks/useCrm';
-import type { MetaEventName, MetaSettings } from '@/lib/meta-capi';
+import type { MetaChannel, MetaEventName, MetaSettings } from '@/lib/meta-capi';
 import { createClient } from '@/lib/supabase/client';
 
 export const metaKeys = {
@@ -25,10 +25,18 @@ export interface MetaForm {
 export interface MetaOverview {
   ad_leads: number;
   matched: number;
-  events: { event: MetaEventName; test: boolean; status: 'pending' | 'sent' | 'failed' | 'expired'; n: number }[];
+  /** Leads com clique de anúncio de WhatsApp (ctwa_clid), nos últimos 30 dias. */
+  ctwa: number;
+  events: {
+    event: MetaEventName;
+    test: boolean;
+    status: 'pending' | 'sent' | 'failed' | 'expired' | 'skipped';
+    channel: MetaChannel;
+    n: number;
+  }[];
   last_sent_at: string | null;
   purchases_without_value: number;
-  recent_errors: { event: MetaEventName; error: string | null; at: string; test: boolean }[];
+  recent_errors: { event: MetaEventName; error: string | null; at: string; test: boolean; channel: MetaChannel }[];
   last_match_at: string | null;
 }
 
@@ -41,6 +49,8 @@ export interface MetaSyncResult {
   failed?: number;
   retry?: number;
   expired?: number;
+  /** Caminho do WhatsApp (ctwa_clid), quando ligado. */
+  whatsapp?: { test: boolean; queued: number; sent: number; failed: number; retry: number; expired: number; skipped?: number };
 }
 
 /** Configuração da integração (todos os aprovados leem; só o administrador altera). */
@@ -103,10 +113,13 @@ export function useMetaSync() {
         if (!opts?.silent) {
           if (r.skipped) toast.message('A integração está desligada');
           else {
+            const wa = r.whatsapp;
             const parts = [
               r.matched ? `${r.matched} lead(s) ligado(s) à Meta` : null,
               r.sent ? `${r.sent} evento(s) ${r.test ? 'de teste ' : ''}enviado(s)` : null,
               r.failed ? `${r.failed} com erro` : null,
+              wa?.sent ? `${wa.sent} evento(s) de WhatsApp ${wa.test ? 'de teste ' : ''}enviado(s)` : null,
+              wa?.failed ? `${wa.failed} de WhatsApp com erro` : null,
             ].filter(Boolean);
             toast.success(parts.length > 0 ? parts.join(' · ') : 'Tudo em dia, nada novo para enviar');
           }
@@ -129,7 +142,12 @@ export function useMetaActions() {
   const refreshSettings = () => queryClient.invalidateQueries({ queryKey: metaKeys.settings });
 
   const saveSettings = useMutation({
-    mutationFn: async (patch: Partial<Pick<MetaSettings, 'enabled' | 'test_code' | 'lead_event_source' | 'currency' | 'import_form_ids'>>) => {
+    mutationFn: async (patch: Partial<
+        Pick<
+          MetaSettings,
+          'enabled' | 'test_code' | 'lead_event_source' | 'currency' | 'import_form_ids' | 'whatsapp_enabled' | 'whatsapp_test_code'
+        >
+      >) => {
       const { error } = await createClient()
         .from('meta_settings')
         .update({ ...patch, updated_at: new Date().toISOString() })

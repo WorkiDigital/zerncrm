@@ -1,5 +1,6 @@
 import { isFormCard, pickFormCard, type FormCardRef } from '@/lib/form-leads';
 import { parseLeadForm } from '@/lib/lead-form';
+import { ctwaCapturedAt } from '@/lib/meta-capi';
 import { computeMessageStats, type Direction } from '@/lib/message-stats';
 import { importFormLeads, type FormImportResult } from '@/lib/server/form-leads';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
@@ -124,14 +125,14 @@ export async function POST(req: Request) {
 
   const existing = new Map<
     string,
-    { id: string; last_message_at: string | null; picture_url: string | null }
+    { id: string; last_message_at: string | null; picture_url: string | null; ctwa_captured_at: string | null }
   >();
   /** Cards que vieram só do formulário e ainda esperam a conversa da pessoa. */
   const formCards: FormCardRef[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('leads')
-      .select('id, account_id, conversation_id, phone, last_message_at, picture_url')
+      .select('id, account_id, conversation_id, phone, last_message_at, picture_url, ctwa_captured_at')
       .range(from, from + 999);
     if (error) return Response.json({ error: error.message, code: 'db_error' }, { status: 500 });
     for (const row of data ?? []) {
@@ -168,6 +169,7 @@ export async function POST(req: Request) {
           conversation_id: conv.id,
           ...(conv.participantName ? { name: conv.participantName } : {}),
           source: { ...sourceById.get(cardId), ...sourceOf(conv) },
+          ctwa_captured_at: ctwaCapturedAt(conv.metadata, conv.updatedTime),
           last_message: conv.lastMessage?.slice(0, 500) ?? null,
           last_message_at: conv.updatedTime,
           ...(conv.participantPicture ? { picture_url: conv.participantPicture } : {}),
@@ -194,6 +196,7 @@ export async function POST(req: Request) {
       username: conv.participantUsername ?? null,
       stage_id: stage.id,
       source: sourceOf(conv),
+      ctwa_captured_at: ctwaCapturedAt(conv.metadata, conv.updatedTime),
       form_answers: answers ?? {},
       last_message: conv.lastMessage?.slice(0, 500) ?? null,
       last_message_at: conv.updatedTime,
@@ -228,6 +231,19 @@ export async function POST(req: Request) {
         ...(conv.participantPicture ? { picture_url: conv.participantPicture } : {}),
       })
       .eq('id', row.id);
+  });
+
+  // Clique de anúncio de WhatsApp (ctwa_clid) que a Zernio registrou depois de o lead já existir,
+  // ou um clique mais novo (vale o último). Só a data é guardada: o código fica na Zernio.
+  const clicked = customers.flatMap((c) => {
+    const row = existing.get(`${c.accountId}:${c.id}`);
+    const at = ctwaCapturedAt(c.metadata, c.updatedTime);
+    if (!row || !at) return [];
+    const same = row.ctwa_captured_at && new Date(row.ctwa_captured_at).getTime() === new Date(at).getTime();
+    return same ? [] : [{ id: row.id, at }];
+  });
+  await inChunks(clicked, 10, async ({ id, at }) => {
+    await supabase.from('leads').update({ ctwa_captured_at: at }).eq('id', id);
   });
 
   // Formulários da Meta que ainda não viraram conversa entram no pipeline como card "só formulário".
@@ -278,6 +294,7 @@ export async function POST(req: Request) {
     merged,
     forms,
     updated: changed.length,
+    ctwa: clicked.length,
     total: customers.length,
     measured,
     pending: Math.max(0, stale.length - measured),

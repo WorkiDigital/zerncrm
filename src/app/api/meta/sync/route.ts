@@ -1,15 +1,19 @@
 import {
   MAX_ATTEMPTS,
   buildSendBody,
+  buildWhatsAppBody,
+  classifyWhatsAppResponse,
   isTransientStatus,
   matchFormLeads,
   parseSendResponse,
   planEnqueue,
   withinWindow,
   type FormLeadLite,
+  type MetaChannel,
   type MetaEventName,
   type MetaSettings,
   type SendableEvent,
+  type WhatsAppSendable,
 } from '@/lib/meta-capi';
 import { hasApiKey, missingKeyResponse, zernioFetch } from '@/lib/server/zernio';
 import { createClient } from '@/lib/supabase/server';
@@ -106,8 +110,13 @@ async function matchLeadIds(db: Db, now: Date): Promise<number> {
   return done;
 }
 
-/** 2) Põe na fila os eventos das etapas ligadas à Meta que ainda não estão lá. */
-async function enqueue(db: Db, isTest: boolean, now: Date): Promise<number> {
+/**
+ * 2) Põe na fila os eventos das etapas ligadas à Meta que ainda não estão lá.
+ * `lead_form` usa o Lead ID do formulário; `whatsapp` usa o clique do anúncio (ctwa_clid).
+ */
+async function enqueue(db: Db, isTest: boolean, now: Date, channel: MetaChannel = 'lead_form'): Promise<number> {
+  // Coluna que diz se o lead pode usar este caminho.
+  const gate = channel === 'whatsapp' ? 'ctwa_captured_at' : 'meta_lead_id';
   const { data: stages } = await db.from('pipeline_stages').select('id, meta_event').not('meta_event', 'is', null);
   const stageEvents = new Map<string, MetaEventName>();
   for (const s of stages ?? []) stageEvents.set(s.id as string, s.meta_event as MetaEventName);
@@ -123,11 +132,11 @@ async function enqueue(db: Db, isTest: boolean, now: Date): Promise<number> {
     .gte('created_at', since)
     .limit(2000);
 
-  const leadCols = 'id, stage_id, stage_changed_at, deal_value, meta_lead_id';
-  const { data: inStage } = await db.from('leads').select(leadCols).not('meta_lead_id', 'is', null).in('stage_id', stageIds).limit(2000);
+  const leadCols = 'id, stage_id, stage_changed_at, deal_value, meta_lead_id, ctwa_captured_at';
+  const { data: inStage } = await db.from('leads').select(leadCols).not(gate, 'is', null).in('stage_id', stageIds).limit(2000);
   const movedIds = [...new Set((moves ?? []).map((m) => m.lead_id as string))];
   const { data: moved } = movedIds.length
-    ? await db.from('leads').select(leadCols).not('meta_lead_id', 'is', null).in('id', movedIds)
+    ? await db.from('leads').select(leadCols).not(gate, 'is', null).in('id', movedIds)
     : { data: [] };
   const byId = new Map<string, Record<string, unknown>>();
   for (const l of [...(inStage ?? []), ...(moved ?? [])]) byId.set(l.id as string, l);
@@ -138,6 +147,7 @@ async function enqueue(db: Db, isTest: boolean, now: Date): Promise<number> {
     .from('meta_events')
     .select('lead_id, event_name')
     .eq('is_test', isTest)
+    .eq('channel', channel)
     .in('lead_id', leads.map((l) => l.id as string));
   const existing = new Set((existingRows ?? []).map((r) => `${r.lead_id}|${r.event_name}`));
 
@@ -148,6 +158,7 @@ async function enqueue(db: Db, isTest: boolean, now: Date): Promise<number> {
       stage_changed_at: l.stage_changed_at as string,
       deal_value: l.deal_value == null ? null : Number(l.deal_value),
       meta_lead_id: l.meta_lead_id as string | null,
+      ctwa_captured_at: l.ctwa_captured_at as string | null,
     })),
     stageEvents,
     (moves ?? []).map((m) => ({
@@ -158,13 +169,14 @@ async function enqueue(db: Db, isTest: boolean, now: Date): Promise<number> {
     existing,
     isTest,
     now,
+    channel,
   );
   if (planned.length === 0) return 0;
   const { error } = await db
     .from('meta_events')
     .upsert(
       planned.map((p) => ({ ...p, status: 'pending' })),
-      { onConflict: 'lead_id,event_name,is_test', ignoreDuplicates: true },
+      { onConflict: 'lead_id,event_name,is_test,channel', ignoreDuplicates: true },
     );
   return error ? 0 : planned.length;
 }
@@ -174,6 +186,8 @@ interface SendTotals {
   failed: number;
   retry: number;
   expired: number;
+  /** Só no caminho do WhatsApp: conversa sem clique de anúncio. */
+  skipped?: number;
 }
 
 async function markRows(
@@ -255,6 +269,7 @@ async function flush(db: Db, settings: MetaSettings, isTest: boolean, now: Date)
     .from('meta_events')
     .select('id, lead_id, event_name, event_id, event_time, value, attempts, leads(meta_lead_id, meta_lead_created_at)')
     .eq('is_test', isTest)
+    .eq('channel', 'lead_form')
     .eq('status', 'pending')
     .order('event_time', { ascending: true })
     .limit(SEND_BATCH * 2);
@@ -279,10 +294,132 @@ async function flush(db: Db, settings: MetaSettings, isTest: boolean, now: Date)
       .from('meta_events')
       .select('lead_id, status')
       .eq('is_test', isTest)
+      .eq('channel', 'lead_form')
       .eq('event_name', 'QualifiedLead')
       .in('lead_id', purchases.map((r) => r.lead_id));
     const blocked = new Set((qualified ?? []).filter((q) => q.status !== 'sent').map((q) => q.lead_id as string));
     await sendBatch(db, settings, purchases.filter((r) => !blocked.has(r.lead_id)).slice(0, SEND_BATCH), now, totals);
+  }
+  return totals;
+}
+
+interface WhatsAppRow {
+  id: number;
+  lead_id: string;
+  event_name: MetaEventName;
+  event_id: string;
+  event_time: string;
+  value: number | null;
+  attempts: number;
+  leads:
+    | { account_id: string; conversation_id: string; ctwa_captured_at: string | null }
+    | { account_id: string; conversation_id: string; ctwa_captured_at: string | null }[]
+    | null;
+}
+
+/** Envia um evento de conversa pelo caminho do WhatsApp (ctwa_clid, guardado pela Zernio). */
+async function sendWhatsAppEvent(db: Db, settings: MetaSettings, row: WhatsAppRow, now: Date, totals: SendTotals) {
+  const lead = Array.isArray(row.leads) ? row.leads[0] : row.leads;
+  const at = now.toISOString();
+  const settle = async (status: 'sent' | 'skipped' | 'failed' | 'pending', message: string | null) => {
+    const attempts = row.attempts + 1;
+    const giveUp = status === 'pending' && attempts >= MAX_ATTEMPTS;
+    await db
+      .from('meta_events')
+      .update({
+        status: giveUp ? 'failed' : status,
+        attempts,
+        error: message ? message.slice(0, 300) : null,
+        ...(status === 'sent' ? { sent_at: at } : {}),
+        updated_at: at,
+      })
+      .eq('id', row.id);
+    if (status === 'sent') totals.sent++;
+    else if (status === 'skipped') totals.skipped = (totals.skipped ?? 0) + 1;
+    else if (status === 'pending' && !giveUp) totals.retry++;
+    else if (status === 'failed' || giveUp) totals.failed++;
+  };
+  if (!lead) return settle('failed', 'Lead não encontrado');
+
+  const sendable: WhatsAppSendable = {
+    event_name: row.event_name,
+    event_id: row.event_id,
+    event_time: row.event_time,
+    value: row.value == null ? null : Number(row.value),
+    account_id: lead.account_id,
+    conversation_id: lead.conversation_id,
+    ctwa_captured_at: lead.ctwa_captured_at,
+  };
+  try {
+    const res = await zernioFetch('/v1/whatsapp/conversions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(buildWhatsAppBody(settings, sendable, now)),
+    });
+    let body: unknown = null;
+    try {
+      body = await res.json();
+    } catch {
+      // Sem corpo: vale só o código HTTP.
+    }
+    const result = classifyWhatsAppResponse(res.status, body);
+    if (result.kind === 'sent') return settle('sent', null);
+    if (result.kind === 'skipped') return settle('skipped', result.message);
+    if (result.kind === 'retry') return settle('pending', result.message);
+    return settle('failed', result.message);
+  } catch (err) {
+    return settle('pending', err instanceof Error ? err.message : 'Falha de rede');
+  }
+}
+
+/**
+ * Envia a fila do WhatsApp: qualificações primeiro, depois início de checkout e compras.
+ * A compra espera a qualificação do mesmo lead, que a Meta pede na ordem.
+ */
+async function flushWhatsApp(db: Db, settings: MetaSettings, isTest: boolean, now: Date): Promise<SendTotals> {
+  const totals: SendTotals = { sent: 0, failed: 0, retry: 0, expired: 0 };
+  const { data } = await db
+    .from('meta_events')
+    .select(
+      'id, lead_id, event_name, event_id, event_time, value, attempts, leads(account_id, conversation_id, ctwa_captured_at)',
+    )
+    .eq('is_test', isTest)
+    .eq('channel', 'whatsapp')
+    .eq('status', 'pending')
+    .order('event_time', { ascending: true })
+    .limit(SEND_BATCH);
+  const queue = (data ?? []) as unknown as WhatsAppRow[];
+
+  const stale = queue.filter((r) => !withinWindow(r.event_time, now));
+  if (stale.length > 0) {
+    await db
+      .from('meta_events')
+      .update({ status: 'expired', error: 'Passou de 7 dias: a Meta não aceita mais', updated_at: now.toISOString() })
+      .in('id', stale.map((r) => r.id));
+    totals.expired = stale.length;
+  }
+  const fresh = queue.filter((r) => withinWindow(r.event_time, now));
+
+  const first = fresh.filter((r) => r.event_name !== 'Purchase');
+  await inChunks(first, 4, (r) => sendWhatsAppEvent(db, settings, r, now, totals));
+
+  const purchases = fresh.filter((r) => r.event_name === 'Purchase');
+  if (purchases.length > 0) {
+    const { data: qualified } = await db
+      .from('meta_events')
+      .select('lead_id, status')
+      .eq('is_test', isTest)
+      .eq('channel', 'whatsapp')
+      .eq('event_name', 'QualifiedLead')
+      .in('lead_id', purchases.map((r) => r.lead_id));
+    const blocked = new Set(
+      (qualified ?? []).filter((q) => q.status !== 'sent' && q.status !== 'skipped').map((q) => q.lead_id as string),
+    );
+    await inChunks(
+      purchases.filter((r) => !blocked.has(r.lead_id)),
+      4,
+      (r) => sendWhatsAppEvent(db, settings, r, now, totals),
+    );
   }
   return totals;
 }
@@ -299,15 +436,34 @@ export async function POST() {
   const { data: row, error } = await db.from('meta_settings').select('*').eq('id', true).maybeSingle();
   if (error) return Response.json({ error: error.message, code: 'db_error' }, { status: 500 });
   const settings = row as MetaSettings | null;
-  if (!settings?.enabled) return Response.json({ skipped: 'disabled' });
+  if (!settings?.enabled && !settings?.whatsapp_enabled) return Response.json({ skipped: 'disabled' });
 
   const now = new Date();
-  const isTest = Boolean(settings.test_code);
   try {
-    const matched = await matchLeadIds(db, now);
-    const queued = await enqueue(db, isTest, now);
-    const totals = await flush(db, settings, isTest, now);
-    return Response.json({ test: isTest, matched, queued, ...totals });
+    // Caminho do formulário (Lead ID): pelo Conversion Leads da Meta.
+    let form: { test: boolean; matched: number; queued: number } & SendTotals = {
+      test: Boolean(settings.test_code),
+      matched: 0,
+      queued: 0,
+      sent: 0,
+      failed: 0,
+      retry: 0,
+      expired: 0,
+    };
+    if (settings.enabled) {
+      const isTest = Boolean(settings.test_code);
+      const matched = await matchLeadIds(db, now);
+      const queued = await enqueue(db, isTest, now, 'lead_form');
+      form = { test: isTest, matched, queued, ...(await flush(db, settings, isTest, now)) };
+    }
+    // Caminho do WhatsApp (ctwa_clid): Conversions API para Business Messaging.
+    let whatsapp: ({ test: boolean; queued: number } & SendTotals) | undefined;
+    if (settings.whatsapp_enabled) {
+      const isTest = Boolean(settings.whatsapp_test_code);
+      const queued = await enqueue(db, isTest, now, 'whatsapp');
+      whatsapp = { test: isTest, queued, ...(await flushWhatsApp(db, settings, isTest, now)) };
+    }
+    return Response.json({ ...form, ...(whatsapp ? { whatsapp } : {}) });
   } catch (err) {
     return Response.json(
       { error: err instanceof Error ? err.message : 'Falha ao sincronizar com a Meta', code: 'meta_sync_failed' },
