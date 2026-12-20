@@ -6,12 +6,16 @@ export const metadata: Metadata = {
   title: "Zerncrm",
   description:
     "CRM de WhatsApp (API oficial) com pipeline de leads, construído sobre a API do Zernio.",
+  applicationName: "Zerncrm",
+  appleWebApp: { capable: true, title: "Zerncrm", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#0f766e",
 };
 
 // Runs before first paint to avoid a light-theme flash for dark-mode users.

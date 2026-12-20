@@ -2,7 +2,8 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { supabaseEnv } from '@/lib/supabase/env';
 
-const PUBLIC_PREFIXES = ['/login', '/auth'];
+// /api/webhooks: chamadas da Zernio, sem sessão; a rota confere a assinatura.
+const PUBLIC_PREFIXES = ['/login', '/auth', '/api/webhooks'];
 
 function isPublic(path: string): boolean {
   return PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
@@ -81,5 +82,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  // sw.js e o manifesto precisam abrir sem sessão: o navegador os busca sem cookies.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 };

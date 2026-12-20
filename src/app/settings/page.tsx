@@ -11,6 +11,7 @@ import {
 import { PlatformIcon } from '@/components/platform-icon';
 import { FormsPanel } from '@/components/meta/forms-panel';
 import { MetaPanel } from '@/components/meta/meta-panel';
+import { PushPanel } from '@/components/push-panel';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -205,6 +206,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
+        <PushPanel />
         <FormsPanel />
         <MetaPanel />
 
