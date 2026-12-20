@@ -11,6 +11,7 @@ import {
   SetupScreen,
 } from '@/components/error-screens';
 import { NewMessageDialog } from '@/components/new-message-dialog';
+import { CrmNav } from '@/components/pipeline/crm-nav';
 import { LeadPanelButton, LeadSidePanel } from '@/components/thread/lead-side-panel';
 import { ThreadPane } from '@/components/thread/thread-pane';
 import { Button } from '@/components/ui/button';
@@ -102,6 +103,10 @@ export default function Home() {
   return (
     <div className="flex h-dvh min-h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
       <RateLimitBanner />
+      {/* No computador, a mesma barra das outras páginas: todas as áreas à vista, sem abrir o menu. */}
+      <div className="hidden md:block">
+        <CrmNav active="inbox" />
+      </div>
       {!isLoading && !error && accounts.length === 0 ? (
         <NoAccountsScreen />
       ) : (

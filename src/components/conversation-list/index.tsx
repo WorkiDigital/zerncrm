@@ -357,7 +357,10 @@ export function ConversationListPane({
               onSoundChange={handleSoundChange}
             />
           )}
-          <AppMenu />
+          {/* Em telas médias e grandes o menu fica na barra do topo da página. */}
+          <div className="md:hidden">
+            <AppMenu />
+          </div>
           <Tooltip>
             <TooltipTrigger asChild>
               <span
