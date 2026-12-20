@@ -13,6 +13,7 @@ import type {
   PipelineStage,
   StageKind,
   Tag,
+  TeamInvite,
   TeamMember,
 } from '@/lib/crm-types';
 import { createClient } from '@/lib/supabase/client';
@@ -24,6 +25,7 @@ export const crmKeys = {
   stages: ['crm', 'stages'] as const,
   leads: ['crm', 'leads'] as const,
   team: ['crm', 'team'] as const,
+  invites: ['crm', 'invites'] as const,
   me: ['crm', 'me'] as const,
   tags: ['crm', 'tags'] as const,
   leadTags: ['crm', 'lead-tags'] as const,
@@ -288,7 +290,19 @@ export function useUpdateMember() {
       patch,
     }: {
       userId: string;
-      patch: Partial<Pick<TeamMember, 'approved' | 'role'>>;
+      patch: Partial<
+        Pick<
+          TeamMember,
+          | 'approved'
+          | 'role'
+          | 'full_name'
+          | 'job_title'
+          | 'only_own_leads'
+          | 'can_send_messages'
+          | 'can_move_leads'
+          | 'can_view_results'
+        >
+      >;
     }) => {
       const { error } = await createClient().from('team_members').update(patch).eq('user_id', userId);
       fail(error);
@@ -486,4 +500,64 @@ export function useTagActions() {
     onError,
   });
   return { create, toggle, update, remove };
+}
+
+/** Convites ainda não usados (só administrador enxerga). */
+export function useInvites() {
+  return useQuery({
+    queryKey: crmKeys.invites,
+    queryFn: async (): Promise<TeamInvite[]> => {
+      const { data, error } = await createClient().from('team_invites').select('*').order('created_at', { ascending: false });
+      fail(error);
+      return (data ?? []) as TeamInvite[];
+    },
+  });
+}
+
+export interface InviteInput {
+  email: string;
+  full_name: string;
+  job_title: string;
+  role: 'admin' | 'member';
+  only_own_leads: boolean;
+  can_send_messages: boolean;
+  can_move_leads: boolean;
+  can_view_results: boolean;
+}
+
+/** Cadastra o convite. Devolve 'applied' se a pessoa já tinha conta confirmada e entrou na hora. */
+export function useInviteMember() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: InviteInput): Promise<'invited' | 'applied'> => {
+      const { data, error } = await createClient().rpc('team_invite', {
+        p_email: input.email,
+        p_full_name: input.full_name,
+        p_job_title: input.job_title,
+        p_role: input.role,
+        p_only_own_leads: input.only_own_leads,
+        p_can_send_messages: input.can_send_messages,
+        p_can_move_leads: input.can_move_leads,
+        p_can_view_results: input.can_view_results,
+      });
+      fail(error);
+      return data === 'applied' ? 'applied' : 'invited';
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: crmKeys.invites });
+      void queryClient.invalidateQueries({ queryKey: crmKeys.team });
+    },
+  });
+}
+
+export function useDeleteInvite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (email: string) => {
+      const { error } = await createClient().from('team_invites').delete().eq('email', email);
+      fail(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: crmKeys.invites }),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Não foi possível apagar'),
+  });
 }

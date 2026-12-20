@@ -1,3 +1,4 @@
+import { guardConversation } from '@/lib/server/access';
 import { hasApiKey, missingKeyResponse, proxy } from '@/lib/server/zernio';
 
 type Ctx = { params: Promise<{ conversationId: string; messageId: string }> };
@@ -7,13 +8,22 @@ async function reactionsPath(ctx: Ctx): Promise<string> {
   return `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/reactions`;
 }
 
+async function denyUnlessSender(ctx: Ctx): Promise<Response | null> {
+  const { conversationId } = await ctx.params;
+  return guardConversation(conversationId, 'send');
+}
+
 export async function POST(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
+  const denied = await denyUnlessSender(ctx);
+  if (denied) return denied;
   return proxy({ req, path: await reactionsPath(ctx), method: 'POST', jsonBody: true });
 }
 
 // Upstream takes accountId as a QUERY param on DELETE (no body).
 export async function DELETE(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
+  const denied = await denyUnlessSender(ctx);
+  if (denied) return denied;
   return proxy({ req, path: await reactionsPath(ctx), method: 'DELETE', query: ['accountId'] });
 }

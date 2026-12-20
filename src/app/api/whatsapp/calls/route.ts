@@ -1,3 +1,4 @@
+import { guardSend } from '@/lib/server/access';
 import { hasApiKey, missingKeyResponse, proxy } from '@/lib/server/zernio';
 
 const PATH = '/v1/whatsapp/calls';
@@ -13,5 +14,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
+  const denied = await guardSend();
+  if (denied) return denied;
   return proxy({ req, path: PATH, method: 'POST', jsonBody: true });
 }

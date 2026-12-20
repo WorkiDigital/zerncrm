@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UsageDot, UsageMeterRow } from '@/components/usage/usage-meter';
 import { useMe } from '@/hooks/useCrm';
+import { canViewResults } from '@/lib/crm-access';
 
 /** One menu with every area of the CRM, so the headers stay clean on small screens. */
 export function AppMenu() {
@@ -48,11 +49,13 @@ export function AppMenu() {
             <KanbanSquare /> Pipeline
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/resultados">
-            <BarChart3 /> Resultados
-          </Link>
-        </DropdownMenuItem>
+        {(!me || canViewResults(me)) && (
+          <DropdownMenuItem asChild>
+            <Link href="/resultados">
+              <BarChart3 /> Resultados
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground">Configurações</DropdownMenuLabel>
         {admin && (

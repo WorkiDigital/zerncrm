@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { CloseLeadDialog } from '@/components/pipeline/close-lead-dialog';
-import { useUpdateLead } from '@/hooks/useCrm';
+import { toast } from 'sonner';
+import { useMe, useUpdateLead } from '@/hooks/useCrm';
+import { canMove } from '@/lib/crm-access';
 import type { Lead, PipelineStage } from '@/lib/crm-types';
 
 /**
@@ -11,10 +13,15 @@ import type { Lead, PipelineStage } from '@/lib/crm-types';
  */
 export function useStageMove(stages: PipelineStage[]) {
   const update = useUpdateLead();
+  const { data: me } = useMe();
   const [pending, setPending] = useState<{ lead: Lead; stage: PipelineStage } | null>(null);
 
   function requestMove(lead: Lead, stageId: string) {
     if (lead.stage_id === stageId) return;
+    if (me && !canMove(me)) {
+      toast.error('Você não tem permissão para mover leads de etapa.');
+      return;
+    }
     const stage = stages.find((s) => s.id === stageId);
     if (!stage) return;
     if (stage.kind === 'open') {

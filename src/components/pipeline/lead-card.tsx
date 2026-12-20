@@ -26,6 +26,8 @@ export function LeadCard({
   ownerName,
   tags = [],
   dragging,
+  canDrag = true,
+  showValue = true,
   onOpen,
   onDragStart,
   onDragEnd,
@@ -35,6 +37,10 @@ export function LeadCard({
   ownerName?: string;
   tags?: Tag[];
   dragging: boolean;
+  /** Sem permissão de mover, o cartão não arrasta. */
+  canDrag?: boolean;
+  /** Sem permissão de ver valores, o R$ some do cartão. */
+  showValue?: boolean;
   onOpen: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -51,7 +57,7 @@ export function LeadCard({
     <div
       role="button"
       tabIndex={0}
-      draggable
+      draggable={canDrag}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -115,7 +121,7 @@ export function LeadCard({
           <FreeWindowBadge lead={lead} />
         </div>
       )}
-      {lead.deal_value !== null && (
+      {showValue && lead.deal_value !== null && (
         <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
           {formatBRL(lead.deal_value)}
         </p>

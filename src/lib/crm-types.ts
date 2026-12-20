@@ -93,6 +93,25 @@ export interface TeamMember {
   role: 'admin' | 'member';
   approved: boolean;
   created_at: string;
+  full_name: string | null;
+  job_title: string | null;
+  only_own_leads: boolean;
+  can_send_messages: boolean;
+  can_move_leads: boolean;
+  can_view_results: boolean;
+}
+
+/** Convite de quem ainda não se cadastrou (entra aprovado ao confirmar o e-mail). */
+export interface TeamInvite {
+  email: string;
+  full_name: string | null;
+  job_title: string | null;
+  role: 'admin' | 'member';
+  only_own_leads: boolean;
+  can_send_messages: boolean;
+  can_move_leads: boolean;
+  can_view_results: boolean;
+  created_at: string;
 }
 
 export interface Tag {

@@ -2,13 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { Empty, HBars, Columns, Panel, StatCard } from '@/components/results/charts';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UsagePanel } from '@/components/usage/usage-panel';
-import { useLeads, useLeadSync, useMetrics, useStages, useTeam } from '@/hooks/useCrm';
+import { useLeads, useLeadSync, useMe, useMetrics, useStages, useTeam } from '@/hooks/useCrm';
+import { canViewResults, memberName } from '@/lib/crm-access';
 import { dueState, formatBRL, formatDueLabel } from '@/lib/crm-format';
 import {
   bucketLabel,
@@ -292,7 +294,10 @@ function LiveLists() {
       .sort((a, b) => (a.next_action_at ?? '').localeCompare(b.next_action_at ?? ''));
     return { waiting, actions };
   }, [leads.data, stages.data]);
-  const ownerName = (l: Lead) => team.find((t) => t.user_id === l.owner_id)?.email.split('@')[0];
+  const ownerName = (l: Lead) => {
+    const t = team.find((x) => x.user_id === l.owner_id);
+    return t ? memberName(t) : undefined;
+  };
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -353,10 +358,13 @@ function LiveLists() {
 }
 
 export default function ResultsPage() {
+  const { data: me, isLoading: meLoading } = useMe();
   const [period, setPeriod] = useState<PeriodKey>('30d');
   const range = useMemo(() => periodRange(period), [period]);
   const metrics = useMetrics(range);
   const { sync, syncing } = useLeadSync();
+
+  if (!meLoading && me && !canViewResults(me)) redirect('/pipeline');
 
   return (
     <div className="flex h-dvh flex-col bg-[var(--chat-canvas)]">

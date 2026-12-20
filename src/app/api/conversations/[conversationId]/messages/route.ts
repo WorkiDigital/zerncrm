@@ -1,3 +1,4 @@
+import { guardConversation } from '@/lib/server/access';
 import { recordSent } from '@/lib/server/ledger';
 import {
   forwardMultipart,
@@ -15,6 +16,8 @@ type Ctx = { params: Promise<{ conversationId: string }> };
 export async function GET(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
   const { conversationId } = await ctx.params;
+  const denied = await guardConversation(conversationId, 'read');
+  if (denied) return denied;
   return proxy({
     req,
     path: `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`,
@@ -34,6 +37,8 @@ function parseJson(text: string): Record<string, unknown> | null {
 export async function POST(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
   const { conversationId } = await ctx.params;
+  const denied = await guardConversation(conversationId, 'send');
+  if (denied) return denied;
   const path = `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`;
 
   let upstream: Response;

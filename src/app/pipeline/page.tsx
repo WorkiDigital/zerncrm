@@ -9,8 +9,9 @@ import { LeadPanel } from '@/components/pipeline/lead-panel';
 import { RadarStrip } from '@/components/pipeline/radar-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useLeads, useLeadSync, useStages, useTags, useTagsByLead, useTeam } from '@/hooks/useCrm';
+import { useLeads, useLeadSync, useMe, useStages, useTags, useTagsByLead, useTeam } from '@/hooks/useCrm';
 import { useStageMove } from '@/hooks/useStageMove';
+import { canMove, canViewResults, memberName } from '@/lib/crm-access';
 import { formatBRL } from '@/lib/crm-format';
 import { stageMetaSummary } from '@/lib/meta-capi';
 import { campaignOptions, EMPTY_FILTERS, leadMatches, type LeadFilters } from '@/lib/crm-filters';
@@ -22,6 +23,8 @@ export default function PipelinePage() {
   const stages = useStages();
   const leads = useLeads();
   const { data: team = [] } = useTeam();
+  const { data: me } = useMe();
+  const showMoney = !me || canViewResults(me);
   const { sync, syncing } = useLeadSync();
   const { requestMove, dialog: stageDialog } = useStageMove(stages.data ?? []);
   const { data: allTags = [] } = useTags();
@@ -57,14 +60,14 @@ export default function PipelinePage() {
     return map;
   }, [visible]);
   const ownerName = (id: string | null) =>
-    id ? team.find((m) => m.user_id === id)?.email.split('@')[0] : undefined;
+    id ? (() => { const m = team.find((x) => x.user_id === id); return m ? memberName(m) : undefined; })() : undefined;
   const openLead = leads.data?.find((l) => l.id === openId) ?? null;
 
   function dropOn(stageId: string) {
     const lead = leads.data?.find((l) => l.id === draggingId);
     setDraggingId(null);
     setOverStage(null);
-    if (lead) requestMove(lead, stageId);
+    if (lead && canMove(me)) requestMove(lead, stageId);
   }
 
   return (
@@ -105,7 +108,7 @@ export default function PipelinePage() {
           ? Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-64 w-72 flex-none" />)
           : (stages.data ?? []).map((stage) => {
               const items = byStage.get(stage.id) ?? [];
-              const total = items.reduce((sum, l) => sum + (l.deal_value ?? 0), 0);
+              const total = showMoney ? items.reduce((sum, l) => sum + (l.deal_value ?? 0), 0) : 0;
               return (
                 <section
                   key={stage.id}
@@ -127,7 +130,7 @@ export default function PipelinePage() {
                     <span className="size-2.5 rounded-full" style={{ background: stage.color }} />
                     <h2 className="text-sm font-semibold">{stage.name}</h2>
                     <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-                      {total > 0 && (
+                      {showMoney && total > 0 && (
                         <span className="font-medium text-emerald-700 dark:text-emerald-400">
                           {formatBRL(total)}
                         </span>
@@ -149,6 +152,8 @@ export default function PipelinePage() {
                         ownerName={ownerName(lead.owner_id)}
                         tags={tagsByLead.get(lead.id)}
                         dragging={draggingId === lead.id}
+                        canDrag={canMove(me)}
+                        showValue={showMoney}
                         onOpen={() => setOpenId(lead.id)}
                         onDragStart={() => setDraggingId(lead.id)}
                         onDragEnd={() => {

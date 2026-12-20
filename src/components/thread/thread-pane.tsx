@@ -16,7 +16,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { useMe } from '@/hooks/useCrm';
 import { useConversationMessages } from '@/hooks/useConversationMessages';
+import { canSend } from '@/lib/crm-access';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { toggleReaction } from '@/lib/reactions';
 import { searchMessageIds } from '@/lib/search';
@@ -53,6 +55,7 @@ export function ThreadPane({
   headerExtra,
 }: ThreadPaneProps) {
   const threadKey = selected ? `${selected.accountId}:${selected.conversationId}` : 'none';
+  const { data: me } = useMe();
 
   const {
     messages,
@@ -361,6 +364,11 @@ export function ThreadPane({
         }}
       />
       {/* Keyed by thread so drafts/sending state never bleed across threads. */}
+      {me && !canSend(me) ? (
+        <p className="border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 text-center text-sm text-muted-foreground">
+          Você não tem permissão para enviar mensagens. Fale com um administrador.
+        </p>
+      ) : (
       <Composer
         key={threadKey}
         conversation={conversation}
@@ -374,6 +382,7 @@ export function ThreadPane({
         messages={messages}
         messagesLoading={isLoading}
       />
+      )}
 
       {/* WhatsApp Business Calling dial pad; mounted per open so its polling
           and state reset cleanly on close. */}

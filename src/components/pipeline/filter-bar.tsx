@@ -5,6 +5,7 @@ import { selectClass } from '@/components/pipeline/lead-sections';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { activeFilterCount, EMPTY_FILTERS, NO_CAMPAIGN, type LeadFilters } from '@/lib/crm-filters';
+import { memberName } from '@/lib/crm-access';
 import type { Tag, TeamMember } from '@/lib/crm-types';
 import type { WindowFilter } from '@/lib/free-window';
 import { cn } from '@/lib/utils';
@@ -66,7 +67,7 @@ export function FilterBar({
         <option value="none">Sem responsável</option>
         {team.map((m) => (
           <option key={m.user_id} value={m.user_id}>
-            {m.email.split('@')[0]}
+            {memberName(m)}
           </option>
         ))}
       </select>

@@ -1,3 +1,4 @@
+import { guardSend } from '@/lib/server/access';
 import { hasApiKey, missingKeyResponse, proxy } from '@/lib/server/zernio';
 
 const PATH = '/v1/whatsapp/block-users';
@@ -9,10 +10,14 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
+  const denied = await guardSend();
+  if (denied) return denied;
   return proxy({ req, path: PATH, method: 'POST', jsonBody: true });
 }
 
 export async function DELETE(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
+  const denied = await guardSend();
+  if (denied) return denied;
   return proxy({ req, path: PATH, method: 'DELETE', jsonBody: true });
 }

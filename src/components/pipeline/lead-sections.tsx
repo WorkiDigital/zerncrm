@@ -31,6 +31,7 @@ import {
   staleLevel,
   toLocalInput,
 } from '@/lib/crm-format';
+import { canViewResults, memberName } from '@/lib/crm-access';
 import type { Lead, PipelineStage } from '@/lib/crm-types';
 import { cn } from '@/lib/utils';
 
@@ -98,7 +99,7 @@ export function StageOwnerFields({
             <option value="">Sem responsável</option>
             {approvedTeam.map((m) => (
               <option key={m.user_id} value={m.user_id}>
-                {m.email}
+                {memberName(m)}
               </option>
             ))}
           </select>
@@ -131,6 +132,8 @@ function sameInstant(a: string | null, b: string | null): boolean {
 /** Valor do negócio, data da call e próxima ação (com prazo). */
 export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage }) {
   const update = useUpdateLead();
+  const { data: me } = useMe();
+  const showValue = !me || canViewResults(me);
   const open = !stage || stage.kind === 'open';
 
   const [value, setValue] = useState(lead.deal_value !== null ? formatBRL(lead.deal_value) : '');
@@ -168,6 +171,7 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
   return (
     <Section title="Negócio">
       <div className="space-y-3">
+        {showValue && (
         <label className="block space-y-1.5 text-sm">
           <span className="text-muted-foreground">Valor da matrícula</span>
           <Input
@@ -179,6 +183,7 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
             inputMode="decimal"
           />
         </label>
+        )}
 
         {open && (
           <>
@@ -333,7 +338,10 @@ export function NotesSection({ lead }: { lead: Lead }) {
   const addNote = useAddNote(lead.id);
   const deleteNote = useDeleteNote(lead.id);
   const [draft, setDraft] = useState('');
-  const memberEmail = (id: string | null) => team.find((m) => m.user_id === id)?.email ?? 'Alguém da equipe';
+  const memberEmail = (id: string | null) => {
+    const m = team.find((x) => x.user_id === id);
+    return m ? memberName(m) : 'Alguém da equipe';
+  };
 
   return (
     <Section title="Notas">
@@ -397,7 +405,10 @@ export function HistorySection({ lead, stages }: { lead: Lead; stages: PipelineS
         lead,
         events.data ?? [],
         stages,
-        (id) => team.find((m) => m.user_id === id)?.email ?? 'Equipe',
+        (id) => {
+          const m = team.find((x) => x.user_id === id);
+          return m ? memberName(m) : 'Equipe';
+        },
       ),
     [lead, events.data, stages, team],
   );

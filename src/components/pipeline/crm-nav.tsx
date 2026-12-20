@@ -7,6 +7,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { UsagePill } from '@/components/usage/usage-meter';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/hooks/useCrm';
+import { canViewResults } from '@/lib/crm-access';
 import { cn } from '@/lib/utils';
 
 type Page = 'inbox' | 'pipeline' | 'results' | 'funnel' | 'team' | 'settings';
@@ -42,11 +43,13 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
           <KanbanSquare /> Pipeline
         </Link>
       </Button>
-      <Button variant="ghost" size="sm" asChild className={cn(link('results'), 'hidden md:inline-flex')}>
-        <Link href="/resultados">
-          <BarChart3 /> Resultados
-        </Link>
-      </Button>
+      {(!me || canViewResults(me)) && (
+        <Button variant="ghost" size="sm" asChild className={cn(link('results'), 'hidden md:inline-flex')}>
+          <Link href="/resultados">
+            <BarChart3 /> Resultados
+          </Link>
+        </Button>
+      )}
       {me?.role === 'admin' && (
         <Button variant="ghost" size="sm" asChild className={cn(link('funnel'), 'hidden lg:inline-flex')}>
           <Link href="/settings/funil">
