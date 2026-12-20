@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { crmKeys, SYNC_INTERVAL_MS, useLeadSync, useMe } from '@/hooks/useCrm';
+import { useMetaSettings, useMetaSync } from '@/hooks/useMeta';
 import { usageKey, useUsageSync } from '@/hooks/useUsage';
 import { conversationsSignature } from '@/lib/live';
 import { createClient } from '@/lib/supabase/client';
@@ -12,6 +13,10 @@ const MIN_GAP_MS = 8_000;
 /** Leitura do livro-caixa de mensagens (consumo): pouco depois de abrir e a cada 5 min. */
 const USAGE_FIRST_MS = 6_000;
 const USAGE_SYNC_MS = 5 * 60_000;
+/** Integração com a Meta: ao abrir, a cada 5 min e logo depois de o time mexer nos leads. */
+const META_FIRST_MS = 10_000;
+const META_SYNC_MS = 5 * 60_000;
+const META_MIN_GAP_MS = 20_000;
 const TABLES = ['leads', 'lead_events', 'lead_notes', 'pipeline_stages', 'tags', 'lead_tags'] as const;
 
 /**
@@ -69,6 +74,33 @@ export function LiveUpdates() {
     };
   }, [enabled]);
 
+  // Meta (conversão de leads): só trabalha com a integração ligada em Integrações.
+  const { data: metaSettings } = useMetaSettings();
+  const { sync: syncMeta } = useMetaSync();
+  const metaOn = enabled && metaSettings?.enabled === true;
+  const metaRef = useRef(syncMeta);
+  metaRef.current = syncMeta;
+  const metaLast = useRef(0);
+  const requestMeta = useRef((force = false) => {
+    const now = Date.now();
+    if (!force && now - metaLast.current < META_MIN_GAP_MS) return;
+    metaLast.current = now;
+    void metaRef.current({ silent: true });
+  });
+  const metaOnRef = useRef(metaOn);
+  metaOnRef.current = metaOn;
+  useEffect(() => {
+    if (!metaOn) return;
+    const first = setTimeout(() => requestMeta.current(true), META_FIRST_MS);
+    const id = setInterval(() => {
+      if (!document.hidden) requestMeta.current(true);
+    }, META_SYNC_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [metaOn]);
+
   // The inbox list polls every 10 s: a change there means a message arrived.
   useEffect(() => {
     if (!enabled) return;
@@ -101,6 +133,7 @@ export function LiveUpdates() {
         void queryClient.invalidateQueries({ queryKey: crmKeys.leadTags });
         void queryClient.invalidateQueries({ queryKey: ['crm', 'metrics'] });
         void queryClient.invalidateQueries({ queryKey: usageKey });
+        if (metaOnRef.current) requestMeta.current();
       }, 300);
     };
     let channel = supabase.channel('crm-live');

@@ -1,0 +1,144 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { apiFetch } from '@/lib/api-client';
+import { crmKeys } from '@/hooks/useCrm';
+import type { MetaEventName, MetaSettings } from '@/lib/meta-capi';
+import { createClient } from '@/lib/supabase/client';
+
+export const metaKeys = {
+  settings: ['crm', 'meta', 'settings'] as const,
+  overview: ['crm', 'meta', 'overview'] as const,
+};
+
+export interface MetaOverview {
+  ad_leads: number;
+  matched: number;
+  events: { event: MetaEventName; test: boolean; status: 'pending' | 'sent' | 'failed' | 'expired'; n: number }[];
+  last_sent_at: string | null;
+  purchases_without_value: number;
+  recent_errors: { event: MetaEventName; error: string | null; at: string; test: boolean }[];
+  last_match_at: string | null;
+}
+
+export interface MetaSyncResult {
+  skipped?: 'disabled';
+  test?: boolean;
+  matched?: number;
+  queued?: number;
+  sent?: number;
+  failed?: number;
+  retry?: number;
+  expired?: number;
+}
+
+/** Configuração da integração (todos os aprovados leem; só o administrador altera). */
+export function useMetaSettings() {
+  return useQuery({
+    queryKey: metaKeys.settings,
+    staleTime: 60_000,
+    queryFn: async (): Promise<MetaSettings> => {
+      const { data, error } = await createClient().from('meta_settings').select('*').eq('id', true).single();
+      if (error) throw new Error(error.message);
+      return data as MetaSettings;
+    },
+  });
+}
+
+/** Saúde: cobertura de Lead ID e situação dos envios. */
+export function useMetaOverview(enabled = true) {
+  return useQuery({
+    queryKey: metaKeys.overview,
+    enabled,
+    refetchInterval: 30_000,
+    queryFn: async (): Promise<MetaOverview> => {
+      const { data, error } = await createClient().rpc('meta_overview');
+      if (error) throw new Error(error.message);
+      return data as MetaOverview;
+    },
+  });
+}
+
+let inFlight: Promise<MetaSyncResult> | null = null;
+
+function postMetaSync(): Promise<MetaSyncResult> {
+  inFlight ??= apiFetch<MetaSyncResult>('/api/meta/sync', { method: 'POST' }).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+/** Acha o Lead ID, põe na fila e envia à Meta (a rota não faz nada com a integração desligada). */
+export function useMetaSync() {
+  const queryClient = useQueryClient();
+  const [syncing, setSyncing] = useState(false);
+
+  const sync = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      setSyncing(true);
+      try {
+        const r = await postMetaSync();
+        await queryClient.invalidateQueries({ queryKey: metaKeys.overview });
+        if (!opts?.silent) {
+          if (r.skipped) toast.message('A integração está desligada');
+          else {
+            const parts = [
+              r.matched ? `${r.matched} lead(s) ligado(s) à Meta` : null,
+              r.sent ? `${r.sent} evento(s) ${r.test ? 'de teste ' : ''}enviado(s)` : null,
+              r.failed ? `${r.failed} com erro` : null,
+            ].filter(Boolean);
+            toast.success(parts.length > 0 ? parts.join(' · ') : 'Tudo em dia, nada novo para enviar');
+          }
+        }
+      } catch (err) {
+        if (!opts?.silent) toast.error(err instanceof Error ? err.message : 'Falha ao sincronizar com a Meta');
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [queryClient],
+  );
+
+  return { sync, syncing };
+}
+
+/** Alterações (somente administrador; o banco confere). */
+export function useMetaActions() {
+  const queryClient = useQueryClient();
+  const refreshSettings = () => queryClient.invalidateQueries({ queryKey: metaKeys.settings });
+
+  const saveSettings = useMutation({
+    mutationFn: async (patch: Partial<Pick<MetaSettings, 'enabled' | 'test_code' | 'lead_event_source' | 'currency'>>) => {
+      const { error } = await createClient()
+        .from('meta_settings')
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('id', true);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: refreshSettings,
+  });
+
+  const setStageEvent = useMutation({
+    mutationFn: async (v: { stageId: string; event: MetaEventName | null }) => {
+      const { error } = await createClient().from('pipeline_stages').update({ meta_event: v.event }).eq('id', v.stageId);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: crmKeys.stages }),
+  });
+
+  /** Devolve à fila os eventos que deram erro, para tentar de novo. */
+  const retryFailed = useMutation({
+    mutationFn: async () => {
+      const { error } = await createClient()
+        .from('meta_events')
+        .update({ status: 'pending', attempts: 0, error: null, updated_at: new Date().toISOString() })
+        .eq('status', 'failed');
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: metaKeys.overview }),
+  });
+
+  return { saveSettings, setStageEvent, retryFailed };
+}

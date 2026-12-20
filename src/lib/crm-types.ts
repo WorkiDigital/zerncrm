@@ -8,6 +8,8 @@ export interface PipelineStage {
   color: string;
   /** open = em andamento; won = matriculado; lost = perdido. */
   kind: StageKind;
+  /** Evento enviado à Meta quando o lead chega aqui (nulo = nenhum). */
+  meta_event: 'QualifiedLead' | 'Purchase' | null;
 }
 
 export type StageKind = 'open' | 'won' | 'lost';
@@ -47,6 +49,9 @@ export interface Lead {
   last_direction: 'incoming' | 'outgoing' | null;
   messages_synced_at: string | null;
   ledger_synced_at: string | null;
+  /** Lead ID da Meta (formulário do anúncio), achado pelo telefone. */
+  meta_lead_id: string | null;
+  meta_lead_created_at: string | null;
   created_at: string;
   updated_at: string;
 }
