@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
@@ -15,7 +15,7 @@ import type {
 } from '@/lib/crm-types';
 import { createClient } from '@/lib/supabase/client';
 
-const SYNC_INTERVAL_MS = 60_000;
+export const SYNC_INTERVAL_MS = 30_000;
 const LEADS_REFRESH_MS = 20_000;
 
 export const crmKeys = {
@@ -110,7 +110,25 @@ export function useMe() {
   });
 }
 
-/** Pulls new WhatsApp conversations from Zernio into the leads table. */
+export interface SyncResult {
+  created: number;
+  updated: number;
+  total: number;
+  measured: number;
+  pending: number;
+}
+
+let syncInFlight: Promise<SyncResult> | null = null;
+
+/** One sync at a time: callers that arrive while it runs share the same request. */
+function postLeadSync(): Promise<SyncResult> {
+  syncInFlight ??= apiFetch<SyncResult>('/api/leads/sync', { method: 'POST' }).finally(() => {
+    syncInFlight = null;
+  });
+  return syncInFlight;
+}
+
+/** Pulls new WhatsApp conversations from Zernio into the leads table (manual trigger). */
 export function useLeadSync() {
   const queryClient = useQueryClient();
   const [syncing, setSyncing] = useState(false);
@@ -119,16 +137,7 @@ export function useLeadSync() {
     async (opts?: { silent?: boolean }) => {
       setSyncing(true);
       try {
-        const result = await apiFetch<{
-          created: number;
-          updated: number;
-          total: number;
-          measured: number;
-          pending: number;
-        }>(
-          '/api/leads/sync',
-          { method: 'POST' },
-        );
+        const result = await postLeadSync();
         await queryClient.invalidateQueries({ queryKey: crmKeys.leads });
         if (result.measured > 0) {
           await queryClient.invalidateQueries({ queryKey: ['crm', 'metrics'] });
@@ -148,12 +157,6 @@ export function useLeadSync() {
     },
     [queryClient],
   );
-
-  useEffect(() => {
-    void sync({ silent: true });
-    const id = setInterval(() => void sync({ silent: true }), SYNC_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [sync]);
 
   return { sync, syncing };
 }
