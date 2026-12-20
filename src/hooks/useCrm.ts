@@ -52,7 +52,12 @@ export function useLeads() {
           .order('last_message_at', { ascending: false, nullsFirst: false })
           .range(from, from + 999);
         fail(error);
-        all.push(...((data ?? []) as Lead[]));
+        all.push(
+          ...((data ?? []) as Lead[]).map((l) => ({
+            ...l,
+            deal_value: l.deal_value === null ? null : Number(l.deal_value),
+          })),
+        );
         if (!data || data.length < 1000) break;
       }
       return all;
@@ -135,10 +140,23 @@ export function useLeadSync() {
   return { sync, syncing };
 }
 
+export type LeadPatch = Partial<
+  Pick<
+    Lead,
+    | 'stage_id'
+    | 'owner_id'
+    | 'deal_value'
+    | 'closed_reason'
+    | 'call_at'
+    | 'next_action'
+    | 'next_action_at'
+  >
+>;
+
 export function useUpdateLead() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Pick<Lead, 'stage_id' | 'owner_id'>> }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: LeadPatch }) => {
       const { error } = await createClient().from('leads').update(patch).eq('id', id);
       fail(error);
     },
@@ -146,7 +164,17 @@ export function useUpdateLead() {
       await queryClient.cancelQueries({ queryKey: crmKeys.leads });
       const previous = queryClient.getQueryData<Lead[]>(crmKeys.leads);
       queryClient.setQueryData<Lead[]>(crmKeys.leads, (old) =>
-        old?.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        old?.map((l) =>
+          l.id === id
+            ? {
+                ...l,
+                ...patch,
+                ...(patch.stage_id && patch.stage_id !== l.stage_id
+                  ? { stage_changed_at: new Date().toISOString() }
+                  : {}),
+              }
+            : l,
+        ),
       );
       return { previous };
     },
@@ -216,7 +244,10 @@ export function useLeadEvents(leadId: string) {
         .order('created_at', { ascending: false })
         .limit(50);
       fail(error);
-      return (data ?? []) as LeadEvent[];
+      return ((data ?? []) as LeadEvent[]).map((e) => ({
+        ...e,
+        value: e.value === null || e.value === undefined ? null : Number(e.value),
+      }));
     },
   });
 }

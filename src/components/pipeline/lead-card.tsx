@@ -1,14 +1,23 @@
 'use client';
 
-import { Megaphone } from 'lucide-react';
-import { timeAgoPt } from '@/lib/crm-format';
-import type { Lead } from '@/lib/crm-types';
+import { CalendarClock, Megaphone, Phone } from 'lucide-react';
+import {
+  daysSince,
+  dueState,
+  formatBRL,
+  formatDueLabel,
+  stageAgeLabel,
+  staleLevel,
+  timeAgoPt,
+} from '@/lib/crm-format';
+import type { Lead, StageKind } from '@/lib/crm-types';
 import { formatPhonePretty } from '@/lib/format';
 import { pickFormHighlights } from '@/lib/lead-form';
 import { cn } from '@/lib/utils';
 
 export function LeadCard({
   lead,
+  stageKind,
   ownerName,
   dragging,
   onOpen,
@@ -16,6 +25,7 @@ export function LeadCard({
   onDragEnd,
 }: {
   lead: Lead;
+  stageKind: StageKind;
   ownerName?: string;
   dragging: boolean;
   onOpen: () => void;
@@ -24,6 +34,10 @@ export function LeadCard({
 }) {
   const h = pickFormHighlights(lead.form_answers);
   const subtitle = [h.formation, h.city].filter(Boolean).join(' · ');
+  const open = stageKind === 'open';
+  const days = daysSince(lead.stage_changed_at);
+  const stale = open ? staleLevel(days) : null;
+  const actionState = open ? dueState(lead.next_action_at) : null;
 
   return (
     <div
@@ -65,7 +79,56 @@ export function LeadCard({
           <span className="truncate">{lead.source.campaignName}</span>
         </p>
       )}
-      {ownerName && <p className="truncate text-xs text-primary">{ownerName}</p>}
+      {lead.deal_value !== null && (
+        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+          {formatBRL(lead.deal_value)}
+        </p>
+      )}
+      {open && lead.call_at && (
+        <p className="flex items-center gap-1 truncate text-xs">
+          <Phone className="size-3 flex-none text-muted-foreground" />
+          <span className={cn(dueState(lead.call_at) === 'overdue' && 'text-destructive')}>
+            Call {formatDueLabel(lead.call_at)}
+          </span>
+        </p>
+      )}
+      {open && lead.next_action && (
+        <p
+          className={cn(
+            'flex items-center gap-1 truncate text-xs',
+            actionState === 'overdue' && 'text-destructive',
+            actionState === 'today' && 'text-amber-600 dark:text-amber-400',
+            (actionState === 'later' || actionState === null) && 'text-muted-foreground',
+          )}
+          title={lead.next_action}
+        >
+          <CalendarClock className="size-3 flex-none" />
+          <span className="truncate">
+            {lead.next_action}
+            {lead.next_action_at ? ` · ${formatDueLabel(lead.next_action_at)}` : ''}
+          </span>
+        </p>
+      )}
+      {!open && lead.closed_reason && (
+        <p className="truncate text-xs text-muted-foreground" title={lead.closed_reason}>
+          Motivo: {lead.closed_reason}
+        </p>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        {ownerName ? <p className="truncate text-xs text-primary">{ownerName}</p> : <span />}
+        {open && (
+          <span
+            className={cn(
+              'flex-none text-[11px] text-muted-foreground',
+              stale === 'amber' && 'font-medium text-amber-600 dark:text-amber-400',
+              stale === 'red' && 'font-medium text-destructive',
+            )}
+            title="Tempo na etapa"
+          >
+            {days <= 0 ? 'na etapa hoje' : `${stageAgeLabel(days)} na etapa`}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

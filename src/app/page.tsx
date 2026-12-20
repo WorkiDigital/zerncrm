@@ -11,6 +11,7 @@ import {
   SetupScreen,
 } from '@/components/error-screens';
 import { NewMessageDialog } from '@/components/new-message-dialog';
+import { LeadPanelButton, LeadSidePanel } from '@/components/thread/lead-side-panel';
 import { ThreadPane } from '@/components/thread/thread-pane';
 import { Button } from '@/components/ui/button';
 import { useAccounts } from '@/hooks/useAccounts';
@@ -125,7 +126,9 @@ export default function Home() {
             account={account}
             onBack={() => setFilter('conversation', '')}
             patchConversation={(id, patch) => listApiRef.current?.patchConversation(id, patch)}
+            headerExtra={<LeadPanelButton selected={hydrated ? selected : null} />}
           />
+          <LeadSidePanel selected={hydrated ? selected : null} />
         </div>
       )}
       <NewMessageDialog

@@ -6,7 +6,11 @@ export interface PipelineStage {
   name: string;
   position: number;
   color: string;
+  /** open = em andamento; won = matriculado; lost = perdido. */
+  kind: StageKind;
 }
+
+export type StageKind = 'open' | 'won' | 'lost';
 
 export interface LeadSource {
   campaignName?: string;
@@ -31,6 +35,11 @@ export interface Lead {
   last_message: string | null;
   last_message_at: string | null;
   stage_changed_at: string;
+  deal_value: number | null;
+  closed_reason: string | null;
+  call_at: string | null;
+  next_action: string | null;
+  next_action_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -50,6 +59,8 @@ export interface LeadEvent {
   kind: string;
   from_stage_id: string | null;
   to_stage_id: string | null;
+  reason: string | null;
+  value: number | null;
   created_at: string;
 }
 

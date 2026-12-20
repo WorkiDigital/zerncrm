@@ -8,7 +8,9 @@ import { LeadPanel } from '@/components/pipeline/lead-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useLeads, useLeadSync, useStages, useTeam, useUpdateLead } from '@/hooks/useCrm';
+import { useLeads, useLeadSync, useStages, useTeam } from '@/hooks/useCrm';
+import { useStageMove } from '@/hooks/useStageMove';
+import { formatBRL } from '@/lib/crm-format';
 import type { Lead } from '@/lib/crm-types';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +35,7 @@ export default function PipelinePage() {
   const leads = useLeads();
   const { data: team = [] } = useTeam();
   const { sync, syncing } = useLeadSync();
-  const updateLead = useUpdateLead();
+  const { requestMove, dialog: stageDialog } = useStageMove(stages.data ?? []);
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -60,9 +62,7 @@ export default function PipelinePage() {
     const lead = leads.data?.find((l) => l.id === draggingId);
     setDraggingId(null);
     setOverStage(null);
-    if (lead && lead.stage_id !== stageId) {
-      updateLead.mutate({ id: lead.id, patch: { stage_id: stageId } });
-    }
+    if (lead) requestMove(lead, stageId);
   }
 
   return (
@@ -100,6 +100,7 @@ export default function PipelinePage() {
           ? Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-64 w-72 flex-none" />)
           : (stages.data ?? []).map((stage) => {
               const items = byStage.get(stage.id) ?? [];
+              const total = items.reduce((sum, l) => sum + (l.deal_value ?? 0), 0);
               return (
                 <section
                   key={stage.id}
@@ -120,13 +121,21 @@ export default function PipelinePage() {
                   <header className="flex items-center gap-2 px-3 py-2.5">
                     <span className="size-2.5 rounded-full" style={{ background: stage.color }} />
                     <h2 className="text-sm font-semibold">{stage.name}</h2>
-                    <span className="ml-auto text-xs text-muted-foreground">{items.length}</span>
+                    <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+                      {total > 0 && (
+                        <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                          {formatBRL(total)}
+                        </span>
+                      )}
+                      {items.length}
+                    </span>
                   </header>
                   <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2 pt-0">
                     {items.map((lead) => (
                       <LeadCard
                         key={lead.id}
                         lead={lead}
+                        stageKind={stage.kind}
                         ownerName={ownerName(lead.owner_id)}
                         dragging={draggingId === lead.id}
                         onOpen={() => setOpenId(lead.id)}
@@ -149,6 +158,7 @@ export default function PipelinePage() {
       </div>
 
       <LeadPanel lead={openLead} stages={stages.data ?? []} onClose={() => setOpenId(null)} />
+      {stageDialog}
     </div>
   );
 }

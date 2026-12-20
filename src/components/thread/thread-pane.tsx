@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Loader2, MessageSquare, Phone } from 'lucide-react';
 import { toast } from 'sonner';
@@ -33,6 +34,8 @@ export interface ThreadPaneProps {
   onBack: () => void;
   /** Optimistic sidebar bump after a send; forwarded to the composer. */
   patchConversation?: (id: string, patch: Partial<Conversation>) => void;
+  /** Extra header actions (ex.: botão da ficha do lead). */
+  headerExtra?: ReactNode;
 }
 
 const HIGHLIGHT_MS = 2_000;
@@ -47,6 +50,7 @@ export function ThreadPane({
   account,
   onBack,
   patchConversation,
+  headerExtra,
 }: ThreadPaneProps) {
   const threadKey = selected ? `${selected.accountId}:${selected.conversationId}` : 'none';
 
@@ -301,23 +305,26 @@ export function ThreadPane({
         onBack={onBack}
         onToggleSearch={toggleSearch}
         actionsSlot={
-          isWhatsAppThread ? (
-            <>
-              {canCall && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground"
-                  onClick={() => setCallOpen(true)}
-                  title="Ligar para este contato no WhatsApp"
-                  aria-label="Ligar para este contato no WhatsApp"
-                >
-                  <Phone className="size-4" />
-                </Button>
-              )}
-              <BlockMenu conversation={conversation} />
-            </>
-          ) : undefined
+          <>
+            {headerExtra}
+            {isWhatsAppThread && (
+              <>
+                {canCall && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground"
+                    onClick={() => setCallOpen(true)}
+                    title="Ligar para este contato no WhatsApp"
+                    aria-label="Ligar para este contato no WhatsApp"
+                  >
+                    <Phone className="size-4" />
+                  </Button>
+                )}
+                <BlockMenu conversation={conversation} />
+              </>
+            )}
+          </>
         }
       />
       {searchOpen && (
