@@ -40,6 +40,11 @@ export interface Lead {
   call_at: string | null;
   next_action: string | null;
   next_action_at: string | null;
+  first_inbound_at: string | null;
+  first_reply_at: string | null;
+  engaged_at: string | null;
+  last_direction: 'incoming' | 'outgoing' | null;
+  messages_synced_at: string | null;
   created_at: string;
   updated_at: string;
 }

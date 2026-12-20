@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
+import type { MetricsData } from '@/lib/crm-metrics';
 import type { Lead, LeadEvent, LeadNote, PipelineStage, TeamMember } from '@/lib/crm-types';
 import { createClient } from '@/lib/supabase/client';
 
@@ -15,6 +16,7 @@ export const crmKeys = {
   leads: ['crm', 'leads'] as const,
   team: ['crm', 'team'] as const,
   me: ['crm', 'me'] as const,
+  metrics: (from: string, to: string, bucket: string) => ['crm', 'metrics', from, to, bucket] as const,
   notes: (leadId: string) => ['crm', 'notes', leadId] as const,
   events: (leadId: string) => ['crm', 'events', leadId] as const,
 };
@@ -110,11 +112,20 @@ export function useLeadSync() {
     async (opts?: { silent?: boolean }) => {
       setSyncing(true);
       try {
-        const result = await apiFetch<{ created: number; updated: number; total: number }>(
+        const result = await apiFetch<{
+          created: number;
+          updated: number;
+          total: number;
+          measured: number;
+          pending: number;
+        }>(
           '/api/leads/sync',
           { method: 'POST' },
         );
         await queryClient.invalidateQueries({ queryKey: crmKeys.leads });
+        if (result.measured > 0) {
+          await queryClient.invalidateQueries({ queryKey: ['crm', 'metrics'] });
+        }
         if (!opts?.silent) {
           toast.success(
             result.created > 0 ? `${result.created} novo(s) lead(s)` : 'Leads atualizados',
@@ -267,5 +278,22 @@ export function useUpdateMember() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: crmKeys.team }),
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Não foi possível salvar'),
+  });
+}
+
+/** All Resultados numbers for a period, computed by the `crm_metrics` SQL function. */
+export function useMetrics(range: { from: string; to: string; bucket: string }) {
+  return useQuery({
+    queryKey: crmKeys.metrics(range.from, range.to, range.bucket),
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<MetricsData> => {
+      const { data, error } = await createClient().rpc('crm_metrics', {
+        p_from: range.from,
+        p_to: range.to,
+        p_bucket: range.bucket,
+      });
+      fail(error);
+      return data as MetricsData;
+    },
   });
 }

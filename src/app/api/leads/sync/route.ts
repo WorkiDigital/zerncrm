@@ -1,4 +1,5 @@
 import { parseLeadForm } from '@/lib/lead-form';
+import { computeMessageStats, type Direction } from '@/lib/message-stats';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import { hasApiKey, missingKeyResponse, passthrough, zernioFetch } from '@/lib/server/zernio';
 import { createClient } from '@/lib/supabase/server';
@@ -7,6 +8,9 @@ import type { Conversation, Message } from '@/lib/types';
 const MAX_PAGES = 5;
 const MAX_FORM_FETCHES = 25;
 const CONCURRENCY = 5;
+/** Leads whose messages are read per sync, so the first runs fill in the history gradually. */
+const MAX_STATS_PER_SYNC = 30;
+const MESSAGES_PAGE = 100;
 /** Meta's own service chat, not a customer. */
 const SYSTEM_PARTICIPANTS = new Set(['WhatsApp Business']);
 
@@ -40,6 +44,22 @@ async function findFormAnswers(conv: Conversation) {
     // Best effort: the lead is still created, answers can be read in the chat.
   }
   return null;
+}
+
+
+async function readMessageStats(accountId: string, conversationId: string) {
+  const base = `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`;
+  const params = new URLSearchParams({ accountId, sortOrder: 'asc', limit: String(MESSAGES_PAGE) });
+  const res = await zernioFetch(`${base}?${params}`);
+  if (!res.ok) return null;
+  const messages = ((await res.json()) as { messages?: Message[] }).messages ?? [];
+  let last: Direction | undefined;
+  if (messages.length >= MESSAGES_PAGE) {
+    const latest = new URLSearchParams({ accountId, sortOrder: 'desc', limit: '1' });
+    const r2 = await zernioFetch(`${base}?${latest}`);
+    if (r2.ok) last = ((await r2.json()) as { messages?: Message[] }).messages?.[0]?.direction;
+  }
+  return computeMessageStats(messages, last);
 }
 
 function sourceOf(conv: Conversation) {
@@ -159,5 +179,41 @@ export async function POST(req: Request) {
       .eq('id', row.id);
   });
 
-  return Response.json({ created: rows.length, updated: changed.length, total: customers.length });
+  // Read messages for new or changed leads (response time, engagement, who spoke last).
+  const stale: { id: string; account_id: string; conversation_id: string; last_message_at: string | null; messages_synced_at: string | null }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase
+      .from('leads')
+      .select('id, account_id, conversation_id, last_message_at, messages_synced_at')
+      .range(from, from + 999);
+    for (const row of data ?? []) {
+      const synced = row.messages_synced_at ? new Date(row.messages_synced_at).getTime() : 0;
+      const last = row.last_message_at ? new Date(row.last_message_at).getTime() : 0;
+      if (!synced || synced < last) stale.push(row);
+    }
+    if (!data || data.length < 1000) break;
+  }
+  stale.sort((a, b) => Number(!!a.messages_synced_at) - Number(!!b.messages_synced_at));
+  let measured = 0;
+  await inChunks(stale.slice(0, MAX_STATS_PER_SYNC), CONCURRENCY, async (row) => {
+    try {
+      const stats = await readMessageStats(row.account_id, row.conversation_id);
+      if (!stats) return;
+      const { error } = await supabase
+        .from('leads')
+        .update({ ...stats, messages_synced_at: new Date().toISOString() })
+        .eq('id', row.id);
+      if (!error) measured++;
+    } catch {
+      // Best effort: tried again on the next sync.
+    }
+  });
+
+  return Response.json({
+    created: rows.length,
+    updated: changed.length,
+    total: customers.length,
+    measured,
+    pending: Math.max(0, stale.length - measured),
+  });
 }
