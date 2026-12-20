@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { MESSAGE_PLATFORMS } from '@/lib/capabilities';
+import { CRM_PLATFORMS } from '@/lib/capabilities';
 
 export interface InboxFilters {
   platform: string;
@@ -21,7 +21,7 @@ const DEFAULTS: InboxFilters = {
 
 const FILTER_KEYS = Object.keys(DEFAULTS) as (keyof InboxFilters)[];
 const SORT_VALUES: readonly InboxFilters['sort'][] = ['date-desc', 'date-asc', 'unanswered'];
-const PLATFORM_VALUES: readonly string[] = ['all', ...MESSAGE_PLATFORMS];
+const PLATFORM_VALUES: readonly string[] = ['all', ...CRM_PLATFORMS];
 
 function isValidSort(value: string): value is InboxFilters['sort'] {
   return (SORT_VALUES as readonly string[]).includes(value);

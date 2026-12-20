@@ -1,3 +1,4 @@
+import { CRM_PLATFORMS } from '@/lib/capabilities';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import {
   forwardQuery,
@@ -13,7 +14,14 @@ export async function GET(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
 
   const qs = forwardQuery(req, ['platform', 'accountId', 'status', 'sortOrder', 'limit', 'cursor']);
-  const upstream = await zernioFetch(`/v1/inbox/conversations${qs}`);
+  // Este CRM só mostra WhatsApp: ignora qualquer outro canal pedido na URL.
+  const params = new URLSearchParams(qs);
+  const requested = params.get('platform');
+  if (requested && !(CRM_PLATFORMS as string[]).includes(requested)) {
+    return Response.json({ data: [], pagination: { hasMore: false } });
+  }
+  params.set('platform', CRM_PLATFORMS[0]);
+  const upstream = await zernioFetch(`/v1/inbox/conversations?${params.toString()}`);
   if (!upstream.ok) return passthrough(upstream);
 
   // With an explicit accountId the caller already scoped the result; otherwise

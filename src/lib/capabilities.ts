@@ -20,6 +20,9 @@ export const MESSAGE_PLATFORMS: Platform[] = [
   'whatsapp',
 ];
 
+/** Canais exibidos neste CRM. Somente WhatsApp (API oficial). */
+export const CRM_PLATFORMS: Platform[] = ['whatsapp'];
+
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 export const isWhatsApp = (p: Platform) => p === 'whatsapp';

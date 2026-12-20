@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MESSAGE_PLATFORMS,
+  CRM_PLATFORMS,
   NEW_CONVERSATION_PLATFORMS,
   QUICK_REACTIONS,
   isWhatsApp,
@@ -50,6 +51,10 @@ describe('capability gates', () => {
 describe('platform constants', () => {
   it('NEW_CONVERSATION_PLATFORMS', () => {
     expect(NEW_CONVERSATION_PLATFORMS).toEqual(['twitter', 'bluesky', 'reddit', 'whatsapp']);
+  });
+
+  it('CRM_PLATFORMS is WhatsApp only', () => {
+    expect(CRM_PLATFORMS).toEqual(['whatsapp']);
   });
 
   it('MESSAGE_PLATFORMS covers all seven platforms', () => {

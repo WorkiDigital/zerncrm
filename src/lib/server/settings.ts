@@ -1,4 +1,4 @@
-import { MESSAGE_PLATFORMS } from '@/lib/capabilities';
+import { CRM_PLATFORMS } from '@/lib/capabilities';
 import type { Account, Profile } from '@/lib/types';
 import { passthrough, zernioFetch } from './zernio';
 
@@ -12,7 +12,7 @@ let cache: {
 } | null = null;
 
 /**
- * Fetch connected accounts (filtered to messaging platforms) + profiles.
+ * Fetch connected accounts (filtered to the CRM platforms, WhatsApp only) + profiles.
  * On upstream failure returns the passthrough Response so 401/403 envelopes
  * reach the client intact; callers must check `instanceof Response`.
  *
@@ -40,7 +40,7 @@ export async function fetchMessageAccounts(opts?: {
 
   const accounts = (accountsBody.accounts ?? []).filter(
     (a) =>
-      MESSAGE_PLATFORMS.includes(a.platform) && a.isActive !== false && a.enabled !== false,
+      CRM_PLATFORMS.includes(a.platform) && a.isActive !== false && a.enabled !== false,
   );
   const data = { accounts, profiles: profilesBody.profiles ?? [] };
   cache = { data, expiresAt: Date.now() + ACCOUNTS_CACHE_TTL_MS };
