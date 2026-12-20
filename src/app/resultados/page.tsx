@@ -35,12 +35,17 @@ function Overview({ m, bucket }: { m: MetricsData; bucket: 'day' | 'week' | 'mon
   const r = m.response;
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Leads novos" value={String(k.leads)} hint={`${k.open_now} em andamento agora`} />
         <StatCard
           label="Matriculados"
           value={formatBRL(k.won_value)}
           hint={`${k.won} matrícula(s)${k.won_without_value ? ` · ${k.won_without_value} sem valor` : ''}`}
+        />
+        <StatCard
+          label="Em negociação"
+          value={formatBRL(k.open_value ?? 0)}
+          hint={`${k.open_with_value ?? 0} lead(s) com valor, em andamento agora`}
         />
         <StatCard
           label="Ticket médio"
@@ -377,7 +382,7 @@ export default function ResultsPage() {
         <div className="mx-auto max-w-6xl space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-xl font-semibold tracking-tight">Resultados</h1>
-            <div className="flex gap-1" role="group" aria-label="Período">
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Período">
               {PERIODS.map((p) => (
                 <Button
                   key={p.key}

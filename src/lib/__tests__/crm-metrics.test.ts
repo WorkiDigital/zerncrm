@@ -12,6 +12,16 @@ describe('periodRange', () => {
     expect(r.bucket).toBe('day');
   });
 
+  it('hoje e ontem usam o dia de Brasília', () => {
+    const today = periodRange('today', now);
+    expect(today.from).toBe('2026-12-19T03:00:00.000Z');
+    expect(today.to).toBe('2026-12-20T03:00:00.000Z');
+    const yesterday = periodRange('yesterday', now);
+    expect(yesterday.from).toBe('2026-12-18T03:00:00.000Z');
+    expect(yesterday.to).toBe('2026-12-19T03:00:00.000Z');
+    expect(yesterday.bucket).toBe('day');
+  });
+
   it('starts the month on the 1st (Brazil time) and buckets long ranges', () => {
     expect(periodRange('month', now).from).toBe('2026-12-01T03:00:00.000Z');
     expect(periodRange('90d', now).bucket).toBe('week');

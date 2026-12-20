@@ -7,6 +7,9 @@ export interface MetricsData {
     won: number;
     won_value: number;
     won_without_value: number;
+    /** Soma do valor dos leads em etapas em andamento, agora (não depende do período). */
+    open_value: number;
+    open_with_value: number;
     avg_ticket: number | null;
     avg_days_to_close: number | null;
     lost: number;
@@ -44,10 +47,12 @@ export interface MetricsData {
   };
 }
 
-export type PeriodKey = '7d' | '30d' | '90d' | 'month' | 'all';
+export type PeriodKey = 'today' | 'yesterday' | '7d' | '30d' | '90d' | 'month' | 'all';
 export type Bucket = 'day' | 'week' | 'month';
 
 export const PERIODS: { key: PeriodKey; label: string }[] = [
+  { key: 'today', label: 'Hoje' },
+  { key: 'yesterday', label: 'Ontem' },
   { key: '7d', label: '7 dias' },
   { key: '30d', label: '30 dias' },
   { key: '90d', label: '90 dias' },
@@ -70,8 +75,14 @@ export function periodRange(
   const today = startOfBrDay(now.getTime());
   const tomorrow = today + 86_400_000;
   let from = today;
+  let to = tomorrow;
   let bucket: Bucket = 'day';
-  if (key === '7d') from = today - 6 * 86_400_000;
+  if (key === 'today') {
+    // from e to já são o dia de hoje
+  } else if (key === 'yesterday') {
+    from = today - 86_400_000;
+    to = today;
+  } else if (key === '7d') from = today - 6 * 86_400_000;
   else if (key === '30d') from = today - 29 * 86_400_000;
   else if (key === '90d') {
     from = today - 89 * 86_400_000;
@@ -83,7 +94,7 @@ export function periodRange(
     from = Date.UTC(2024, 0, 1) + BR_OFFSET_MS;
     bucket = 'month';
   }
-  return { from: new Date(from).toISOString(), to: new Date(tomorrow).toISOString(), bucket };
+  return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), bucket };
 }
 
 export function formatDuration(secs: number | null | undefined): string {
