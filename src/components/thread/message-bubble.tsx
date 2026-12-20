@@ -17,7 +17,7 @@ import { safeHref } from '@/lib/media';
 import { isOptimisticId } from '@/lib/optimistic';
 import { cn } from '@/lib/utils';
 import type { Conversation, Message } from '@/lib/types';
-import { AttachmentView } from './attachment';
+import { AttachmentView, isInlineImage } from './attachment';
 import { DeliveryStatusIcon } from './delivery-status-icon';
 import { EditedLabel } from './edited-label';
 import { InteractivePreview } from './interactive-preview';
@@ -151,6 +151,18 @@ export function MessageBubble({
   const canReply = supportsReply(platform);
   const canEdit = outgoing && supportsEdit(platform);
   const canDelete = outgoing && supportsDelete(platform);
+  // WhatsApp "photo only" bubble: just the picture(s), with the time laid over the corner.
+  const photoOnly =
+    !msg.message &&
+    !quotedId &&
+    !badgeLabel &&
+    !waInteractive &&
+    !location &&
+    contacts.length === 0 &&
+    !(msg.reactions && msg.reactions.length > 0) &&
+    !!msg.attachments?.length &&
+    msg.attachments.every(isInlineImage);
+
   // No toolbar on optimistic stubs: they have no server id to act on yet.
   const hasToolbar = !optimistic && (canReact || canReply || canEdit || canDelete);
 
@@ -213,7 +225,8 @@ export function MessageBubble({
       <div
         data-message-id={msg.id}
         className={cn(
-          'max-w-[70%] rounded-2xl px-3 py-2 transition-shadow',
+          'max-w-[85%] rounded-2xl transition-shadow sm:max-w-[70%]',
+          photoOnly ? 'relative p-1' : 'px-3 py-2',
           outgoing ? 'bg-[var(--chat-bubble-outgoing)]' : 'bg-[var(--chat-bubble-incoming)]',
           highlighted && 'ring-2 ring-primary/70',
         )}
@@ -245,7 +258,7 @@ export function MessageBubble({
         )}
 
         {msg.attachments && msg.attachments.length > 0 && (
-          <div className="mb-2 space-y-2">
+          <div className={cn('space-y-2', !photoOnly && 'mb-2')}>
             {msg.attachments.map((att, i) => (
               <AttachmentView key={att.id ?? i} att={att} platform={platform} />
             ))}
@@ -305,8 +318,15 @@ export function MessageBubble({
           </div>
         )}
 
-        <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px]">
-          <span className="opacity-60">
+        <div
+          className={cn(
+            'flex items-center justify-end gap-1.5 text-[11px]',
+            photoOnly
+              ? 'pointer-events-none absolute bottom-2 right-2.5 rounded-full bg-black/45 px-1.5 py-0.5 text-white'
+              : 'mt-1',
+          )}
+        >
+          <span className={photoOnly ? 'opacity-95' : 'opacity-60'}>
             {new Date(msg.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
           </span>
           {msg.isEdited && (
