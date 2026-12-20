@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BarChart3, Inbox, KanbanSquare, LogOut, Settings, SlidersHorizontal, Users } from 'lucide-react';
+import { BarChart3, Inbox, KanbanSquare, LogOut, Plug, SlidersHorizontal, Users } from 'lucide-react';
 import { AppMenu } from '@/components/app-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UsagePill } from '@/components/usage/usage-meter';
@@ -17,7 +17,7 @@ const TITLES: Record<Page, string> = {
   results: 'Resultados',
   funnel: 'Configurar funil',
   team: 'Equipe',
-  settings: 'Conta de WhatsApp',
+  settings: 'Integrações',
 };
 
 export function CrmNav({ active, children }: { active: Page; children?: React.ReactNode }) {
@@ -63,7 +63,7 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
       )}
       <Button variant="ghost" size="sm" asChild className={cn(link('settings'), 'hidden lg:inline-flex')}>
         <Link href="/settings">
-          <Settings /> WhatsApp
+          <Plug /> Integrações
         </Link>
       </Button>
       <div className="ml-auto flex items-center gap-1">

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   classifyApiError,
@@ -10,6 +9,7 @@ import {
   SetupScreen,
 } from '@/components/error-screens';
 import { PlatformIcon } from '@/components/platform-icon';
+import { CrmNav } from '@/components/pipeline/crm-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -120,22 +120,19 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="h-dvh overflow-y-auto bg-[var(--chat-canvas)]">
+    <div className="flex h-dvh flex-col bg-[var(--chat-canvas)] text-foreground">
+      <CrmNav active="settings" />
+      <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-2xl px-4 pb-12">
-        <header className="flex h-14 items-center gap-1">
-          <Button variant="ghost" size="icon" asChild aria-label="Voltar para as conversas">
-            <Link href="/">
-              <ArrowLeft className="size-4" />
-            </Link>
-          </Button>
-          <h1 className="flex-1 text-base font-semibold tracking-tight">Configurações</h1>
-          <ThemeToggle />
-        </header>
+        <div className="pt-6">
+          <h1 className="text-lg font-semibold tracking-tight">Integrações</h1>
+          <p className="text-sm text-muted-foreground">Conexões do CRM com o WhatsApp e com a Zernio.</p>
+        </div>
 
         <section className="mt-4">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="text-sm font-semibold">Contas acompanhadas</h2>
+              <h2 className="text-sm font-semibold">Contas de WhatsApp acompanhadas</h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 As conversas são carregadas somente das contas marcadas.
               </p>
@@ -164,16 +161,16 @@ export default function SettingsPage() {
               </div>
             ) : accounts.length === 0 ? (
               <p className="p-4 text-sm text-muted-foreground">
-                No messaging accounts connected. Connect accounts in your{' '}
+                Nenhuma conta conectada. Conecte o número no{' '}
                 <a
                   href="https://zernio.com"
                   target="_blank"
                   rel="noreferrer"
                   className="font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  Painel do Zernio
+                  painel do Zernio
                 </a>{' '}
-                first.
+                primeiro.
               </p>
             ) : (
               groups.map((group) => (
@@ -227,6 +224,7 @@ export default function SettingsPage() {
             github.com/zernio-dev/unified-inbox
           </a>
         </p>
+      </div>
       </div>
     </div>
   );

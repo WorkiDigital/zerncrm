@@ -7,7 +7,7 @@ import {
   KanbanSquare,
   LogOut,
   Menu,
-  Settings,
+  Plug,
   SlidersHorizontal,
   Users,
 } from 'lucide-react';
@@ -71,7 +71,7 @@ export function AppMenu() {
         )}
         <DropdownMenuItem asChild>
           <Link href="/settings">
-            <Settings /> Conta de WhatsApp
+            <Plug /> Integrações
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
