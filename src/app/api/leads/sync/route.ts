@@ -120,11 +120,14 @@ export async function POST(req: Request) {
     );
   }
 
-  const existing = new Map<string, { id: string; last_message_at: string | null }>();
+  const existing = new Map<
+    string,
+    { id: string; last_message_at: string | null; picture_url: string | null }
+  >();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('leads')
-      .select('id, account_id, conversation_id, last_message_at')
+      .select('id, account_id, conversation_id, last_message_at, picture_url')
       .range(from, from + 999);
     if (error) return Response.json({ error: error.message, code: 'db_error' }, { status: 500 });
     for (const row of data ?? []) {
@@ -152,6 +155,7 @@ export async function POST(req: Request) {
       form_answers: answers ?? {},
       last_message: conv.lastMessage?.slice(0, 500) ?? null,
       last_message_at: conv.updatedTime,
+      picture_url: conv.participantPicture ?? null,
     });
   });
 
@@ -165,7 +169,11 @@ export async function POST(req: Request) {
   const changed = customers.filter((c) => {
     const row = existing.get(`${c.accountId}:${c.id}`);
     if (!row) return false;
-    return new Date(row.last_message_at ?? 0).getTime() !== new Date(c.updatedTime).getTime();
+    const photoChanged = !!c.participantPicture && c.participantPicture !== row.picture_url;
+    return (
+      photoChanged ||
+      new Date(row.last_message_at ?? 0).getTime() !== new Date(c.updatedTime).getTime()
+    );
   });
   await inChunks(changed, 10, async (conv) => {
     const row = existing.get(`${conv.accountId}:${conv.id}`)!;
@@ -175,6 +183,7 @@ export async function POST(req: Request) {
         last_message: conv.lastMessage?.slice(0, 500) ?? null,
         last_message_at: conv.updatedTime,
         name: conv.participantName ?? null,
+        ...(conv.participantPicture ? { picture_url: conv.participantPicture } : {}),
       })
       .eq('id', row.id);
   });

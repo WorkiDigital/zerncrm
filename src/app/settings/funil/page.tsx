@@ -1,0 +1,211 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { CrmNav } from '@/components/pipeline/crm-nav';
+import { selectClass } from '@/components/pipeline/lead-sections';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useLeads, useMe, useStageAdmin, useStages } from '@/hooks/useCrm';
+import type { PipelineStage, StageKind } from '@/lib/crm-types';
+
+const KIND_LABEL: Record<StageKind, string> = {
+  open: 'Em andamento',
+  won: 'Ganho (matrícula)',
+  lost: 'Perdido',
+};
+
+const NEW_COLORS = ['#06b6d4', '#ec4899', '#14b8a6', '#eab308', '#6366f1', '#f97316'];
+
+function StageRow({
+  stage,
+  index,
+  total,
+  leadCount,
+  onMove,
+}: {
+  stage: PipelineStage;
+  index: number;
+  total: number;
+  leadCount: number;
+  onMove: (delta: -1 | 1) => void;
+}) {
+  const { update, remove } = useStageAdmin();
+  const [name, setName] = useState(stage.name);
+  useEffect(() => setName(stage.name), [stage.name]);
+  const locked = stage.slug === 'novo-lead';
+
+  const saveName = () => {
+    const next = name.trim();
+    if (!next) return setName(stage.name);
+    if (next !== stage.name) update.mutate({ id: stage.id, patch: { name: next } });
+  };
+
+  return (
+    <li className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+      <input
+        type="color"
+        aria-label={`Cor da etapa ${stage.name}`}
+        defaultValue={stage.color}
+        key={stage.color}
+        onBlur={(e) => e.target.value !== stage.color && update.mutate({ id: stage.id, patch: { color: e.target.value } })}
+        className="size-8 flex-none cursor-pointer rounded border border-[var(--chat-border)] bg-transparent p-0.5"
+      />
+      <Input
+        aria-label="Nome da etapa"
+        value={name}
+        maxLength={40}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={saveName}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        className="h-8 min-w-40 flex-1"
+      />
+      <select
+        aria-label="Tipo da etapa"
+        value={stage.kind}
+        disabled={locked}
+        onChange={(e) => update.mutate({ id: stage.id, patch: { kind: e.target.value as StageKind } })}
+        className={`${selectClass} h-8 w-auto`}
+      >
+        {(Object.keys(KIND_LABEL) as StageKind[]).map((k) => (
+          <option key={k} value={k}>
+            {KIND_LABEL[k]}
+          </option>
+        ))}
+      </select>
+      <span className="w-20 flex-none text-right text-xs tabular-nums text-muted-foreground">
+        {leadCount} lead(s)
+      </span>
+      <Button variant="ghost" size="icon" aria-label="Subir" disabled={index === 0} onClick={() => onMove(-1)}>
+        <ArrowUp className="size-4" />
+      </Button>
+      <Button variant="ghost" size="icon" aria-label="Descer" disabled={index === total - 1} onClick={() => onMove(1)}>
+        <ArrowDown className="size-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Excluir ${stage.name}`}
+        title={locked ? 'Esta etapa recebe os leads novos' : leadCount > 0 ? 'Mova os leads antes de excluir' : 'Excluir etapa'}
+        disabled={locked || leadCount > 0 || remove.isPending}
+        onClick={() => window.confirm(`Excluir a etapa "${stage.name}"?`) && remove.mutate(stage.id)}
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    </li>
+  );
+}
+
+export default function FunnelSettingsPage() {
+  const stages = useStages();
+  const leads = useLeads();
+  const { data: me, isLoading: meLoading } = useMe();
+  const { reorder, create } = useStageAdmin();
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<StageKind>('open');
+  const [color, setColor] = useState(NEW_COLORS[0]);
+
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const l of leads.data ?? []) map.set(l.stage_id, (map.get(l.stage_id) ?? 0) + 1);
+    return map;
+  }, [leads.data]);
+
+  const list = stages.data ?? [];
+  const move = (index: number, delta: -1 | 1) => {
+    const ids = list.map((s) => s.id);
+    [ids[index], ids[index + delta]] = [ids[index + delta], ids[index]];
+    reorder.mutate(ids);
+  };
+  const add = () => {
+    if (!name.trim()) return;
+    create.mutate(
+      { name: name.trim(), color, kind },
+      {
+        onSuccess: () => {
+          setName('');
+          setColor(NEW_COLORS[(list.length + 1) % NEW_COLORS.length]);
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="flex h-dvh flex-col bg-[var(--chat-canvas)]">
+      <CrmNav active="funnel" />
+      <main className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl space-y-4 p-4">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">Configurar funil</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Renomeie etapas, troque as cores e mude a ordem. A mudança vale para o pipeline, os
+              resultados e o painel do lead.
+            </p>
+          </div>
+
+          {meLoading || stages.isLoading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : me?.role !== 'admin' ? (
+            <p className="rounded-lg bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">
+              Só administradores podem configurar o funil.
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-[var(--chat-border)] rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)]">
+                {list.map((s, i) => (
+                  <StageRow
+                    key={s.id}
+                    stage={s}
+                    index={i}
+                    total={list.length}
+                    leadCount={counts.get(s.id) ?? 0}
+                    onMove={(d) => move(i, d)}
+                  />
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">
+                Dica: deixe as etapas de ganho e perdido no fim. “Novo lead” recebe os leads novos e não
+                pode ser excluída. O tipo da etapa decide o que acontece ao mover um lead para ela.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--chat-border)] p-3">
+                <input
+                  type="color"
+                  aria-label="Cor da nova etapa"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="size-8 flex-none cursor-pointer rounded border border-[var(--chat-border)] bg-transparent p-0.5"
+                />
+                <Input
+                  aria-label="Nome da nova etapa"
+                  placeholder="Nome da nova etapa"
+                  value={name}
+                  maxLength={40}
+                  onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && add()}
+                  className="h-8 min-w-40 flex-1"
+                />
+                <select
+                  aria-label="Tipo da nova etapa"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value as StageKind)}
+                  className={`${selectClass} h-8 w-auto`}
+                >
+                  {(Object.keys(KIND_LABEL) as StageKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <Button size="sm" onClick={add} disabled={!name.trim() || create.isPending}>
+                  <Plus /> Adicionar etapa
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

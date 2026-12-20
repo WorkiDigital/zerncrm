@@ -11,6 +11,7 @@ import {
   OriginSection,
   StageOwnerFields,
 } from '@/components/pipeline/lead-sections';
+import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLeads, useLeadSync, useStages } from '@/hooks/useCrm';
@@ -101,6 +102,7 @@ function SideBody({ lead, stages }: { lead: Lead; stages: PipelineStage[] }) {
   return (
     <div className="space-y-5 p-4">
       <header className="space-y-0.5">
+        <LeadAvatar lead={lead} className="mb-2 size-14" />
         <h2 className="truncate text-base font-semibold">{lead.name || 'Sem nome'}</h2>
         <p className="text-sm text-muted-foreground">
           {lead.phone ? formatPhonePretty(lead.phone) : 'Sem telefone'}

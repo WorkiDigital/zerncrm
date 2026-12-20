@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CrmNav } from '@/components/pipeline/crm-nav';
+import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { Empty, HBars, Columns, Panel, StatCard } from '@/components/results/charts';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -300,7 +301,10 @@ function LiveLists() {
             {lists.waiting.slice(0, 8).map((l) => (
               <li key={l.id}>
                 <Link href={convLink(l)} className="flex items-center justify-between gap-3 py-2 text-sm hover:text-primary">
-                  <span className="min-w-0 truncate">{l.name ?? l.phone ?? 'Sem nome'}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <LeadAvatar lead={l} className="size-6" />
+                    <span className="min-w-0 truncate">{l.name ?? l.phone ?? 'Sem nome'}</span>
+                  </span>
                   <span className="flex-none text-xs text-red-600 dark:text-red-400">
                     há {formatDuration((Date.now() - new Date(l.last_message_at!).getTime()) / 1000)}
                   </span>

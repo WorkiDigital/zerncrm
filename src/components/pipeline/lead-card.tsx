@@ -13,6 +13,7 @@ import {
 import type { Lead, StageKind } from '@/lib/crm-types';
 import { formatPhonePretty } from '@/lib/format';
 import { pickFormHighlights } from '@/lib/lead-form';
+import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { cn } from '@/lib/utils';
 
 export function LeadCard({
@@ -63,7 +64,10 @@ export function LeadCard({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="truncate text-sm font-medium">{lead.name || formatPhonePretty(lead.phone ?? '') || 'Sem nome'}</p>
+        <div className="flex min-w-0 items-center gap-2">
+          <LeadAvatar lead={lead} className="size-7" />
+          <p className="truncate text-sm font-medium">{lead.name || formatPhonePretty(lead.phone ?? '') || 'Sem nome'}</p>
+        </div>
         <span className="flex-none text-xs text-muted-foreground">{timeAgoPt(lead.last_message_at)}</span>
       </div>
       {lead.phone && (

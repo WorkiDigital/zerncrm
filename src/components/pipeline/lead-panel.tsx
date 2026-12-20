@@ -10,6 +10,7 @@ import {
   OriginSection,
   StageOwnerFields,
 } from '@/components/pipeline/lead-sections';
+import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -65,8 +66,13 @@ function PanelBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{lead.name || 'Sem nome'}</DialogTitle>
-        <DialogDescription>{lead.phone ? formatPhonePretty(lead.phone) : 'Sem telefone'}</DialogDescription>
+        <div className="flex items-center gap-3">
+          <LeadAvatar lead={lead} className="size-12" />
+          <div className="min-w-0">
+            <DialogTitle>{lead.name || 'Sem nome'}</DialogTitle>
+            <DialogDescription>{lead.phone ? formatPhonePretty(lead.phone) : 'Sem telefone'}</DialogDescription>
+          </div>
+        </div>
       </DialogHeader>
 
       <div className="space-y-5">

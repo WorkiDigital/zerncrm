@@ -5,7 +5,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
 import type { MetricsData } from '@/lib/crm-metrics';
-import type { Lead, LeadEvent, LeadNote, PipelineStage, TeamMember } from '@/lib/crm-types';
+import type {
+  Lead,
+  LeadEvent,
+  LeadNote,
+  PipelineStage,
+  StageKind,
+  TeamMember,
+} from '@/lib/crm-types';
 import { createClient } from '@/lib/supabase/client';
 
 const SYNC_INTERVAL_MS = 60_000;
@@ -296,4 +303,61 @@ export function useMetrics(range: { from: string; to: string; bucket: string }) 
       return data as MetricsData;
     },
   });
+}
+
+/** Funnel configuration (admins only; the database enforces it). */
+export function useStageAdmin() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: crmKeys.stages }),
+      queryClient.invalidateQueries({ queryKey: crmKeys.leads }),
+      queryClient.invalidateQueries({ queryKey: ['crm', 'metrics'] }),
+    ]);
+  const onError = (err: unknown) => {
+    const code = (err as { code?: string }).code;
+    toast.error(
+      code === '23503'
+        ? 'Essa etapa tem leads ou histórico e não pode ser excluída. Mova os leads para outra etapa.'
+        : err instanceof Error
+          ? err.message
+          : 'Não foi possível salvar',
+    );
+  };
+  const run = async (fn: () => PromiseLike<{ error: { message: string; code?: string } | null }>) => {
+    const { error } = await fn();
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  };
+
+  const update = useMutation({
+    mutationFn: (v: { id: string; patch: Partial<Pick<PipelineStage, 'name' | 'color' | 'kind'>> }) =>
+      run(() => createClient().from('pipeline_stages').update(v.patch).eq('id', v.id)),
+    onSuccess: refresh,
+    onError,
+  });
+  const reorder = useMutation({
+    mutationFn: (ids: string[]) => run(() => createClient().rpc('reorder_stages', { p_ids: ids })),
+    onSuccess: refresh,
+    onError,
+  });
+  const create = useMutation({
+    mutationFn: (v: { name: string; color: string; kind: StageKind }) =>
+      run(() =>
+        createClient().rpc('create_stage', { p_name: v.name, p_color: v.color, p_kind: v.kind }),
+      ),
+    onSuccess: () => {
+      toast.success('Etapa criada');
+      return refresh();
+    },
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => run(() => createClient().from('pipeline_stages').delete().eq('id', id)),
+    onSuccess: () => {
+      toast.success('Etapa excluída');
+      return refresh();
+    },
+    onError,
+  });
+  return { update, reorder, create, remove };
 }

@@ -32,6 +32,7 @@ export interface Lead {
   owner_id: string | null;
   source: LeadSource;
   form_answers: FormAnswers;
+  picture_url: string | null;
   last_message: string | null;
   last_message_at: string | null;
   stage_changed_at: string;

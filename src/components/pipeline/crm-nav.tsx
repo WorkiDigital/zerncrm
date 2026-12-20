@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { BarChart3, Inbox, KanbanSquare, LogOut, Users } from 'lucide-react';
+import { BarChart3, Inbox, KanbanSquare, LogOut, SlidersHorizontal, Users } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/hooks/useCrm';
 import { cn } from '@/lib/utils';
 
-type Page = 'inbox' | 'pipeline' | 'results' | 'team';
+type Page = 'inbox' | 'pipeline' | 'results' | 'funnel' | 'team';
 
 export function CrmNav({ active, children }: { active: Page; children?: React.ReactNode }) {
   const { data: me } = useMe();
@@ -35,6 +35,13 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
           <BarChart3 /> Resultados
         </Link>
       </Button>
+      {me?.role === 'admin' && (
+        <Button variant="ghost" size="sm" asChild className={link('funnel')}>
+          <Link href="/settings/funil">
+            <SlidersHorizontal /> Funil
+          </Link>
+        </Button>
+      )}
       {me?.role === 'admin' && (
         <Button variant="ghost" size="sm" asChild className={link('team')}>
           <Link href="/team">
