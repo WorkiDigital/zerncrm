@@ -11,13 +11,16 @@ import {
   RotateCw,
   Search,
   SearchX,
+  BarChart3,
   Settings,
+  SlidersHorizontal,
   KanbanSquare,
   LogOut,
   SquarePen,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useMe } from '@/hooks/useCrm';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -180,6 +183,7 @@ export function ConversationListPane({
   onResolveSelected,
   onClassifiedError,
 }: ConversationListPaneProps) {
+  const { data: me } = useMe();
   const {
     conversations,
     isLoading,
@@ -341,6 +345,18 @@ export function ConversationListPane({
               <KanbanSquare className="size-4" />
             </Link>
           </Button>
+          <Button variant="ghost" size="icon" asChild aria-label="Resultados">
+            <Link href="/resultados">
+              <BarChart3 className="size-4" />
+            </Link>
+          </Button>
+          {me?.role === 'admin' && (
+            <Button variant="ghost" size="icon" asChild aria-label="Configurar funil">
+              <Link href="/settings/funil">
+                <SlidersHorizontal className="size-4" />
+              </Link>
+            </Button>
+          )}
           <Button variant="ghost" size="icon" asChild aria-label="Configurações">
             <Link href="/settings">
               <Settings className="size-4" />
