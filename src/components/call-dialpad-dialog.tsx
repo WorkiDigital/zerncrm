@@ -31,9 +31,9 @@ import { cn } from '@/lib/utils';
  *   2a. need_permission: explains WhatsApp's consent model, shows the
  *       remaining prompt budget, and sends the consent prompt. After sending
  *       we POLL the permission state so the moment the contact taps Allow the
- *       button flips to "Call now" by itself.
+ *       button flips to "Ligar agora" by itself.
  *   2b. ready: optional per-call overrides (forward destination, recording),
- *       then "Call now".
+ *       then "Ligar agora".
  *   3. in_call: the dialog stays open with a live status view (Ringing,
  *      Connected, Ended + reason) polled from the call record.
  */
@@ -73,13 +73,13 @@ type DialState =
   | 'in_call';
 
 const END_REASON_LABEL: Record<string, string> = {
-  hangup: 'Call ended',
-  no_answer: 'No answer',
-  rejected: 'Call was declined or could not be connected',
-  error: 'Call failed',
+  hangup: 'Ligação encerrada',
+  no_answer: 'Sem resposta',
+  rejected: 'A ligação foi recusada ou não completou',
+  error: 'A ligação falhou',
 };
 
-const DEFAULT_PROMPT_BODY = 'We would like to call you about your inquiry. Tap Allow to accept.';
+const DEFAULT_PROMPT_BODY = 'Gostaríamos de ligar para você sobre o seu contato. Toque em Permitir para aceitar.';
 
 const FORWARD_DEST_PATTERN = /^(tel:\+\d{6,}|sip:[^\s]+|wss:\/\/[^\s]+|\+\d{6,15})$/;
 
@@ -96,11 +96,11 @@ function promptBudget(perms: PermissionResponse | null): string | null {
       const period =
         String(l.time_period || '').toLowerCase().includes('week') ||
         String(l.time_period || '').includes('7')
-          ? 'this week'
-          : 'today';
-      return `${left} of ${l.max_allowed} left ${period}`;
+          ? 'esta semana'
+          : 'hoje';
+      return `restam ${left} de ${l.max_allowed} ${period}`;
     });
-  return parts.length ? `Prompt budget: ${parts.join(' · ')}.` : null;
+  return parts.length ? `Limite de pedidos: ${parts.join(' · ')}.` : null;
 }
 
 /** Tiny labeled DropdownMenu picker (this repo has no Select component). */
@@ -159,7 +159,7 @@ export function CallDialpadDialog({
   const [state, setState] = useState<DialState>('idle');
   const [busy, setBusy] = useState(false);
 
-  // Per-call overrides, behind a collapsed "Advanced options" disclosure.
+  // Per-call overrides, behind a collapsed "Opções avançadas" disclosure.
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [destMode, setDestMode] = useState<'default' | 'custom'>('default');
   const [customDest, setCustomDest] = useState('');
@@ -187,10 +187,10 @@ export function CallDialpadDialog({
       const raw = p?.error?.message || '';
       if (/business-initiated calling is not available|138013/i.test(raw)) {
         throw new Error(
-          'Outbound calling is not available from this number. Meta does not allow business-initiated calls from US, CA, EG, VN, or NG numbers. Receiving calls still works.',
+          'Ligações de saída não estão disponíveis neste número. A Meta não permite ligações iniciadas por empresas a partir de números dos EUA, CA, EG, VN ou NG. Receber ligações continua funcionando.',
         );
       }
-      throw new Error(raw || 'Could not check call permission. Please try again.');
+      throw new Error(raw || 'Não foi possível verificar a permissão de ligação. Tente de novo.');
     }
     setPerms(p);
     return !!p.actions?.find((a) => a.action_name === 'start_call')?.can_perform_action;
@@ -215,7 +215,7 @@ export function CallDialpadDialog({
       const canStart = await probePermission();
       setState(canStart ? 'ready' : 'need_permission');
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : 'Permission check failed');
+      toast.error(e instanceof Error ? e.message : 'A verificação de permissão falhou');
       setState('idle');
     } finally {
       setBusy(false);
@@ -232,7 +232,7 @@ export function CallDialpadDialog({
   }, [check]);
 
   // After sending the consent prompt, poll until the contact taps Allow
-  // (every 4s, up to ~3 minutes) so the user never has to click "Check now".
+  // (every 4s, up to ~3 minutes) so the user never has to click "Verificar agora".
   useEffect(() => {
     if (state !== 'request_sent') return;
     let ticks = 0;
@@ -241,7 +241,7 @@ export function CallDialpadDialog({
         ticks += 1;
         const canStart = await probePermission().catch((): false => false); // silent while polling
         if (canStart) {
-          toast.success('Permission granted, you can place the call');
+          toast.success('Permissão concedida, você já pode ligar');
           setState('ready');
         } else if (ticks > 45) {
           clearInterval(t); // stop after ~3min; the manual button still works
@@ -311,20 +311,20 @@ export function CallDialpadDialog({
       if (!r.ok) {
         const raw = String(
           (typeof data?.error === 'string' ? data.error : data?.error?.message) ??
-            'Failed to send',
+            'Não foi possível enviar',
         );
         // Most common rejection: no open 24h service window with this contact.
         if (/re-?engagement|24 hours|131047/i.test(raw)) {
           throw new Error(
-            "This contact hasn't messaged your WhatsApp number in the last 24 hours, so the prompt can't be delivered. Ask them to send your number any message first, then send the request again.",
+            "Este contato não enviou mensagem para o seu número de WhatsApp nas últimas 24 horas, então o pedido não pode ser entregue. Peça para ele enviar qualquer mensagem primeiro e envie o pedido de novo.",
           );
         }
         throw new Error(raw);
       }
-      toast.success('Permission request sent');
+      toast.success('Pedido de permissão enviado');
       setState('request_sent');
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : 'Failed to send');
+      toast.error(e instanceof Error ? e.message : 'Não foi possível enviar');
     } finally {
       setBusy(false);
     }
@@ -359,7 +359,7 @@ export function CallDialpadDialog({
         const msg =
           typeof data?.error === 'string'
             ? data.error
-            : (data?.error?.message ?? 'Failed to place call');
+            : (data?.error?.message ?? 'Não foi possível fazer a ligação');
         throw new Error(msg);
       }
       setCallId(data?.callId ?? null);
@@ -367,7 +367,7 @@ export function CallDialpadDialog({
       setElapsed(0);
       setState('in_call');
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : 'Failed to place call');
+      toast.error(e instanceof Error ? e.message : 'Não foi possível fazer a ligação');
       setState('ready');
     } finally {
       setBusy(false);
@@ -386,11 +386,11 @@ export function CallDialpadDialog({
           <DialogTitle>
             {state === 'in_call'
               ? done
-                ? 'Call finished'
+                ? 'Ligação finalizada'
                 : connected
-                  ? 'On call'
-                  : 'Calling...'
-              : 'New outbound call'}
+                  ? 'Em ligação'
+                  : 'Ligando...'
+              : 'Nova ligação'}
           </DialogTitle>
         </DialogHeader>
 
@@ -419,18 +419,18 @@ export function CallDialpadDialog({
               <div className="font-mono text-sm">{to}</div>
               <div className="mt-1 text-sm text-muted-foreground">
                 {done
-                  ? `${END_REASON_LABEL[liveCall?.endReason || ''] || 'Ended'}${
+                  ? `${END_REASON_LABEL[liveCall?.endReason || ''] || 'Encerrada'}${
                       typeof liveCall?.durationSeconds === 'number'
                         ? ` · ${liveCall.durationSeconds}s`
                         : ''
                     }`
                   : connected
-                    ? `Connected${liveCall?.transferStartedAt ? ', bridged to your destination' : ''} · ${mmss}`
-                    : 'Ringing on their WhatsApp...'}
+                    ? `Conectada${liveCall?.transferStartedAt ? ', encaminhada para o seu destino' : ''} · ${mmss}`
+                    : 'Chamando no WhatsApp deles...'}
               </div>
               {!done && !connected && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  When they answer, the call is bridged to your configured destination.
+                  Quando atenderem, a ligação é encaminhada para o destino configurado.
                 </p>
               )}
             </div>
@@ -450,39 +450,39 @@ export function CallDialpadDialog({
               <>
                 <div className="space-y-1.5 rounded-lg border border-[var(--chat-border)] bg-muted/40 p-3 text-xs text-muted-foreground">
                   <p className="font-medium text-foreground">
-                    WhatsApp requires this contact&apos;s permission before a business can call
-                    them.
+                    O WhatsApp exige a permissão deste contato antes de uma empresa ligar
+                    para ele.
                   </p>
                   <ol className="list-decimal space-y-0.5 pl-4">
                     <li>
-                      Send them a permission prompt (the message below appears in their WhatsApp).
+                      Envie um pedido de permissão (a mensagem abaixo aparece no WhatsApp dele).
                     </li>
                     <li>
-                      They tap <span className="font-medium">Allow</span> on their phone.
+                      Ele toca em <span className="font-medium">Permitir</span> no celular.
                     </li>
-                    <li>This dialog unlocks the call automatically.</li>
+                    <li>Esta janela libera a ligação automaticamente.</li>
                   </ol>
                   <p>
-                    The contact must have messaged your number within the last 24 hours, and
-                    WhatsApp allows 1 prompt per contact per day (2 per week).
+                    O contato precisa ter enviado mensagem para o seu número nas últimas 24 horas, e
+                    o WhatsApp permite 1 pedido por contato por dia (2 por semana).
                     {budget ? ` ${budget}` : ''}
                   </p>
                 </div>
                 <Textarea
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  aria-label="Permission prompt message"
+                  aria-label="Mensagem do pedido de permissão"
                   className="bg-[var(--chat-surface)]"
                 />
               </>
             )}
             {state === 'request_sent' && (
               <div className="space-y-1 rounded-lg border border-[var(--chat-presence)]/30 bg-[var(--chat-presence)]/10 p-3 text-xs">
-                <p className="font-medium">Permission request sent.</p>
+                <p className="font-medium">Pedido de permissão enviado.</p>
                 <p className="text-muted-foreground">
-                  Waiting for {to || 'the contact'} to tap{' '}
-                  <span className="font-medium">Allow</span> in WhatsApp. This dialog updates by
-                  itself the moment they do.
+                  Aguardando {to || 'o contato'} tocar em{' '}
+                  <span className="font-medium">Permitir</span> no WhatsApp. Esta janela atualiza
+                  sozinha assim que ele tocar.
                 </p>
               </div>
             )}
@@ -490,9 +490,9 @@ export function CallDialpadDialog({
               <div className="space-y-3">
                 {estimate && (
                   <p className="text-xs text-muted-foreground">
-                    Est. ~${estimate.perMinuteUsd.toFixed(4)}/min total (
-                    {estimate.country ?? 'unknown country'}), incl. Meta&apos;s rate billed
-                    directly to your WhatsApp account.
+                    Estimativa: ~${estimate.perMinuteUsd.toFixed(4)}/min no total (
+                    {estimate.country ?? 'país desconhecido'}), incluindo a tarifa da Meta cobrada
+                    direto na sua conta de WhatsApp.
                   </p>
                 )}
                 <button
@@ -501,7 +501,7 @@ export function CallDialpadDialog({
                   className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <SlidersHorizontal className="size-3.5" />
-                  Advanced options
+                  Opções avançadas
                   <ChevronDown
                     className={cn('size-3.5 transition-transform', showAdvanced && 'rotate-180')}
                   />
@@ -510,21 +510,21 @@ export function CallDialpadDialog({
                   <div className="space-y-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <OptionPicker
-                        label="Forward the call to"
+                        label="Encaminhar a ligação para"
                         value={destMode}
                         options={[
-                          { value: 'default', label: 'Default destination' },
-                          { value: 'custom', label: 'Custom (this call only)' },
+                          { value: 'default', label: 'Destino padrão' },
+                          { value: 'custom', label: 'Personalizado (só esta ligação)' },
                         ]}
                         onChange={setDestMode}
                       />
                       <OptionPicker
-                        label="Recording"
+                        label="Gravação"
                         value={recordMode}
                         options={[
-                          { value: 'default', label: 'Number default' },
-                          { value: 'on', label: 'Record this call' },
-                          { value: 'off', label: "Don't record" },
+                          { value: 'default', label: 'Padrão do número' },
+                          { value: 'on', label: 'Gravar esta ligação' },
+                          { value: 'off', label: "Não gravar" },
                         ]}
                         onChange={setRecordMode}
                       />
@@ -534,7 +534,7 @@ export function CallDialpadDialog({
                         <Input
                           value={customDest}
                           onChange={(e) => setCustomDest(e.target.value)}
-                          placeholder="+12025551234, sip:agent@host, or wss://..."
+                          placeholder="+5511999999999, sip:agente@host ou wss://..."
                           className="bg-[var(--chat-surface)]"
                         />
                         {customDest.trim() && !customDestValid && (
@@ -553,26 +553,26 @@ export function CallDialpadDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            {state === 'in_call' && done ? 'Close' : state === 'in_call' ? 'Dismiss' : 'Cancel'}
+            {state === 'in_call' && done ? 'Fechar' : state === 'in_call' ? 'Dispensar' : 'Cancelar'}
           </Button>
           {state === 'idle' || state === 'checking' ? (
             <Button onClick={() => void check()} disabled={!to || busy}>
-              {busy ? 'Checking...' : 'Check permission'}
+              {busy ? 'Verificando...' : 'Verificar permissão'}
             </Button>
           ) : state === 'need_permission' ? (
             <Button onClick={() => void requestPermission()} disabled={busy}>
-              {busy ? 'Sending...' : 'Send call permission request'}
+              {busy ? 'Enviando...' : 'Enviar pedido de permissão de ligação'}
             </Button>
           ) : state === 'request_sent' ? (
             <Button onClick={() => void check()} disabled={busy} variant="outline">
-              {busy ? 'Checking...' : 'Check now'}
+              {busy ? 'Verificando...' : 'Verificar agora'}
             </Button>
           ) : state === 'ready' || state === 'placing' ? (
             <Button
               onClick={() => void placeCall()}
               disabled={busy || (destMode === 'custom' && !customDestValid)}
             >
-              {state === 'placing' || busy ? 'Placing call...' : 'Call now'}
+              {state === 'placing' || busy ? 'Ligando...' : 'Ligar agora'}
             </Button>
           ) : state === 'in_call' && done ? (
             <Button
@@ -583,7 +583,7 @@ export function CallDialpadDialog({
                 setCallId(null);
               }}
             >
-              Call again
+              Ligar de novo
             </Button>
           ) : null}
         </DialogFooter>

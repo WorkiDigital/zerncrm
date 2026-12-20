@@ -68,7 +68,7 @@ export function InteractivePreview({ meta }: { meta: WaInteractive }) {
   }
 
   if (meta.kind === 'location_request') {
-    return <div className={`${CHIP} mt-2`}>📍 Location requested</div>;
+    return <div className={`${CHIP} mt-2`}>📍 Localização solicitada</div>;
   }
 
   if (meta.kind === 'voice_call') {
@@ -84,7 +84,7 @@ export function InteractivePreview({ meta }: { meta: WaInteractive }) {
   return (
     <div className={`${CHIP} mt-2`}>
       <MousePointerClick className="size-3.5" />
-      Interactive message
+      Mensagem interativa
     </div>
   );
 }

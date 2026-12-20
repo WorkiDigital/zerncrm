@@ -40,11 +40,11 @@ export function SetupScreen() {
     <FullScreenCard>
       <div className="mb-6 flex items-center gap-2.5">
         <KeyRound className="size-5 text-primary" />
-        <span className="text-sm font-medium text-muted-foreground">Unified Inbox</span>
+        <span className="text-sm font-medium text-muted-foreground">Zerncrm</span>
       </div>
-      <h1 className="text-xl font-semibold tracking-tight">Add your Zernio API key</h1>
+      <h1 className="text-xl font-semibold tracking-tight">Adicione a chave de API do Zernio</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        This app talks to the Zernio API. It needs a key before it can load your inbox.
+        O app conversa com a API do Zernio e precisa de uma chave para carregar as conversas.
       </p>
       <ol className="mt-6 space-y-4 text-sm">
         <li className="flex gap-3">
@@ -52,14 +52,14 @@ export function SetupScreen() {
             1
           </span>
           <span>
-            Get an API key from your{' '}
+            Pegue uma chave de API no{' '}
             <a
               href="https://zernio.com"
               target="_blank"
               rel="noreferrer"
               className="font-medium text-primary underline-offset-4 hover:underline"
             >
-              Zernio dashboard
+              painel do Zernio
             </a>
           </span>
         </li>
@@ -68,14 +68,14 @@ export function SetupScreen() {
             2
           </span>
           <span className="min-w-0">
-            Run <Code>cp .env.example .env.local</Code> and set <Code>ZERNIO_API_KEY</Code>
+            Defina <Code>ZERNIO_API_KEY</Code> nas variáveis de ambiente da Vercel
           </span>
         </li>
         <li className="flex gap-3">
           <span className="flex size-5 flex-none items-center justify-center rounded-full bg-[var(--chat-input)] text-xs font-medium">
             3
           </span>
-          <span>Restart the dev server</span>
+          <span>Faça um novo deploy (Redeploy)</span>
         </li>
       </ol>
     </FullScreenCard>
@@ -87,20 +87,20 @@ export function InboxAddonScreen({ trialAvailable }: { trialAvailable?: boolean 
     <FullScreenCard>
       <div className="mb-6 flex items-center gap-2.5">
         <Inbox className="size-5 text-primary" />
-        <span className="text-sm font-medium text-muted-foreground">Unified Inbox</span>
+        <span className="text-sm font-medium text-muted-foreground">Zerncrm</span>
       </div>
       <h1 className="text-xl font-semibold tracking-tight">
-        Your Zernio account needs the Inbox add-on
+        Sua conta do Zernio precisa do add-on Inbox
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Reading and sending messages requires the Inbox add-on on your Zernio plan.
+        Ler e enviar mensagens exige o add-on Inbox no seu plano do Zernio.
         {trialAvailable
-          ? ' A free trial is available, enable it from your dashboard and reload this page.'
-          : ' Enable it from your dashboard and reload this page.'}
+          ? ' Há um teste grátis disponível: ative no painel e recarregue esta página.'
+          : ' Ative no painel e recarregue esta página.'}
       </p>
       <Button asChild className="mt-6 w-full">
         <a href="https://zernio.com" target="_blank" rel="noreferrer">
-          Open Zernio dashboard
+          Abrir painel do Zernio
         </a>
       </Button>
     </FullScreenCard>

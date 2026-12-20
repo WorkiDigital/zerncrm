@@ -67,8 +67,8 @@ function Counter({ value, max }: { value: string; max: number }) {
 }
 
 const FLOW_ACTION_LABELS: Record<FlowAction, string> = {
-  navigate: 'Navigate (open a screen)',
-  data_exchange: 'Data exchange (server-driven)',
+  navigate: 'Navegar (abrir uma tela)',
+  data_exchange: 'Troca de dados (pelo servidor)',
 };
 
 /**
@@ -285,31 +285,31 @@ export function InteractiveDrawer({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Interactive message</DialogTitle>
+          <DialogTitle>Mensagem interativa</DialogTitle>
           <DialogDescription>
-            Send buttons, a list, a link button, a flow, a location request, or a call button
+            Envie botões, uma lista, um botão de link, um flow, um pedido de localização ou um botão de ligação
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
           <TabsList className="grid w-full grid-cols-6">
-            <TabsTrigger value="buttons" className="px-1 text-xs">Buttons</TabsTrigger>
-            <TabsTrigger value="list" className="px-1 text-xs">List</TabsTrigger>
-            <TabsTrigger value="cta" className="px-1 text-xs">CTA link</TabsTrigger>
+            <TabsTrigger value="buttons" className="px-1 text-xs">Botões</TabsTrigger>
+            <TabsTrigger value="list" className="px-1 text-xs">Lista</TabsTrigger>
+            <TabsTrigger value="cta" className="px-1 text-xs">Link (CTA)</TabsTrigger>
             <TabsTrigger value="flow" className="px-1 text-xs">Flow</TabsTrigger>
-            <TabsTrigger value="location" className="px-1 text-xs">Location</TabsTrigger>
-            <TabsTrigger value="call" className="px-1 text-xs">Call</TabsTrigger>
+            <TabsTrigger value="location" className="px-1 text-xs">Localização</TabsTrigger>
+            <TabsTrigger value="call" className="px-1 text-xs">Ligação</TabsTrigger>
           </TabsList>
 
           {/* Buttons: body + up to 3 reply buttons */}
           <TabsContent value="buttons" className="space-y-3 pt-2">
             <div className="space-y-1">
-              <Label>Message</Label>
+              <Label>Mensagem</Label>
               <Textarea
                 value={btnBody}
                 onChange={(e) => setBtnBody(e.target.value)}
                 rows={3}
-                placeholder="What do you want to ask?"
+                placeholder="O que você quer perguntar?"
               />
             </div>
             <div className="space-y-2">
@@ -320,7 +320,7 @@ export function InteractiveDrawer({
                     value={label}
                     maxLength={20}
                     onChange={(e) => setLabelAt(i, e.target.value)}
-                    placeholder={`Button ${i + 1}`}
+                    placeholder={`Botão ${i + 1}`}
                   />
                   <Counter value={label} max={20} />
                   {btnLabels.length > 1 && (
@@ -328,7 +328,7 @@ export function InteractiveDrawer({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Remove button ${i + 1}`}
+                      aria-label={`Remover botão ${i + 1}`}
                       className="size-8 shrink-0 text-muted-foreground"
                       onClick={() => setBtnLabels((prev) => prev.filter((_, j) => j !== i))}
                     >
@@ -353,36 +353,36 @@ export function InteractiveDrawer({
           {/* List: body + CTA label + a single section of rows */}
           <TabsContent value="list" className="space-y-3 pt-2">
             <div className="space-y-1">
-              <Label>Message</Label>
+              <Label>Mensagem</Label>
               <Textarea
                 value={listBody}
                 onChange={(e) => setListBody(e.target.value)}
                 rows={2}
-                placeholder="Intro text shown above the list"
+                placeholder="Texto de introdução mostrado acima da lista"
               />
             </div>
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label>List button label</Label>
+                <Label>Texto do botão da lista</Label>
                 <Counter value={listButton} max={20} />
               </div>
               <Input
                 value={listButton}
                 maxLength={20}
                 onChange={(e) => setListButton(e.target.value)}
-                placeholder="e.g. View options"
+                placeholder="ex.: Ver opções"
               />
             </div>
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label>Section title (optional)</Label>
+                <Label>Título da seção (opcional)</Label>
                 <Counter value={listSectionTitle} max={24} />
               </div>
               <Input
                 value={listSectionTitle}
                 maxLength={24}
                 onChange={(e) => setListSectionTitle(e.target.value)}
-                placeholder="e.g. Available slots"
+                placeholder="ex.: Horários disponíveis"
               />
             </div>
             <div className="space-y-2">
@@ -395,7 +395,7 @@ export function InteractiveDrawer({
                         value={row.title}
                         maxLength={24}
                         onChange={(e) => setRowAt(i, { title: e.target.value })}
-                        placeholder={`Row ${i + 1} title`}
+                        placeholder={`Título da linha ${i + 1}`}
                       />
                       <Counter value={row.title} max={24} />
                     </div>
@@ -404,7 +404,7 @@ export function InteractiveDrawer({
                         value={row.description}
                         maxLength={72}
                         onChange={(e) => setRowAt(i, { description: e.target.value })}
-                        placeholder="Description (optional)"
+                        placeholder="Descrição (opcional)"
                       />
                       <Counter value={row.description} max={72} />
                     </div>
@@ -414,7 +414,7 @@ export function InteractiveDrawer({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Remove row ${i + 1}`}
+                      aria-label={`Remover linha ${i + 1}`}
                       className="size-8 shrink-0 text-muted-foreground"
                       onClick={() => setListRows((prev) => prev.filter((_, j) => j !== i))}
                     >
@@ -439,24 +439,24 @@ export function InteractiveDrawer({
           {/* CTA link: body + button label + url */}
           <TabsContent value="cta" className="space-y-3 pt-2">
             <div className="space-y-1">
-              <Label>Message</Label>
+              <Label>Mensagem</Label>
               <Textarea
                 value={ctaBody}
                 onChange={(e) => setCtaBody(e.target.value)}
                 rows={3}
-                placeholder="Text shown above the button"
+                placeholder="Texto mostrado acima do botão"
               />
             </div>
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label>Button label</Label>
+                <Label>Texto do botão</Label>
                 <Counter value={ctaLabel} max={20} />
               </div>
               <Input
                 value={ctaLabel}
                 maxLength={20}
                 onChange={(e) => setCtaLabel(e.target.value)}
-                placeholder="e.g. Visit site"
+                placeholder="ex.: Visitar o site"
               />
             </div>
             <div className="space-y-1">
@@ -473,19 +473,19 @@ export function InteractiveDrawer({
           {/* Flow: pick a published flow + CTA */}
           <TabsContent value="flow" className="space-y-3 pt-2">
             <div className="space-y-1">
-              <Label>Message</Label>
+              <Label>Mensagem</Label>
               <Textarea
                 value={flowBody}
                 onChange={(e) => setFlowBody(e.target.value)}
                 rows={2}
-                placeholder="Text shown above the flow button"
+                placeholder="Texto mostrado acima do botão do flow"
               />
             </div>
             <div className="space-y-1">
               <Label>Flow</Label>
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  aria-label="Select flow"
+                  aria-label="Selecionar flow"
                   className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm hover:bg-[var(--chat-hover)]"
                 >
                   {flowsQuery.isLoading ? (
@@ -496,7 +496,7 @@ export function InteractiveDrawer({
                     <span className="truncate">{selectedFlow.name}</span>
                   ) : (
                     <span className="text-muted-foreground">
-                      {flows.length ? 'Select a published flow...' : 'No published flows'}
+                      {flows.length ? 'Selecione um flow publicado...' : 'Nenhum flow publicado'}
                     </span>
                   )}
                   <ChevronDown className="size-4 shrink-0 opacity-60" />
@@ -512,27 +512,27 @@ export function InteractiveDrawer({
               </DropdownMenu>
               {!flowsQuery.isLoading && flows.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Only published flows can be sent. Publish a flow first.
+                  Só é possível enviar flows publicados. Publique um flow antes.
                 </p>
               )}
             </div>
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <Label>Button label</Label>
+                <Label>Texto do botão</Label>
                 <Counter value={flowCta} max={20} />
               </div>
               <Input
                 value={flowCta}
                 maxLength={20}
                 onChange={(e) => setFlowCta(e.target.value)}
-                placeholder="e.g. Book now"
+                placeholder="ex.: Agendar agora"
               />
             </div>
             <div className="space-y-1">
-              <Label>Action</Label>
+              <Label>Ação</Label>
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  aria-label="Select flow action"
+                  aria-label="Selecionar ação do flow"
                   className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm hover:bg-[var(--chat-hover)]"
                 >
                   <span>{FLOW_ACTION_LABELS[flowAction]}</span>
@@ -550,14 +550,14 @@ export function InteractiveDrawer({
             </div>
             {flowAction === 'navigate' && (
               <div className="space-y-1">
-                <Label>First screen ID</Label>
+                <Label>ID da primeira tela</Label>
                 <Input
                   value={flowScreen}
                   onChange={(e) => setFlowScreen(e.target.value)}
                   placeholder="e.g. WELCOME"
                 />
                 <p className="text-xs text-muted-foreground">
-                  The screen the flow opens on (must match an ID in the flow JSON).
+                  A tela em que o flow abre (precisa ser um ID do JSON do flow).
                 </p>
               </div>
             )}
@@ -566,16 +566,16 @@ export function InteractiveDrawer({
           {/* Location request: body only; WhatsApp renders its own button */}
           <TabsContent value="location" className="space-y-3 pt-2">
             <div className="space-y-1">
-              <Label>Message</Label>
+              <Label>Mensagem</Label>
               <Textarea
                 value={locBody}
                 onChange={(e) => setLocBody(e.target.value)}
                 rows={3}
-                placeholder="e.g. Share your location so we can find the nearest store"
+                placeholder="ex.: Compartilhe sua localização para encontrarmos a unidade mais próxima"
               />
               <p className="text-xs text-muted-foreground">
-                WhatsApp shows a &quot;Send location&quot; button below your message. The reply
-                arrives as a location message in this conversation.
+                O WhatsApp mostra um botão &quot;Enviar localização&quot; abaixo da sua mensagem. A resposta
+                chega como mensagem de localização nesta conversa.
               </p>
             </div>
           </TabsContent>
@@ -583,18 +583,18 @@ export function InteractiveDrawer({
           {/* Call button: body + optional label; requires Calling enabled */}
           <TabsContent value="call" className="space-y-3 pt-2">
             <div className="space-y-1">
-              <Label>Message</Label>
+              <Label>Mensagem</Label>
               <Textarea
                 value={callBody}
                 onChange={(e) => setCallBody(e.target.value)}
                 rows={3}
-                placeholder="e.g. Want to talk it through? Call us right from this chat"
+                placeholder="ex.: Quer conversar? Ligue para nós direto por este chat"
               />
             </div>
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <Label>
-                  Button label <span className="font-normal text-muted-foreground">(optional)</span>
+                  Button label <span className="font-normal text-muted-foreground">(opcional)</span>
                 </Label>
                 <Counter value={callLabel} max={20} />
               </div>
@@ -605,8 +605,8 @@ export function InteractiveDrawer({
                 placeholder="Call Now"
               />
               <p className="text-xs text-muted-foreground">
-                Tapping the button starts a WhatsApp voice call to this number. Requires Calling
-                to be enabled on the number; Meta rejects the send otherwise.
+                Tocar no botão inicia uma ligação de voz pelo WhatsApp para este número. Exige que as ligações
+                estejam ativadas no número; senão a Meta rejeita o envio.
               </p>
             </div>
           </TabsContent>
@@ -614,11 +614,11 @@ export function InteractiveDrawer({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={sending}>
-            Cancel
+            Cancelar
           </Button>
           <Button onClick={handleSend} disabled={!canSend || sending}>
             {sending && <Loader2 className="size-4 animate-spin" />}
-            Send
+            Enviar
           </Button>
         </DialogFooter>
       </DialogContent>

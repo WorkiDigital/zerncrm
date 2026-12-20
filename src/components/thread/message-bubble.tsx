@@ -71,8 +71,8 @@ function MessageActionButtons({
               onReact(msg, emoji);
               onAction?.();
             }}
-            title={`React ${emoji}`}
-            aria-label={`React ${emoji}`}
+            title={`Reagir ${emoji}`}
+            aria-label={`Reagir ${emoji}`}
             className="px-0.5 text-base leading-none transition-transform hover:scale-125"
           >
             {emoji}
@@ -85,8 +85,8 @@ function MessageActionButtons({
             onReply(msg);
             onAction?.();
           }}
-          title="Reply"
-          aria-label="Reply"
+          title="Responder"
+          aria-label="Responder"
           className="p-1 text-muted-foreground hover:text-foreground"
         >
           <Reply className="size-4" />
@@ -99,8 +99,8 @@ function MessageActionButtons({
             onEdit(msg);
             onAction?.();
           }}
-          title="Edit"
-          aria-label="Edit message"
+          title="Editar"
+          aria-label="Editar mensagem"
           className="p-1 text-muted-foreground hover:text-foreground"
         >
           <Pencil className="size-4" />
@@ -113,8 +113,8 @@ function MessageActionButtons({
             onDelete(msg);
             onAction?.();
           }}
-          title="Delete"
-          aria-label="Delete message"
+          title="Apagar"
+          aria-label="Apagar mensagem"
           className="p-1 text-muted-foreground hover:text-destructive"
         >
           <Trash2 className="size-4" />
@@ -184,8 +184,8 @@ export function MessageBubble({
               <PopoverTrigger asChild>
                 <button
                   type="button"
-                  title="Message actions"
-                  aria-label="Message actions"
+                  title="Ações da mensagem"
+                  aria-label="Ações da mensagem"
                   className="p-1 text-muted-foreground hover:text-foreground"
                 >
                   <SmilePlus className="size-4" />
@@ -228,12 +228,12 @@ export function MessageBubble({
             <span className="block truncate font-medium opacity-90">
               {quoted
                 ? quoted.direction === 'outgoing'
-                  ? 'You'
-                  : conversation.participantName || quoted.senderName || 'Message'
-                : 'Message'}
+                  ? 'Você'
+                  : conversation.participantName || quoted.senderName || 'Mensagem'
+                : 'Mensagem'}
             </span>
             <span className="block truncate opacity-70">
-              {quoted ? messagePreviewText(quoted) : 'Original message'}
+              {quoted ? messagePreviewText(quoted) : 'Mensagem original'}
             </span>
           </button>
         )}
@@ -270,7 +270,7 @@ export function MessageBubble({
           >
             <MapPin className="size-4 shrink-0" />
             <span className="min-w-0">
-              <span className="block truncate font-medium">{location.name || 'Location'}</span>
+              <span className="block truncate font-medium">{location.name || 'Localização'}</span>
               {location.address && (
                 <span className="block truncate text-xs opacity-70">{location.address}</span>
               )}
@@ -297,7 +297,7 @@ export function MessageBubble({
               <span
                 key={i}
                 className="inline-flex items-center rounded-full bg-foreground/10 px-1.5 py-0.5 text-xs"
-                title={r.fromMe ? 'You reacted' : 'They reacted'}
+                title={r.fromMe ? 'Você reagiu' : 'O contato reagiu'}
               >
                 {r.emoji}
               </span>
@@ -307,7 +307,7 @@ export function MessageBubble({
 
         <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px]">
           <span className="opacity-60">
-            {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {new Date(msg.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
           </span>
           {msg.isEdited && (
             <>

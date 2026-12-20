@@ -79,7 +79,7 @@ const attachmentKind = (file: File): 'image' | 'video' | 'file' =>
 
 const sentAttachmentLabel = (file: File): string => {
   const kind = attachmentKind(file);
-  return kind === 'image' ? 'Sent an image' : kind === 'video' ? 'Sent a video' : 'Sent a file';
+  return kind === 'image' ? 'Enviou uma imagem' : kind === 'video' ? 'Enviou um vídeo' : 'Enviou um arquivo';
 };
 
 interface StagedAttachment {
@@ -150,11 +150,11 @@ export function Composer({
   // picker and drag-and-drop.
   const stageAttachment = useCallback((file: File) => {
     if (!VALID_ATTACHMENT_TYPES.includes(file.type)) {
-      toast.error('Only JPEG, PNG, GIF images and MP4 videos are supported');
+      toast.error('Somente imagens JPEG, PNG e GIF e vídeos MP4 são aceitos');
       return;
     }
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      toast.error('File size must be under 25MB');
+      toast.error('O arquivo deve ter menos de 25 MB');
       return;
     }
     const prev = attachmentRef.current;
@@ -167,7 +167,7 @@ export function Composer({
   const dropEnabled = canAttach && !outside24h;
   useEffect(() => {
     if (!dropEnabled) return;
-    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Arquivos');
     const onDragEnter = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       dragDepthRef.current += 1;
@@ -333,7 +333,7 @@ export function Composer({
     if (fileInputRef.current) fileInputRef.current.value = '';
 
     // The guard above ensures at least one of message / staged is present.
-    const preview = message ? `You: ${message}` : staged ? sentAttachmentLabel(staged.file) : '';
+    const preview = message ? `Você: ${message}` : staged ? sentAttachmentLabel(staged.file) : '';
     const ok = await runSend({
       stub,
       request: () => {
@@ -352,7 +352,7 @@ export function Composer({
         });
       },
       preview,
-      errorMessage: 'Failed to send message',
+      errorMessage: 'Não foi possível enviar a mensagem',
       onError: () => {
         setText(message);
         // Restore the staged attachment (unless the user already staged a new
@@ -384,8 +384,8 @@ export function Composer({
         form.append('voiceNote', 'true');
         return postFormData(form);
       },
-      preview: 'Voice note',
-      errorMessage: 'Failed to send voice note',
+      preview: 'Mensagem de voz',
+      errorMessage: 'Não foi possível enviar a mensagem de voz',
       setBusy: setSending,
       // The stub is removed on both outcomes; its object URL has no consumer.
     }).finally(() => URL.revokeObjectURL(stubUrl));
@@ -405,7 +405,7 @@ export function Composer({
       stub,
       request: () => postJson({ accountId: conversation.accountId, ...payload.body }),
       preview: payload.preview,
-      errorMessage: 'Failed to send interactive message',
+      errorMessage: 'Não foi possível enviar a mensagem interativa',
       setBusy: setSendingInteractive,
     });
     if (ok) setInteractiveOpen(false);
@@ -421,7 +421,7 @@ export function Composer({
       stub,
       request: () => postJson({ accountId: conversation.accountId, ...payload.body }),
       preview: payload.preview,
-      errorMessage: 'Failed to send',
+      errorMessage: 'Não foi possível enviar',
       setBusy: setSendingExtra,
     });
     if (ok) setExtraMode(null);
@@ -440,7 +440,7 @@ export function Composer({
           template: { type: 'generic', elements: [payload] },
         }),
       preview,
-      errorMessage: 'Failed to send template',
+      errorMessage: 'Não foi possível enviar o template',
       setBusy: setSendingTemplate,
     });
     if (ok) template.reset();
@@ -451,8 +451,8 @@ export function Composer({
       <footer className="flex-none border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3">
         <div className="space-y-3 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-warning-bg)] p-3">
           <p className="text-xs text-[var(--chat-warning-fg)]">
-            It&apos;s been over 24 hours since this contact last messaged you. WhatsApp only
-            delivers approved templates now. Pick one to reach them.
+            Já se passaram mais de 24 horas desde a última mensagem deste contato. O WhatsApp só
+            entrega templates aprovados agora. Escolha um para falar com ele.
           </p>
           <TemplateFields composer={template} />
           <div className="flex justify-end">
@@ -462,7 +462,7 @@ export function Composer({
               disabled={!template.canSend || sendingTemplate}
             >
               {sendingTemplate && <Loader2 className="size-4 animate-spin" />}
-              Send template
+              Enviar template
             </Button>
           </div>
         </div>
@@ -476,7 +476,7 @@ export function Composer({
       {dragging && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/80">
           <div className="rounded-xl border-2 border-dashed border-primary bg-[var(--chat-surface)] px-8 py-6 text-sm font-medium">
-            Drop to attach
+            Solte para anexar
           </div>
         </div>
       )}
@@ -497,8 +497,8 @@ export function Composer({
           <button
             type="button"
             onClick={onCancelReply}
-            title="Cancel reply"
-            aria-label="Cancel reply"
+            title="Cancelar resposta"
+            aria-label="Cancelar resposta"
             className="shrink-0 p-1 text-muted-foreground hover:text-foreground"
           >
             <X className="size-4" />
@@ -519,15 +519,15 @@ export function Composer({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={attachment.previewUrl}
-              alt="Attachment preview"
+              alt="Prévia do anexo"
               className="max-h-24 rounded-lg border border-[var(--chat-border)]"
             />
           )}
           <button
             type="button"
             onClick={clearAttachment}
-            title="Remove attachment"
-            aria-label="Remove attachment"
+            title="Remover anexo"
+            aria-label="Remover anexo"
             className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-destructive text-white hover:bg-destructive/90"
           >
             <X className="size-3.5" />
@@ -570,8 +570,8 @@ export function Composer({
                 void send();
               }
             }}
-            placeholder="Type a message..."
-            aria-label="Message"
+            placeholder="Digite uma mensagem..."
+            aria-label="Mensagem"
             className="max-h-36 min-h-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base shadow-none field-sizing-fixed focus-visible:ring-0 sm:text-sm"
           />
         )}
@@ -582,8 +582,8 @@ export function Composer({
               <Button
                 variant="ghost"
                 size="icon"
-                title="Insert emoji"
-                aria-label="Insert emoji"
+                title="Inserir emoji"
+                aria-label="Inserir emoji"
                 className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
               >
                 <SmilePlus className="size-4" />
@@ -618,8 +618,8 @@ export function Composer({
                   variant="ghost"
                   size="icon"
                   disabled={sending}
-                  title="Attach"
-                  aria-label="Attach"
+                  title="Anexar"
+                  aria-label="Anexar"
                   className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
                 >
                   <Paperclip className="size-4" />
@@ -649,8 +649,8 @@ export function Composer({
               size="icon"
               onClick={() => fileInputRef.current?.click()}
               disabled={sending}
-              title="Attach"
-              aria-label="Attach"
+              title="Anexar"
+              aria-label="Anexar"
               className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
             >
               <Paperclip className="size-4" />
@@ -670,7 +670,7 @@ export function Composer({
             size="icon"
             onClick={() => void send()}
             disabled={(!text.trim() && !attachment) || sending}
-            aria-label="Send message"
+            aria-label="Enviar mensagem"
             className="size-8 shrink-0 rounded-lg"
           >
             {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}

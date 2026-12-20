@@ -34,13 +34,13 @@ import type { Account, Conversation, Message, Platform } from '@/lib/types';
 function recipientFieldForPlatform(platform: Platform): { label: string; placeholder: string } {
   switch (platform) {
     case 'bluesky':
-      return { label: 'Handle', placeholder: 'name.bsky.social' };
+      return { label: 'Usuário', placeholder: 'name.bsky.social' };
     case 'reddit':
-      return { label: 'Username', placeholder: 'u/username' };
+      return { label: 'Usuário', placeholder: 'u/username' };
     case 'whatsapp':
-      return { label: 'Phone number', placeholder: '+1 555 123 4567' };
+      return { label: 'Número de telefone', placeholder: '+55 11 91234-5678' };
     default:
-      return { label: 'Username or handle', placeholder: '@username' };
+      return { label: 'Usuário', placeholder: '@username' };
   }
 }
 
@@ -127,7 +127,7 @@ export function NewMessageDialog({
         body: JSON.stringify(body),
       });
       const data = res.data;
-      if (!data?.conversationId) throw new Error('Failed to start conversation');
+      if (!data?.conversationId) throw new Error('Não foi possível iniciar a conversa');
 
       const conversation: Conversation = {
         id: data.conversationId,
@@ -144,7 +144,7 @@ export function NewMessageDialog({
         conversation,
         overrides: { id: `new_${Date.now()}`, message: preview },
       });
-      toast.success('Message sent');
+      toast.success('Mensagem enviada');
       onCreated({ conversation, optimisticMessage });
       setRecipient('');
       setMessage('');
@@ -154,7 +154,7 @@ export function NewMessageDialog({
       setError(
         e instanceof ApiError || e instanceof Error
           ? e.message
-          : 'Failed to start conversation',
+          : 'Não foi possível iniciar a conversa',
       );
     } finally {
       setSending(false);
@@ -165,22 +165,22 @@ export function NewMessageDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New message</DialogTitle>
-          <DialogDescription>Start a new conversation</DialogDescription>
+          <DialogTitle>Nova mensagem</DialogTitle>
+          <DialogDescription>Iniciar uma nova conversa</DialogDescription>
         </DialogHeader>
 
         {eligible.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            None of your connected accounts support starting a new conversation. X, Bluesky,
-            Reddit, and WhatsApp do.
+            Nenhuma das suas contas conectadas permite iniciar uma nova conversa.
+            Somente o WhatsApp permite.
           </p>
         ) : (
           <div className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">From</Label>
+              <Label className="text-xs">De</Label>
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  aria-label="Select account"
+                  aria-label="Selecionar conta"
                   className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-[var(--chat-border)] bg-[var(--chat-surface)] px-3 text-sm hover:bg-[var(--chat-hover)]"
                 >
                   {account ? (
@@ -191,7 +191,7 @@ export function NewMessageDialog({
                       </span>
                     </span>
                   ) : (
-                    <span className="text-muted-foreground">Select an account...</span>
+                    <span className="text-muted-foreground">Selecione uma conta...</span>
                   )}
                   <ChevronDown className="size-4 shrink-0 opacity-60" />
                 </DropdownMenuTrigger>
@@ -222,18 +222,18 @@ export function NewMessageDialog({
             {isWhatsApp ? (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
-                  WhatsApp requires an approved template to start a conversation.
+                  O WhatsApp exige um template aprovado para iniciar uma conversa.
                 </p>
                 <TemplateFields composer={wa} />
               </div>
             ) : (
               <div className="space-y-1">
-                <Label className="text-xs">Message</Label>
+                <Label className="text-xs">Mensagem</Label>
                 <Textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   rows={4}
-                  aria-label="Message"
+                  aria-label="Mensagem"
                   className="bg-[var(--chat-surface)]"
                 />
               </div>

@@ -193,7 +193,7 @@ export function ThreadPane({
         }
       } catch (err) {
         clearPatch(msg.id);
-        errorToast(err, 'Failed to react');
+        errorToast(err, 'Não foi possível reagir');
       }
     },
     [selected, patchMessage, clearPatch],
@@ -222,9 +222,9 @@ export function ThreadPane({
       );
       setEditing(null);
       await refreshHead();
-      toast.success('Message updated');
+      toast.success('Mensagem editada');
     } catch (err) {
-      errorToast(err, 'Failed to edit message');
+      errorToast(err, 'Não foi possível editar a mensagem');
     } finally {
       setSavingEdit(false);
     }
@@ -233,7 +233,7 @@ export function ThreadPane({
   const handleDelete = useCallback(
     async (msg: Message) => {
       if (!selected) return;
-      if (!confirm('Delete this message?')) return;
+      if (!confirm('Apagar esta mensagem?')) return;
       try {
         await apiFetch(
           `/api/conversations/${encodeURIComponent(selected.conversationId)}/messages/${encodeURIComponent(msg.id)}?accountId=${encodeURIComponent(selected.accountId)}`,
@@ -241,7 +241,7 @@ export function ThreadPane({
         );
         await refreshHead();
       } catch (err) {
-        errorToast(err, 'Failed to delete message');
+        errorToast(err, 'Não foi possível apagar a mensagem');
       }
     },
     [selected, refreshHead],
@@ -267,17 +267,17 @@ export function ThreadPane({
               size="icon"
               className="absolute top-2.5 left-2 md:hidden"
               onClick={onBack}
-              aria-label="Back to conversations"
+              aria-label="Voltar para as conversas"
             >
               <ArrowLeft className="size-4" />
             </Button>
             <Loader2 className="size-6 animate-spin text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">Loading conversation</p>
+            <p className="text-sm text-muted-foreground">Carregando conversa</p>
           </>
         ) : (
           <>
             <MessageSquare className="size-8 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">Select a conversation</p>
+            <p className="text-sm text-muted-foreground">Selecione uma conversa</p>
           </>
         )}
       </main>
@@ -309,8 +309,8 @@ export function ThreadPane({
                   size="icon"
                   className="text-muted-foreground"
                   onClick={() => setCallOpen(true)}
-                  title="Call this contact on WhatsApp"
-                  aria-label="Call this contact on WhatsApp"
+                  title="Ligar para este contato no WhatsApp"
+                  aria-label="Ligar para este contato no WhatsApp"
                 >
                   <Phone className="size-4" />
                 </Button>
@@ -382,13 +382,13 @@ export function ThreadPane({
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Edit message</DialogTitle>
+            <DialogTitle>Editar mensagem</DialogTitle>
           </DialogHeader>
           <Textarea
             value={editText}
             onChange={(e) => setEditText(e.target.value)}
             rows={4}
-            aria-label="Edited message text"
+            aria-label="Texto da mensagem editada"
           />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditing(null)} disabled={savingEdit}>

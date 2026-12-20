@@ -7,7 +7,7 @@ function formatTime(value?: string): string {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString([], {
+  return date.toLocaleString('pt-BR', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -28,7 +28,7 @@ function HistoryEntry({
     <div className={`border-l-2 pl-2 ${highlight ? 'border-primary' : 'border-border'}`}>
       <div className="mb-0.5 text-[10px] text-muted-foreground">{label}</div>
       <div className="whitespace-pre-wrap break-words text-foreground">
-        {text || <span className="italic text-muted-foreground">(empty)</span>}
+        {text || <span className="italic text-muted-foreground">(vazio)</span>}
       </div>
     </div>
   );
@@ -55,7 +55,7 @@ export function EditedLabel({ msg }: { msg: Message }) {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-2 text-xs">
         <div className="font-medium text-foreground">
-          Edit history
+          Histórico de edições
           {msg.editCount ? (
             <span className="ml-1 text-muted-foreground">
               ({msg.editCount} {msg.editCount === 1 ? 'edit' : 'edits'})
@@ -71,7 +71,7 @@ export function EditedLabel({ msg }: { msg: Message }) {
             />
           ))}
           {/* Current version always shown last so the full progression reads top-down. */}
-          <HistoryEntry label={`current · ${formatTime(msg.editedAt)}`} text={msg.message} highlight />
+          <HistoryEntry label={`atual · ${formatTime(msg.editedAt)}`} text={msg.message} highlight />
         </div>
       </PopoverContent>
     </Popover>

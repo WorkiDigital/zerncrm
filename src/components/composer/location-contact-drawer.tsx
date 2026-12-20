@@ -76,7 +76,7 @@ export function LocationContactDrawer({
 
   const useCurrentLocation = () => {
     if (!navigator.geolocation) {
-      toast.error('Geolocation is not available in this browser');
+      toast.error('A localização não está disponível neste navegador');
       return;
     }
     setLocating(true);
@@ -87,7 +87,7 @@ export function LocationContactDrawer({
         setLocating(false);
       },
       () => {
-        toast.error('Could not get your location');
+        toast.error('Não foi possível obter sua localização');
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 10000 },
@@ -111,7 +111,7 @@ export function LocationContactDrawer({
       };
       onSend({
         body: { location },
-        preview: `📍 ${locName.trim() || 'Location'}`,
+        preview: `📍 ${locName.trim() || 'Localização'}`,
         optimisticMeta: { location },
       });
       return;
@@ -134,16 +134,16 @@ export function LocationContactDrawer({
     <Dialog open={mode !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{tab === 'location' ? 'Send location' : 'Send contact'}</DialogTitle>
+          <DialogTitle>{tab === 'location' ? 'Enviar localização' : 'Enviar contato'}</DialogTitle>
           <DialogDescription>
-            {tab === 'location' ? 'Share a location pin' : 'Share a contact card'}
+            {tab === 'location' ? 'Compartilhar um local' : 'Compartilhar um cartão de contato'}
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as ExtraMode)}>
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="location">Location</TabsTrigger>
-            <TabsTrigger value="contact">Contact</TabsTrigger>
+            <TabsTrigger value="location">Localização</TabsTrigger>
+            <TabsTrigger value="contact">Contato</TabsTrigger>
           </TabsList>
 
           <TabsContent value="location" className="space-y-3 pt-2">
@@ -155,7 +155,7 @@ export function LocationContactDrawer({
               disabled={locating}
             >
               <LocateFixed className="size-4" />
-              {locating ? 'Getting location…' : 'Use my current location'}
+              {locating ? 'Obtendo localização…' : 'Usar minha localização atual'}
             </Button>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
@@ -178,19 +178,19 @@ export function LocationContactDrawer({
               </div>
             </div>
             <div className="space-y-1">
-              <Label>Name (optional)</Label>
+              <Label>Nome (opcional)</Label>
               <Input
                 value={locName}
                 onChange={(e) => setLocName(e.target.value)}
-                placeholder="e.g. Office"
+                placeholder="ex.: Escritório"
               />
             </div>
             <div className="space-y-1">
-              <Label>Address (optional)</Label>
+              <Label>Endereço (opcional)</Label>
               <Input
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="Street, city"
+                placeholder="Rua, cidade"
               />
             </div>
             {locationValid && (
@@ -203,15 +203,15 @@ export function LocationContactDrawer({
 
           <TabsContent value="contact" className="space-y-3 pt-2">
             <div className="space-y-1">
-              <Label>Name</Label>
+              <Label>Nome</Label>
               <Input
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
-                placeholder="Full name"
+                placeholder="Nome completo"
               />
             </div>
             <div className="space-y-1">
-              <Label>Phone</Label>
+              <Label>Telefone</Label>
               <Input
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}

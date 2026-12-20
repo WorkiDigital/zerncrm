@@ -27,7 +27,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
-        Loading templates...
+        Carregando templates...
       </div>
     );
   }
@@ -35,7 +35,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
   if (templates.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No approved templates for this WhatsApp account yet
+        Nenhum template aprovado para esta conta de WhatsApp ainda
       </p>
     );
   }
@@ -46,7 +46,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
         <Label className="text-xs">Template</Label>
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label="Select template"
+            aria-label="Selecionar template"
             className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-[var(--chat-border)] bg-[var(--chat-surface)] px-3 text-sm hover:bg-[var(--chat-hover)]"
           >
             {selected ? (
@@ -60,7 +60,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
                 )}
               </span>
             ) : (
-              <span className="text-muted-foreground">Select an approved template...</span>
+              <span className="text-muted-foreground">Selecione um template aprovado...</span>
             )}
             <ChevronDown className="size-4 shrink-0 opacity-60" />
           </DropdownMenuTrigger>
@@ -84,8 +84,8 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
       {/* Live preview: the actual template body with variables substituted. */}
       {selected && (
         <div className="rounded-md border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3">
-          <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Message preview</p>
-          <p className="text-sm whitespace-pre-wrap">{previewBody || '(empty template body)'}</p>
+          <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Prévia da mensagem</p>
+          <p className="text-sm whitespace-pre-wrap">{previewBody || '(corpo do template vazio)'}</p>
         </div>
       )}
 
@@ -95,7 +95,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
           <Input
             value={params[i] ?? ''}
             onChange={(e) => setParam(i, e.target.value)}
-            placeholder={`Value for ${token}`}
+            placeholder={`Valor de ${token}`}
             className="bg-[var(--chat-surface)]"
           />
         </div>

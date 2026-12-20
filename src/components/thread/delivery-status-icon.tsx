@@ -34,8 +34,8 @@ export function DeliveryStatusIcon({
 }) {
   if (optimistic) {
     return (
-      <WithTooltip content="Sending">
-        <Clock className={`${ICON} opacity-60`} aria-label="Sending" />
+      <WithTooltip content="Enviando">
+        <Clock className={`${ICON} opacity-60`} aria-label="Enviando" />
       </WithTooltip>
     );
   }
@@ -43,22 +43,22 @@ export function DeliveryStatusIcon({
 
   if (status === 'sent') {
     return (
-      <WithTooltip content="Sent">
-        <Check className={`${ICON} opacity-60`} aria-label="Sent" />
+      <WithTooltip content="Enviada">
+        <Check className={`${ICON} opacity-60`} aria-label="Enviada" />
       </WithTooltip>
     );
   }
   if (status === 'delivered') {
     return (
-      <WithTooltip content="Delivered">
-        <CheckCheck className={`${ICON} opacity-60`} aria-label="Delivered" />
+      <WithTooltip content="Entregue">
+        <CheckCheck className={`${ICON} opacity-60`} aria-label="Entregue" />
       </WithTooltip>
     );
   }
   if (status === 'read') {
     return (
-      <WithTooltip content="Read">
-        <CheckCheck className={`${ICON} text-[var(--chat-check)]`} aria-label="Read" />
+      <WithTooltip content="Lida">
+        <CheckCheck className={`${ICON} text-[var(--chat-check)]`} aria-label="Lida" />
       </WithTooltip>
     );
   }
@@ -69,17 +69,17 @@ export function DeliveryStatusIcon({
         ? title === message
           ? title
           : `${title}: ${message}`
-        : title || message || 'Failed to send';
+        : title || message || 'Falha no envio';
     return (
       <WithTooltip content={tooltip}>
-        <AlertCircle className={`${ICON} text-destructive`} aria-label={`Failed: ${tooltip}`} />
+        <AlertCircle className={`${ICON} text-destructive`} aria-label={`Falhou: ${tooltip}`} />
       </WithTooltip>
     );
   }
   // deleted
   return (
-    <WithTooltip content="Deleted by sender">
-      <Trash2 className={`${ICON} opacity-60`} aria-label="Deleted" />
+    <WithTooltip content="Apagada pelo remetente">
+      <Trash2 className={`${ICON} opacity-60`} aria-label="Apagada" />
     </WithTooltip>
   );
 }

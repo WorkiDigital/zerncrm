@@ -36,7 +36,7 @@ function groupByProfile({
     const ref = account.profileId;
     const id = typeof ref === 'string' ? ref : (ref?._id ?? 'default');
     const name =
-      (typeof ref === 'object' && ref !== null ? ref.name : namesById.get(id)) || 'Default';
+      (typeof ref === 'object' && ref !== null ? ref.name : namesById.get(id)) || 'Padrão';
     const group = groups.get(id) ?? { id, name, accounts: [] };
     group.accounts.push(account);
     groups.set(id, group);
@@ -111,10 +111,10 @@ export default function SettingsPage() {
     saveSettings.mutate(selectedIds, {
       onSuccess: () => {
         setDirty(false);
-        toast.success('Settings saved');
+        toast.success('Configurações salvas');
       },
       onError: (err) => {
-        toast.error(err instanceof Error ? err.message : 'Failed to save settings');
+        toast.error(err instanceof Error ? err.message : 'Não foi possível salvar as configurações');
       },
     });
   };
@@ -123,21 +123,21 @@ export default function SettingsPage() {
     <div className="h-dvh overflow-y-auto bg-[var(--chat-canvas)]">
       <div className="mx-auto max-w-2xl px-4 pb-12">
         <header className="flex h-14 items-center gap-1">
-          <Button variant="ghost" size="icon" asChild aria-label="Back to inbox">
+          <Button variant="ghost" size="icon" asChild aria-label="Voltar para as conversas">
             <Link href="/">
               <ArrowLeft className="size-4" />
             </Link>
           </Button>
-          <h1 className="flex-1 text-base font-semibold tracking-tight">Settings</h1>
+          <h1 className="flex-1 text-base font-semibold tracking-tight">Configurações</h1>
           <ThemeToggle />
         </header>
 
         <section className="mt-4">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="text-sm font-semibold">Tracked accounts</h2>
+              <h2 className="text-sm font-semibold">Contas acompanhadas</h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                Conversations are loaded for checked accounts only.
+                As conversas são carregadas somente das contas marcadas.
               </p>
             </div>
             <Button
@@ -145,10 +145,10 @@ export default function SettingsPage() {
               size="sm"
               onClick={() => refetch({ refresh: true })}
               disabled={isFetching}
-              aria-label="Refresh accounts"
+              aria-label="Atualizar contas"
             >
               <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
-              Refresh
+              Atualizar
             </Button>
           </div>
 
@@ -171,7 +171,7 @@ export default function SettingsPage() {
                   rel="noreferrer"
                   className="font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  Zernio dashboard
+                  Painel do Zernio
                 </a>{' '}
                 first.
               </p>
@@ -198,19 +198,19 @@ export default function SettingsPage() {
 
           <div className="mt-3 flex items-center justify-end gap-3">
             {!isLoading && accounts.length > 0 && selectedIds.length === 0 && (
-              <p className="text-xs text-muted-foreground">Select at least one account.</p>
+              <p className="text-xs text-muted-foreground">Selecione pelo menos uma conta.</p>
             )}
             <Button onClick={save} disabled={!dirty || selectedIds.length === 0 || saveSettings.isPending}>
-              {saveSettings.isPending ? 'Saving…' : 'Save'}
+              {saveSettings.isPending ? 'Salvando…' : 'Salvar'}
             </Button>
           </div>
         </section>
 
         <section className="mt-8">
-          <h2 className="text-sm font-semibold">Theme</h2>
+          <h2 className="text-sm font-semibold">Tema</h2>
           <div className="mt-3 flex items-center justify-between rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] px-4 py-3">
             <p className="text-sm text-muted-foreground">
-              Light, dark, or follow your system preference.
+              Claro, escuro ou seguir o sistema.
             </p>
             <ThemeToggle />
           </div>

@@ -129,6 +129,6 @@ describe('getContacts', () => {
           { phones: [] },
         ],
       }),
-    ).toEqual([{ formattedName: 'Jane Doe', phone: '+34 600 000 000' }, { formattedName: 'Contact' }]);
+    ).toEqual([{ formattedName: 'Jane Doe', phone: '+34 600 000 000' }, { formattedName: 'Contato' }]);
   });
 });

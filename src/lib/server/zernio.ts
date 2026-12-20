@@ -24,7 +24,7 @@ export function hasApiKey(): boolean {
 export function missingKeyResponse(): Response {
   return Response.json(
     {
-      error: 'ZERNIO_API_KEY is not set. Add it to your environment and restart.',
+      error: 'ZERNIO_API_KEY não está definida. Adicione nas variáveis de ambiente e faça um novo deploy.',
       code: 'missing_api_key',
     },
     { status: 500 },
@@ -88,7 +88,7 @@ export async function proxy(opts: {
       body = await req.json();
     } catch {
       return Response.json(
-        { error: 'Invalid JSON body', code: 'invalid_field_value' },
+        { error: 'Corpo JSON inválido', code: 'invalid_field_value' },
         { status: 400 },
       );
     }

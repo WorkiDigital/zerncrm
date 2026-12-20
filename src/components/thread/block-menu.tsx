@@ -53,7 +53,7 @@ export function BlockMenu({ conversation }: { conversation: Conversation }) {
     const phone = `+${participantId.replace(/^\+/, '')}`;
     if (
       block &&
-      !confirm('Block this contact? They will no longer be able to message you on WhatsApp.')
+      !confirm('Bloquear este contato? Ele não poderá mais enviar mensagens para você no WhatsApp.')
     ) {
       return;
     }
@@ -66,20 +66,20 @@ export function BlockMenu({ conversation }: { conversation: Conversation }) {
       const data = (await res.json().catch(() => ({}))) as BlockUsersResponse;
       if (!res.ok) {
         const msg = typeof data.error === 'string' ? data.error : data.error?.message;
-        toast.error(msg || `Failed to ${block ? 'block' : 'unblock'} contact`);
+        toast.error(msg || `Não foi possível ${block ? 'bloquear' : 'desbloquear'} o contato`);
         return;
       }
       // Per-user failures arrive in a 200 envelope. Meta only allows blocking
       // contacts who messaged within the last 24h, so surface its reason verbatim.
       const failed = data.failed?.[0];
       if (failed) {
-        toast.error(failed.errors?.[0] || `Could not ${block ? 'block' : 'unblock'} this contact`);
+        toast.error(failed.errors?.[0] || `Não foi possível ${block ? 'bloquear' : 'desbloquear'} este contato`);
         return;
       }
-      toast.success(block ? 'Contact blocked' : 'Contact unblocked');
+      toast.success(block ? 'Contato bloqueado' : 'Contato desbloqueado');
       setBlocked(block);
     } catch {
-      toast.error(`Failed to ${block ? 'block' : 'unblock'} contact`);
+      toast.error(`Não foi possível ${block ? 'bloquear' : 'desbloquear'} o contato`);
     }
   };
 
@@ -94,7 +94,7 @@ export function BlockMenu({ conversation }: { conversation: Conversation }) {
           variant="ghost"
           size="icon"
           className="text-muted-foreground"
-          aria-label="Conversation actions"
+          aria-label="Ações da conversa"
         >
           <MoreVertical className="size-4" />
         </Button>
@@ -103,20 +103,20 @@ export function BlockMenu({ conversation }: { conversation: Conversation }) {
         {blocked === null ? (
           <DropdownMenuItem disabled>
             <Ban className="size-4 opacity-50" />
-            Checking block status
+            Verificando bloqueio
           </DropdownMenuItem>
         ) : (
           <>
             {blocked !== true && (
               <DropdownMenuItem variant="destructive" onClick={() => void setBlockState(true)}>
                 <Ban className="size-4" />
-                Block contact
+                Bloquear contato
               </DropdownMenuItem>
             )}
             {blocked !== false && (
               <DropdownMenuItem onClick={() => void setBlockState(false)}>
                 <Undo2 className="size-4" />
-                Unblock contact
+                Desbloquear contato
               </DropdownMenuItem>
             )}
           </>

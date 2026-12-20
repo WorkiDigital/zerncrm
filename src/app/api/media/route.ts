@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     // Public Telegram file CDN: never send our Authorization header to it.
     upstream = await fetch(url, { cache: 'no-store' });
   } else {
-    return Response.json({ error: 'URL not allowed', code: 'invalid_field_value' }, { status: 400 });
+    return Response.json({ error: 'URL não permitida', code: 'invalid_field_value' }, { status: 400 });
   }
 
   // Stream the body through; never buffer media.

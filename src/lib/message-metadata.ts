@@ -128,7 +128,7 @@ export function getContacts(meta: Meta): MessageContact[] {
     const formattedName =
       isRecord(c.name) && typeof c.name.formatted_name === 'string'
         ? c.name.formatted_name
-        : 'Contact';
+        : 'Contato';
     const phone = Array.isArray(c.phones)
       ? c.phones
           .map((p) => (isRecord(p) && typeof p.phone === 'string' ? p.phone : undefined))

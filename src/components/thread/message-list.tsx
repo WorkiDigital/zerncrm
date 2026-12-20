@@ -169,7 +169,7 @@ export function MessageList({
           ))
         ) : messages.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            No messages in this conversation
+            Nenhuma mensagem nesta conversa
           </p>
         ) : (
           <>
@@ -183,7 +183,7 @@ export function MessageList({
                   className="text-xs text-muted-foreground"
                 >
                   {loadingOlder && <Loader2 className="size-3.5 animate-spin" />}
-                  {loadingOlder ? 'Loading...' : 'Load older messages'}
+                  {loadingOlder ? 'Carregando...' : 'Carregar mensagens anteriores'}
                 </Button>
               </div>
             )}
@@ -204,7 +204,7 @@ export function MessageList({
                   ) : isCallEvent(msg.metadata) ? (
                     // Call-event row (WhatsApp call.received / call.ended):
                     // a centered system pill, not a chat bubble.
-                    <SystemPill className="my-2">{msg.message || '📞 Call'}</SystemPill>
+                    <SystemPill className="my-2">{msg.message || '📞 Ligação'}</SystemPill>
                   ) : (
                     <MessageBubble
                       msg={msg}

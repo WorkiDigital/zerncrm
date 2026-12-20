@@ -14,9 +14,9 @@ import type { InboxFilters } from "@/hooks/useUrlFilters";
 import type { Platform } from "@/lib/types";
 
 const SORT_OPTIONS: { value: InboxFilters["sort"]; label: string }[] = [
-  { value: "date-desc", label: "Newest first" },
-  { value: "date-asc", label: "Oldest first" },
-  { value: "unanswered", label: "Unanswered first" },
+  { value: "date-desc", label: "Mais recentes primeiro" },
+  { value: "date-asc", label: "Mais antigas primeiro" },
+  { value: "unanswered", label: "Sem resposta primeiro" },
 ];
 
 const PILL_CLASS =
@@ -52,20 +52,20 @@ export function FilterRow({
       {CRM_PLATFORMS.length > 1 && (
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label="Filter by platform"
+            aria-label="Filtrar por canal"
             className={cn(PILL_CLASS, platform && "text-foreground")}
           >
             {platform && (
               <PlatformIcon platform={platform} className="size-3.5" />
             )}
             <span className="truncate">
-              {platform ? PLATFORM_LABELS[platform] : "All platforms"}
+              {platform ? PLATFORM_LABELS[platform] : "Todos os canais"}
             </span>
             <ChevronDown className="size-3 flex-none opacity-60" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-48">
             <DropdownMenuItem onSelect={() => setFilter("platform", "all")}>
-              All platforms
+              Todos os canais
               <ItemCheck active={!platform} />
             </DropdownMenuItem>
             {CRM_PLATFORMS.map((p) => (
@@ -84,7 +84,7 @@ export function FilterRow({
 
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label="Sort conversations"
+          aria-label="Ordenar conversas"
           className={PILL_CLASS}
         >
           <span className="truncate">{sortLabel}</span>

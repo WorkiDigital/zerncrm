@@ -6,7 +6,7 @@ import type { Message } from '@/lib/types';
 function formatHm(value: string): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
 /**
@@ -22,7 +22,7 @@ export function DeletedRow({ direction, createdAt }: Pick<Message, 'direction' |
     <div className={`flex ${direction === 'outgoing' ? 'justify-end' : 'justify-start'}`}>
       <div className="flex items-center gap-1.5 px-3 py-1.5 text-xs italic text-muted-foreground">
         <Ban className="size-3.5 shrink-0" aria-hidden />
-        <span>This message was deleted</span>
+        <span>Esta mensagem foi apagada</span>
         {time && <span className="opacity-60">· {time}</span>}
       </div>
     </div>

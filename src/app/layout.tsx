@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Zerncrm",
   description:
-    "Open source unified inbox for WhatsApp, Instagram, Messenger, Telegram, X, Reddit, and Bluesky. Built on the Zernio API.",
+    "CRM de WhatsApp (API oficial) com pipeline de leads, construído sobre a API do Zernio.",
 };
 
 export const viewport: Viewport = {

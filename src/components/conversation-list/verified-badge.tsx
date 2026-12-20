@@ -17,7 +17,7 @@ export function isVerifiedType(type: string | null | undefined): type is Verifie
 export function XVerifiedBadge({ type }: { type: VerifiedType }) {
   return (
     <BadgeCheck
-      aria-label={`Verified (${type})`}
+      aria-label={`Verificado (${type})`}
       className="size-3.5 flex-none"
       style={{ color: BADGE_COLORS[type] }}
     />

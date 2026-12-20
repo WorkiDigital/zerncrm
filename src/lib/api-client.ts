@@ -67,7 +67,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     const retryAfter = parseRetryAfter(res);
     if (res.status === 429) notifyRateLimited(retryAfter ?? 30);
     throw new ApiError({
-      message: body.error || res.statusText || 'Request failed',
+      message: body.error || res.statusText || 'Falha na requisição',
       status: res.status,
       code: body.code,
       retryAfter,

@@ -83,7 +83,7 @@ export function VoiceRecorder({
   const start = useCallback(async () => {
     const mimeType = pickMimeType();
     if (!mimeType) {
-      toast.error('Voice recording is not supported in this browser');
+      toast.error('A gravação de voz não é suportada neste navegador');
       return;
     }
     try {
@@ -150,8 +150,8 @@ export function VoiceRecorder({
       setSeconds(0);
       timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
     } catch (err) {
-      console.error('Voice recording failed to start:', err);
-      toast.error('Could not access the microphone');
+      console.error('Não foi possível iniciar a gravação de voz:', err);
+      toast.error('Não foi possível acessar o microfone');
       teardown();
     }
   }, [onRecorded, teardown]);
@@ -172,8 +172,8 @@ export function VoiceRecorder({
           variant="ghost"
           size="icon"
           onClick={() => finish(true)}
-          title="Discard"
-          aria-label="Discard recording"
+          title="Descartar"
+          aria-label="Descartar gravação"
           className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-destructive"
         >
           <Trash2 className="size-4" />
@@ -198,8 +198,8 @@ export function VoiceRecorder({
         <Button
           size="icon"
           onClick={() => finish(false)}
-          title="Send voice note"
-          aria-label="Send voice note"
+          title="Enviar mensagem de voz"
+          aria-label="Enviar mensagem de voz"
           className="size-8 shrink-0 rounded-lg"
         >
           <Send className="size-4" />
@@ -214,8 +214,8 @@ export function VoiceRecorder({
       size="icon"
       onClick={() => void start()}
       disabled={disabled}
-      title="Record voice note"
-      aria-label="Record voice note"
+      title="Gravar mensagem de voz"
+      aria-label="Gravar mensagem de voz"
       className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
     >
       <Mic className="size-4" />

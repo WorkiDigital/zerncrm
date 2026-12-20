@@ -11,11 +11,11 @@ describe('formatRelativeTime', () => {
   const now = new Date('2026-03-12T12:00:00');
 
   it('30 seconds ago -> now', () => {
-    expect(formatRelativeTime(new Date('2026-03-12T11:59:30').toISOString(), now)).toBe('now');
+    expect(formatRelativeTime(new Date('2026-03-12T11:59:30').toISOString(), now)).toBe('agora');
   });
 
   it('just under a minute -> now', () => {
-    expect(formatRelativeTime(new Date('2026-03-12T11:59:00.001').toISOString(), now)).toBe('now');
+    expect(formatRelativeTime(new Date('2026-03-12T11:59:00.001').toISOString(), now)).toBe('agora');
   });
 
   it('5 minutes ago -> 5m', () => {
@@ -28,7 +28,7 @@ describe('formatRelativeTime', () => {
 
   it('previous calendar day beyond 24h -> yesterday', () => {
     // 26h ago, crossing midnight into the prior calendar day
-    expect(formatRelativeTime(new Date('2026-03-11T10:00:00').toISOString(), now)).toBe('yesterday');
+    expect(formatRelativeTime(new Date('2026-03-11T10:00:00').toISOString(), now)).toBe('ontem');
   });
 
   it('4 calendar days ago -> 4d', () => {
@@ -36,7 +36,7 @@ describe('formatRelativeTime', () => {
   });
 
   it('more than 7 days ago -> short month format', () => {
-    expect(formatRelativeTime(new Date('2026-03-01T09:00:00').toISOString(), now)).toBe('Mar 1');
+    expect(formatRelativeTime(new Date('2026-03-01T09:00:00').toISOString(), now)).toBe('1 de mar.');
   });
 });
 
@@ -46,30 +46,30 @@ describe('messagePreviewText', () => {
   });
 
   it('audio attachment -> voice message', () => {
-    expect(messagePreviewText({ message: '', attachments: [{ type: 'audio' }] })).toBe('🎤 Voice message');
+    expect(messagePreviewText({ message: '', attachments: [{ type: 'audio' }] })).toBe('🎤 Mensagem de voz');
   });
 
   it('image attachment -> photo', () => {
-    expect(messagePreviewText({ message: '   ', attachments: [{ type: 'image' }] })).toBe('📷 Photo');
+    expect(messagePreviewText({ message: '   ', attachments: [{ type: 'image' }] })).toBe('📷 Foto');
   });
 
   it('video attachment -> video', () => {
-    expect(messagePreviewText({ message: '', attachments: [{ type: 'video' }] })).toBe('🎥 Video');
+    expect(messagePreviewText({ message: '', attachments: [{ type: 'video' }] })).toBe('🎥 Vídeo');
   });
 
   it('other attachment -> generic attachment', () => {
-    expect(messagePreviewText({ message: '', attachments: [{ type: 'document' }] })).toBe('📎 Attachment');
+    expect(messagePreviewText({ message: '', attachments: [{ type: 'document' }] })).toBe('📎 Anexo');
   });
 
   it('only first attachment matters', () => {
     expect(messagePreviewText({ message: '', attachments: [{ type: 'audio' }, { type: 'image' }] })).toBe(
-      '🎤 Voice message'
+      '🎤 Mensagem de voz'
     );
   });
 
   it('no text and no attachments -> Message', () => {
-    expect(messagePreviewText({ message: '', attachments: [] })).toBe('Message');
-    expect(messagePreviewText({ message: '' })).toBe('Message');
+    expect(messagePreviewText({ message: '', attachments: [] })).toBe('Mensagem');
+    expect(messagePreviewText({ message: '' })).toBe('Mensagem');
   });
 });
 
@@ -101,21 +101,21 @@ describe('dateSeparatorLabel', () => {
   const now = new Date('2026-03-12T12:00:00');
 
   it('same calendar day -> Today', () => {
-    expect(dateSeparatorLabel(new Date('2026-03-12T00:30:00'), now)).toBe('Today');
+    expect(dateSeparatorLabel(new Date('2026-03-12T00:30:00'), now)).toBe('Hoje');
   });
 
   it('previous calendar day -> Yesterday', () => {
-    expect(dateSeparatorLabel(new Date('2026-03-11T23:59:00'), now)).toBe('Yesterday');
+    expect(dateSeparatorLabel(new Date('2026-03-11T23:59:00'), now)).toBe('Ontem');
   });
 
   it('same year -> weekday + month + day, no year', () => {
     // 2026-03-05 is a Thursday
-    expect(dateSeparatorLabel(new Date('2026-03-05T10:00:00'), now)).toBe('Thu, Mar 5');
+    expect(dateSeparatorLabel(new Date('2026-03-05T10:00:00'), now)).toBe('qui., 5 de mar.');
   });
 
   it('different year -> includes year', () => {
     // 2025-12-31 is a Wednesday
-    expect(dateSeparatorLabel(new Date('2025-12-31T10:00:00'), now)).toBe('Wed, Dec 31, 2025');
+    expect(dateSeparatorLabel(new Date('2025-12-31T10:00:00'), now)).toBe('qua., 31 de dez. de 2025');
   });
 });
 

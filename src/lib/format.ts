@@ -14,14 +14,14 @@ export function formatRelativeTime(iso: string, now: Date = new Date()): string 
   const then = new Date(iso);
   const diffMs = now.getTime() - then.getTime();
 
-  if (diffMs < MINUTE_MS) return 'now';
+  if (diffMs < MINUTE_MS) return 'agora';
   if (diffMs < HOUR_MS) return `${Math.round(diffMs / MINUTE_MS)}m`;
   if (diffMs < DAY_MS) return `${Math.round(diffMs / HOUR_MS)}h`;
 
   const dayDiff = calendarDayDiff(then, now);
-  if (dayDiff === 1) return 'yesterday';
+  if (dayDiff === 1) return 'ontem';
   if (dayDiff < 7) return `${dayDiff}d`;
-  return then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return then.toLocaleDateString('pt-BR', { month: 'short', day: 'numeric' });
 }
 
 export function messagePreviewText(m: Pick<Message, 'message' | 'attachments'>): string {
@@ -29,12 +29,12 @@ export function messagePreviewText(m: Pick<Message, 'message' | 'attachments'>):
   if (text) return text;
   const first = m.attachments?.[0];
   if (first) {
-    if (first.type === 'audio') return '🎤 Voice message';
-    if (first.type === 'image') return '📷 Photo';
-    if (first.type === 'video') return '🎥 Video';
-    return '📎 Attachment';
+    if (first.type === 'audio') return '🎤 Mensagem de voz';
+    if (first.type === 'image') return '📷 Foto';
+    if (first.type === 'video') return '🎥 Vídeo';
+    return '📎 Anexo';
   }
-  return 'Message';
+  return 'Mensagem';
 }
 
 /**
@@ -58,10 +58,10 @@ export function formatPhonePretty(input: string): string {
 
 export function dateSeparatorLabel(date: Date, now: Date = new Date()): string {
   const dayDiff = calendarDayDiff(date, now);
-  if (dayDiff === 0) return 'Today';
-  if (dayDiff === 1) return 'Yesterday';
+  if (dayDiff === 0) return 'Hoje';
+  if (dayDiff === 1) return 'Ontem';
   const differentYear = date.getFullYear() !== now.getFullYear();
-  return date.toLocaleDateString('en-US', {
+  return date.toLocaleDateString('pt-BR', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -76,7 +76,7 @@ export function conversationDisplayName(conv: Conversation): string {
   if (conv.platform === 'whatsapp' && conv.participantId) {
     return formatPhonePretty(`+${conv.participantId}`);
   }
-  return 'Conversation';
+  return 'Conversa';
 }
 
 export function initials(name?: string): string {

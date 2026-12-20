@@ -31,14 +31,14 @@ function NoAccountsScreen() {
       <div className="w-full max-w-md rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 text-center shadow-sm">
         <Inbox className="mx-auto size-8 text-muted-foreground/50" />
         <h1 className="mt-4 text-lg font-semibold tracking-tight">
-          No messaging accounts connected
+          Nenhuma conta de WhatsApp conectada
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Connect accounts in your Zernio dashboard first, then come back here.
+          Conecte o número no painel do Zernio primeiro e depois volte aqui.
         </p>
         <Button asChild className="mt-6">
           <a href="https://zernio.com" target="_blank" rel="noreferrer">
-            Open Zernio dashboard
+            Abrir painel do Zernio
           </a>
         </Button>
       </div>

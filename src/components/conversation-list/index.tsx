@@ -125,25 +125,25 @@ function NotificationBell({
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" onClick={onEnable} aria-label="Enable notifications">
+          <Button variant="ghost" size="icon" onClick={onEnable} aria-label="Ativar notificações">
             <BellOff className="size-4 text-muted-foreground" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Enable notifications</TooltipContent>
+        <TooltipContent side="bottom">Ativar notificações</TooltipContent>
       </Tooltip>
     );
   }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Notification settings">
+        <Button variant="ghost" size="icon" aria-label="Configurações de notificação">
           <Bell className="size-4 text-primary" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={onDisable}>
           <BellOff className="size-4" />
-          Disable notifications
+          Desativar notificações
         </DropdownMenuItem>
         <DropdownMenuCheckboxItem checked={soundOn} onCheckedChange={onSoundChange}>
           Sound
@@ -159,11 +159,11 @@ function EmptyState({ searching }: { searching: boolean }) {
     <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
       <Icon className="size-7 text-muted-foreground/50" />
       <p className="text-sm text-muted-foreground">
-        {searching ? 'No conversations match your search' : 'No conversations yet'}
+        {searching ? 'Nenhuma conversa encontrada na busca' : 'Nenhuma conversa ainda'}
       </p>
       {!searching && (
         <p className="text-xs text-muted-foreground/70">
-          New messages to your connected accounts will show up here.
+          As novas mensagens do seu WhatsApp vão aparecer aqui.
         </p>
       )}
     </div>
@@ -221,7 +221,7 @@ export function ConversationListPane({
     if (classifyApiError(error)) onClassifiedError(error);
   }, [error, onClassifiedError]);
 
-  // "Auto-updating" affordance: the dot pulses while a background refetch of
+  // "Atualização automática" affordance: the dot pulses while a background refetch of
   // any conversations page is in flight.
   const refetching = useIsFetching({ queryKey: ['conversations'] }) > 0;
 
@@ -239,14 +239,14 @@ export function ConversationListPane({
 
   const enableNotifications = useCallback(async () => {
     if (Notification.permission === 'denied') {
-      toast.error('Notifications are blocked in your browser settings');
+      toast.error('As notificações estão bloqueadas nas configurações do navegador');
       return;
     }
     const permission = await Notification.requestPermission();
     if (permission === 'granted') {
       setNotificationPref('on');
       setNotifPrefState('on');
-      toast.success('Notifications enabled');
+      toast.success('Notificações ativadas');
     }
   }, []);
 
@@ -320,10 +320,10 @@ export function ConversationListPane({
       )}
     >
       <header className="flex h-14 flex-none items-center border-b border-[var(--chat-border)] px-4">
-        <h1 className="text-base font-semibold tracking-tight">Inbox</h1>
+        <h1 className="text-base font-semibold tracking-tight">Conversas</h1>
         <div className="ml-auto flex items-center gap-0.5">
           {onNewMessage && (
-            <Button variant="ghost" size="icon" onClick={onNewMessage} aria-label="New message">
+            <Button variant="ghost" size="icon" onClick={onNewMessage} aria-label="Nova mensagem">
               <SquarePen className="size-4" />
             </Button>
           )}
@@ -341,7 +341,7 @@ export function ConversationListPane({
               <KanbanSquare className="size-4" />
             </Link>
           </Button>
-          <Button variant="ghost" size="icon" asChild aria-label="Settings">
+          <Button variant="ghost" size="icon" asChild aria-label="Configurações">
             <Link href="/settings">
               <Settings className="size-4" />
             </Link>
@@ -354,7 +354,7 @@ export function ConversationListPane({
           <Tooltip>
             <TooltipTrigger asChild>
               <span
-                aria-label="Auto-updating"
+                aria-label="Atualização automática"
                 className="ml-1 flex size-3 items-center justify-center"
               >
                 <span
@@ -366,7 +366,7 @@ export function ConversationListPane({
               </span>
             </TooltipTrigger>
             <TooltipContent side="bottom">
-              Auto-updating, new messages appear as they arrive
+              Atualização automática: as novas mensagens aparecem assim que chegam
             </TooltipContent>
           </Tooltip>
         </div>
@@ -378,15 +378,15 @@ export function ConversationListPane({
           <Input
             value={filters.q}
             onChange={(e) => setFilter('q', e.target.value)}
-            placeholder="Search conversations"
-            aria-label="Search conversations"
+            placeholder="Buscar conversas"
+            aria-label="Buscar conversas"
             className="h-8 rounded-full border-transparent bg-[var(--chat-input)] pr-8 pl-8 shadow-none dark:bg-[var(--chat-input)]"
           />
           {filters.q !== '' && (
             <button
               type="button"
               onClick={() => setFilter('q', '')}
-              aria-label="Clear search"
+              aria-label="Limpar busca"
               className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground transition-colors hover:text-foreground"
             >
               <X className="size-3.5" />
@@ -407,10 +407,10 @@ export function ConversationListPane({
           <ListSkeleton />
         ) : error && conversations.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <p className="text-sm text-muted-foreground">Couldn&apos;t load conversations.</p>
+            <p className="text-sm text-muted-foreground">Não foi possível carregar as conversas.</p>
             <Button variant="outline" size="sm" onClick={refresh}>
               <RotateCw className="size-3.5" />
-              Retry
+              Tentar de novo
             </Button>
           </div>
         ) : conversations.length === 0 ? (
@@ -446,7 +446,7 @@ export function ConversationListPane({
                       Loading...
                     </>
                   ) : (
-                    'Load more'
+                    'Carregar mais'
                   )}
                 </Button>
               </div>

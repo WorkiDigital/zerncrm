@@ -24,7 +24,7 @@ export async function PUT(req: Request) {
   const ids = extractSelectedAccountIds(body);
   if (ids === null) {
     return Response.json(
-      { error: 'selectedAccountIds must be an array of strings', code: 'invalid_field_value' },
+      { error: 'selectedAccountIds deve ser uma lista de textos', code: 'invalid_field_value' },
       { status: 400 },
     );
   }
