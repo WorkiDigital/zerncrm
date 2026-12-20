@@ -62,6 +62,15 @@
   --chat-presence: oklch(0.72 0.19 150); /* online green */
   --chat-warning-bg: oklch(0.96 0.04 90);
   --chat-warning-fg: oklch(0.45 0.1 75);
+
+  /* WhatsApp-style conversation tokens */
+  --wa-bg: #efeae2;
+  --wa-in: #ffffff;
+  --wa-out: #d9fdd3;
+  --wa-meta: #667781;
+  --wa-chip: rgba(255, 255, 255, 0.95);
+  --wa-chip-fg: #54656f;
+  --wa-doodle-opacity: 0.07;
 }
 
 .dark {
@@ -97,6 +106,15 @@
   --chat-presence: oklch(0.76 0.19 150);
   --chat-warning-bg: oklch(0.28 0.04 90);
   --chat-warning-fg: oklch(0.82 0.1 90);
+
+  /* WhatsApp-style conversation tokens (dark) */
+  --wa-bg: #0b141a;
+  --wa-in: #202c33;
+  --wa-out: #005c4b;
+  --wa-meta: #8696a0;
+  --wa-chip: #182229;
+  --wa-chip-fg: #8696a0;
+  --wa-doodle-opacity: 0.05;
 }
 
 * {
@@ -128,4 +146,43 @@ button,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Conversation wallpaper: our own doodle tile, tinted by --wa-bg. The tile is
+   drawn on a pseudo-element so its opacity can follow the theme token. */
+.wa-wallpaper {
+  position: relative;
+  background-color: var(--wa-bg);
+  isolation: isolate;
+}
+.wa-wallpaper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22 viewBox=%220 0 180 180%22 fill=%22none%22 stroke=%22%23000000%22 stroke-width=%221.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2224%22 cy=%2226%22 r=%227%22/%3E%3Cpath d=%22M78 20l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L78 36.4l-6.4 3.5 1.2-7.2-5.2-5.1 7.2-1z%22/%3E%3Cpath d=%22M132 22c0-5 8-5 8 0 0-5 8-5 8 0 0 6-8 11-8 11s-8-5-8-11z%22/%3E%3Cpath d=%22M28 78h22a5 5 0 015 5v11a5 5 0 01-5 5H40l-7 6v-6h-5a5 5 0 01-5-5V83a5 5 0 015-5z%22/%3E%3Cpath d=%22M100 84h28M100 92h18%22/%3E%3Cpath d=%22M150 76v14M143 83h14%22/%3E%3Cpath d=%22M20 140q6-8 12 0t12 0 12 0%22/%3E%3Crect x=%2284%22 y=%22126%22 width=%2222%22 height=%2216%22 rx=%223%22/%3E%3Cpath d=%22M84 132h22%22/%3E%3Ccircle cx=%22144%22 cy=%22138%22 r=%229%22/%3E%3Cpath d=%22M144 132v6l4 3%22/%3E%3Cpath d=%22M60 160l6-6M66 160l-6-6%22/%3E%3Cpath d=%22M168 108l4-4M168 104l4 4%22/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: var(--wa-doodle-opacity);
+}
+.dark .wa-wallpaper::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22 viewBox=%220 0 180 180%22 fill=%22none%22 stroke=%22%23ffffff%22 stroke-width=%221.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2224%22 cy=%2226%22 r=%227%22/%3E%3Cpath d=%22M78 20l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L78 36.4l-6.4 3.5 1.2-7.2-5.2-5.1 7.2-1z%22/%3E%3Cpath d=%22M132 22c0-5 8-5 8 0 0-5 8-5 8 0 0 6-8 11-8 11s-8-5-8-11z%22/%3E%3Cpath d=%22M28 78h22a5 5 0 015 5v11a5 5 0 01-5 5H40l-7 6v-6h-5a5 5 0 01-5-5V83a5 5 0 015-5z%22/%3E%3Cpath d=%22M100 84h28M100 92h18%22/%3E%3Cpath d=%22M150 76v14M143 83h14%22/%3E%3Cpath d=%22M20 140q6-8 12 0t12 0 12 0%22/%3E%3Crect x=%2284%22 y=%22126%22 width=%2222%22 height=%2216%22 rx=%223%22/%3E%3Cpath d=%22M84 132h22%22/%3E%3Ccircle cx=%22144%22 cy=%22138%22 r=%229%22/%3E%3Cpath d=%22M144 132v6l4 3%22/%3E%3Cpath d=%22M60 160l6-6M66 160l-6-6%22/%3E%3Cpath d=%22M168 108l4-4M168 104l4 4%22/%3E%3C/svg%3E");
+}
+
+/* Bubble tail: a small notch on the first bubble of a run. */
+.wa-tail::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 13px;
+  background: inherit;
+}
+.wa-tail-in::after {
+  left: -8px;
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+}
+.wa-tail-out::after {
+  right: -8px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
 }

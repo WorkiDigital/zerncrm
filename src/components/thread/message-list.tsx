@@ -2,7 +2,6 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateSeparatorLabel } from '@/lib/format';
@@ -15,12 +14,9 @@ import { MessageBubble, type MessageBubbleProps } from './message-bubble';
 function SystemPill({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div className={cn('flex items-center justify-center', className)}>
-      <Badge
-        variant="secondary"
-        className="rounded-full px-3 py-1 text-[11px] font-medium text-muted-foreground"
-      >
+      <span className="rounded-lg bg-[var(--wa-chip)] px-3 py-1 text-[12.5px] text-[var(--wa-chip-fg)] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
         {children}
-      </Badge>
+      </span>
     </div>
   );
 }
@@ -156,13 +152,14 @@ export function MessageList({
   }, [registerApi, scrollToMessage, handleLoadOlder]);
 
   return (
+    <div className="wa-wallpaper flex min-h-0 flex-1 flex-col">
     <div ref={containerRef} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-[900px] space-y-3 px-4 py-4">
+      <div className="mx-auto w-full max-w-[900px] px-3 py-3 sm:px-4">
         {isLoading ? (
           [56, 40, 72, 48, 64].map((width, i) => (
-            <div key={i} className={cn('flex', i % 2 === 1 ? 'justify-end' : 'justify-start')}>
+            <div key={i} className={cn('mt-2 flex', i % 2 === 1 ? 'justify-end' : 'justify-start')}>
               <Skeleton
-                className="h-10 rounded-2xl"
+                className="h-10 rounded-lg bg-[var(--wa-in)]/70"
                 style={{ width: `${width * 0.25}rem`, maxWidth: '70%' }}
               />
             </div>
@@ -192,6 +189,16 @@ export function MessageList({
               const prev = i > 0 ? messages[i - 1] : null;
               const showDaySeparator =
                 !prev || msgDate.toDateString() !== new Date(prev.createdAt).toDateString();
+              // A run = consecutive bubbles from the same side on the same day.
+              // Only the first one gets the tail and the larger gap above it.
+              const firstInRun =
+                showDaySeparator ||
+                !prev ||
+                prev.direction !== msg.direction ||
+                prev.isDeleted ||
+                isCallEvent(prev.metadata) ||
+                msg.isDeleted ||
+                isCallEvent(msg.metadata);
 
               return (
                 <Fragment key={msg.id}>
@@ -200,20 +207,25 @@ export function MessageList({
                   )}
                   {msg.isDeleted ? (
                     // Tombstone — never renders the pre-delete text/attachments.
-                    <DeletedRow direction={msg.direction} createdAt={msg.createdAt} />
+                    <div className="mt-2.5">
+                      <DeletedRow direction={msg.direction} createdAt={msg.createdAt} />
+                    </div>
                   ) : isCallEvent(msg.metadata) ? (
                     // Call-event row (WhatsApp call.received / call.ended):
                     // a centered system pill, not a chat bubble.
                     <SystemPill className="my-2">{msg.message || '📞 Ligação'}</SystemPill>
                   ) : (
+                    <div className={firstInRun ? 'mt-2.5' : 'mt-[2px]'}>
                     <MessageBubble
                       msg={msg}
+                      tail={firstInRun}
                       conversation={conversation}
                       messageById={messageById}
                       highlighted={highlightedMessageId === msg.id}
                       onQuoteClick={scrollToMessage}
                       {...bubbleHandlers}
                     />
+                    </div>
                   )}
                 </Fragment>
               );
@@ -221,6 +233,7 @@ export function MessageList({
           </>
         )}
       </div>
+    </div>
     </div>
   );
 }

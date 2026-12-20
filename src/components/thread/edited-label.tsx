@@ -50,7 +50,7 @@ export function EditedLabel({ msg }: { msg: Message }) {
           type="button"
           className="cursor-pointer underline decoration-dotted underline-offset-2 opacity-70 hover:opacity-100"
         >
-          edited
+          editada
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-2 text-xs">

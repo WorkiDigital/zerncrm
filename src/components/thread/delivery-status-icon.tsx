@@ -35,7 +35,7 @@ export function DeliveryStatusIcon({
   if (optimistic) {
     return (
       <WithTooltip content="Enviando">
-        <Clock className={`${ICON} opacity-60`} aria-label="Enviando" />
+        <Clock className={ICON} aria-label="Enviando" />
       </WithTooltip>
     );
   }
@@ -44,14 +44,14 @@ export function DeliveryStatusIcon({
   if (status === 'sent') {
     return (
       <WithTooltip content="Enviada">
-        <Check className={`${ICON} opacity-60`} aria-label="Enviada" />
+        <Check className={ICON} aria-label="Enviada" />
       </WithTooltip>
     );
   }
   if (status === 'delivered') {
     return (
       <WithTooltip content="Entregue">
-        <CheckCheck className={`${ICON} opacity-60`} aria-label="Entregue" />
+        <CheckCheck className={ICON} aria-label="Entregue" />
       </WithTooltip>
     );
   }
@@ -79,7 +79,7 @@ export function DeliveryStatusIcon({
   // deleted
   return (
     <WithTooltip content="Apagada pelo remetente">
-      <Trash2 className={`${ICON} opacity-60`} aria-label="Apagada" />
+      <Trash2 className={ICON} aria-label="Apagada" />
     </WithTooltip>
   );
 }
