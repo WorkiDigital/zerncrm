@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, ExternalLink, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { buildJourney, type JourneyTone } from '@/lib/lead-journey';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -355,39 +356,35 @@ export function NotesSection({ lead }: { lead: Lead }) {
 export function HistorySection({ lead, stages }: { lead: Lead; stages: PipelineStage[] }) {
   const { data: team = [] } = useTeam();
   const events = useLeadEvents(lead.id);
-  const stageName = (id: string | null) => stages.find((s) => s.id === id)?.name ?? '—';
-  const memberEmail = (id: string | null) => team.find((m) => m.user_id === id)?.email ?? 'Alguém da equipe';
+  const items = useMemo(
+    () =>
+      buildJourney(
+        lead,
+        events.data ?? [],
+        stages,
+        (id) => team.find((m) => m.user_id === id)?.email ?? 'Equipe',
+      ),
+    [lead, events.data, stages, team],
+  );
+  const dot: Record<JourneyTone, string> = {
+    neutral: 'bg-muted-foreground/50',
+    good: 'bg-green-500',
+    bad: 'bg-red-500',
+    warn: 'bg-amber-500',
+  };
 
   return (
-    <Section title="Histórico">
-      <ul className="space-y-1 text-sm text-muted-foreground">
-        {(events.data ?? []).map((ev) => {
-          const who = memberEmail(ev.user_id);
-          const when = formatDateTimePt(ev.created_at);
-          if (ev.kind === 'next_action') {
-            return (
-              <li key={ev.id}>
-                {when} · Próxima ação: {ev.reason} · {who}
-              </li>
-            );
-          }
-          if (ev.kind === 'next_action_done') {
-            return (
-              <li key={ev.id}>
-                {when} · Ação concluída: {ev.reason} · {who}
-              </li>
-            );
-          }
-          return (
-            <li key={ev.id}>
-              {when} · {stageName(ev.from_stage_id)} → {stageName(ev.to_stage_id)}
-              {ev.reason ? ` · ${ev.reason}` : ''}
-              {ev.value !== null && ev.value !== undefined ? ` · ${formatBRL(ev.value)}` : ''} · {who}
-            </li>
-          );
-        })}
-        <li>{formatDateTimePt(lead.created_at)} · Lead criado</li>
-      </ul>
+    <Section title="Jornada do lead">
+      <ol className="relative space-y-3 border-l border-[var(--chat-border)] pl-4 text-sm">
+        {items.map((it) => (
+          <li key={it.id} className="relative">
+            <span className={cn('absolute -left-[21px] top-1.5 size-2.5 rounded-full', dot[it.tone])} />
+            <div className="font-medium leading-snug">{it.title}</div>
+            {it.detail && <div className="text-xs text-muted-foreground">{it.detail}</div>}
+            <div className="text-xs text-muted-foreground">{it.id === 'now' ? 'agora' : formatDateTimePt(it.at)}</div>
+          </li>
+        ))}
+      </ol>
     </Section>
   );
 }
