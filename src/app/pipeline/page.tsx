@@ -122,7 +122,7 @@ export default function PipelinePage() {
                     dropOn(stage.id);
                   }}
                   className={cn(
-                    'flex w-72 flex-none flex-col rounded-xl border border-[var(--chat-border)] bg-[var(--chat-hover)]/60',
+                    'flex w-72 flex-none flex-col xl:w-auto xl:max-w-[26rem] xl:min-w-72 xl:flex-1 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-hover)]/60',
                     overStage === stage.id && 'border-primary bg-accent',
                   )}
                 >
