@@ -292,13 +292,13 @@ export function InteractiveDrawer({
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
-          <TabsList className="grid w-full grid-cols-6">
-            <TabsTrigger value="buttons" className="px-1 text-xs">Botões</TabsTrigger>
-            <TabsTrigger value="list" className="px-1 text-xs">Lista</TabsTrigger>
-            <TabsTrigger value="cta" className="px-1 text-xs">Link (CTA)</TabsTrigger>
-            <TabsTrigger value="flow" className="px-1 text-xs">Flow</TabsTrigger>
-            <TabsTrigger value="location" className="px-1 text-xs">Localização</TabsTrigger>
-            <TabsTrigger value="call" className="px-1 text-xs">Ligação</TabsTrigger>
+          <TabsList className="grid h-auto w-full grid-cols-3 gap-1 sm:grid-cols-6">
+            <TabsTrigger value="buttons" className="h-8 px-1 text-xs">Botões</TabsTrigger>
+            <TabsTrigger value="list" className="h-8 px-1 text-xs">Lista</TabsTrigger>
+            <TabsTrigger value="cta" className="h-8 px-1 text-xs">Link</TabsTrigger>
+            <TabsTrigger value="flow" className="h-8 px-1 text-xs">Flow</TabsTrigger>
+            <TabsTrigger value="location" className="h-8 px-1 text-xs">Localização</TabsTrigger>
+            <TabsTrigger value="call" className="h-8 px-1 text-xs">Ligação</TabsTrigger>
           </TabsList>
 
           {/* Buttons: body + up to 3 reply buttons */}
@@ -313,7 +313,7 @@ export function InteractiveDrawer({
               />
             </div>
             <div className="space-y-2">
-              <Label>Buttons (max {MAX_BUTTONS})</Label>
+              <Label>Botões (máx. {MAX_BUTTONS})</Label>
               {btnLabels.map((label, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <Input
@@ -344,7 +344,7 @@ export function InteractiveDrawer({
                   size="sm"
                   onClick={() => setBtnLabels((prev) => [...prev, ''])}
                 >
-                  <Plus className="size-4" /> Add button
+                  <Plus className="size-4" /> Adicionar botão
                 </Button>
               )}
             </div>
@@ -386,7 +386,7 @@ export function InteractiveDrawer({
               />
             </div>
             <div className="space-y-2">
-              <Label>Rows (max {MAX_LIST_ROWS})</Label>
+              <Label>Linhas (máx. {MAX_LIST_ROWS})</Label>
               {listRows.map((row, i) => (
                 <div key={i} className="flex items-start gap-2 rounded-md border border-[var(--chat-border)] p-2">
                   <div className="flex-1 space-y-2">
@@ -430,7 +430,7 @@ export function InteractiveDrawer({
                   size="sm"
                   onClick={() => setListRows((prev) => [...prev, { title: '', description: '' }])}
                 >
-                  <Plus className="size-4" /> Add row
+                  <Plus className="size-4" /> Adicionar linha
                 </Button>
               )}
             </div>
@@ -464,7 +464,7 @@ export function InteractiveDrawer({
               <Input
                 value={ctaUrl}
                 onChange={(e) => setCtaUrl(e.target.value)}
-                placeholder="https://example.com"
+                placeholder="https://exemplo.com"
                 inputMode="url"
               />
             </div>
@@ -554,7 +554,7 @@ export function InteractiveDrawer({
                 <Input
                   value={flowScreen}
                   onChange={(e) => setFlowScreen(e.target.value)}
-                  placeholder="e.g. WELCOME"
+                  placeholder="ex.: WELCOME"
                 />
                 <p className="text-xs text-muted-foreground">
                   A tela em que o flow abre (precisa ser um ID do JSON do flow).
@@ -594,7 +594,7 @@ export function InteractiveDrawer({
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <Label>
-                  Button label <span className="font-normal text-muted-foreground">(opcional)</span>
+                  Texto do botão <span className="font-normal text-muted-foreground">(opcional)</span>
                 </Label>
                 <Counter value={callLabel} max={20} />
               </div>
@@ -602,7 +602,7 @@ export function InteractiveDrawer({
                 value={callLabel}
                 maxLength={20}
                 onChange={(e) => setCallLabel(e.target.value)}
-                placeholder="Call Now"
+                placeholder="ex.: Ligar agora"
               />
               <p className="text-xs text-muted-foreground">
                 Tocar no botão inicia uma ligação de voz pelo WhatsApp para este número. Exige que as ligações
