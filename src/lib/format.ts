@@ -86,3 +86,12 @@ export function initials(name?: string): string {
   const last = words.length > 1 ? words[words.length - 1][0] : '';
   return (first + last).toUpperCase();
 }
+
+/** Stable avatar colors, one per person, so the same contact always looks the same. */
+export function avatarStyle(seed?: string | null): { backgroundColor: string; color: string } {
+  const text = (seed ?? '').trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+  const hue = text ? hash % 360 : 220;
+  return { backgroundColor: `hsl(${hue} 45% 40%)`, color: '#fff' };
+}

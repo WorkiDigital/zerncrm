@@ -6,6 +6,7 @@ import {
   conversationDisplayName,
   formatPhonePretty,
   formatRelativeTime,
+  avatarStyle,
   initials,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -65,7 +66,10 @@ export function ConversationRow({
           {conversation.participantPicture && (
             <AvatarImage src={conversation.participantPicture} alt="" />
           )}
-          <AvatarFallback className="text-sm text-muted-foreground">
+          <AvatarFallback
+            className="text-sm font-medium"
+            style={avatarStyle(conversation.participantId ?? name)}
+          >
             {initials(name)}
           </AvatarFallback>
         </Avatar>

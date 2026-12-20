@@ -7,6 +7,7 @@ import { isVerifiedType, XVerifiedBadge } from '@/components/conversation-list/v
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
+  avatarStyle,
   conversationDisplayName,
   formatPhonePretty,
   formatRelativeTime,
@@ -57,7 +58,12 @@ export function ThreadHeader({
         {conversation.participantPicture && (
           <AvatarImage src={conversation.participantPicture} alt="" />
         )}
-        <AvatarFallback className="text-sm text-muted-foreground">{initials(name)}</AvatarFallback>
+        <AvatarFallback
+          className="text-sm font-medium"
+          style={avatarStyle(conversation.participantId ?? name)}
+        >
+          {initials(name)}
+        </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
         <h2 className="flex items-center gap-1 truncate text-sm font-medium">

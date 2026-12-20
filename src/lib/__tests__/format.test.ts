@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  avatarStyle,
   dateSeparatorLabel,
   formatPhonePretty,
   formatRelativeTime,
@@ -136,5 +137,13 @@ describe('initials', () => {
     expect(initials('')).toBe('?');
     expect(initials('   ')).toBe('?');
     expect(initials(undefined)).toBe('?');
+  });
+});
+
+describe('avatarStyle', () => {
+  it('is stable per person and differs between people', () => {
+    expect(avatarStyle('558592494552')).toEqual(avatarStyle('558592494552'));
+    expect(avatarStyle('558592494552').backgroundColor).not.toBe(avatarStyle('556692070212').backgroundColor);
+    expect(avatarStyle('').backgroundColor).toMatch(/^hsl\(/);
   });
 });
