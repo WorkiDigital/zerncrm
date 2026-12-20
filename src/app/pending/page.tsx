@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 
 export default function PendingPage() {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[var(--chat-canvas)] p-6">
+    <div className="flex min-h-full items-center justify-center bg-[var(--chat-canvas)] p-6">
       <div className="w-full max-w-md rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 text-center shadow-sm">
         <Clock className="mx-auto size-8 text-muted-foreground/60" />
         <h1 className="mt-4 text-lg font-semibold tracking-tight">Acesso aguardando aprovação</h1>

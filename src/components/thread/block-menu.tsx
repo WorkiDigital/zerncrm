@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useConfirm } from '@/components/confirm-dialog';
 import type { Conversation } from '@/lib/types';
 
 interface BlockUsersResponse {
@@ -29,6 +30,7 @@ interface BlockUsersResponse {
 export function BlockMenu({ conversation }: { conversation: Conversation }) {
   const [blocked, setBlocked] = useState<boolean | null | 'failed'>(null);
   const { accountId, participantId } = conversation;
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
 
   useEffect(() => {
     setBlocked(
@@ -53,7 +55,12 @@ export function BlockMenu({ conversation }: { conversation: Conversation }) {
     const phone = `+${participantId.replace(/^\+/, '')}`;
     if (
       block &&
-      !confirm('Bloquear este contato? Ele não poderá mais enviar mensagens para você no WhatsApp.')
+      !(await askConfirm({
+        title: 'Bloquear este contato?',
+        description: 'Ele não poderá mais enviar mensagens para você no WhatsApp.',
+        confirmLabel: 'Bloquear',
+        destructive: true,
+      }))
     ) {
       return;
     }
@@ -84,7 +91,9 @@ export function BlockMenu({ conversation }: { conversation: Conversation }) {
   };
 
   return (
+    <>
     <DropdownMenu
+      modal={false}
       onOpenChange={(open) => {
         if (open && blocked === null) void checkBlocked();
       }}
@@ -123,5 +132,7 @@ export function BlockMenu({ conversation }: { conversation: Conversation }) {
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+    {confirmDialog}
+    </>
   );
 }

@@ -24,6 +24,27 @@ export function formatRelativeTime(iso: string, now: Date = new Date()): string 
   return then.toLocaleDateString('pt-BR', { month: 'short', day: 'numeric' });
 }
 
+const PREVIEW_PLACEHOLDERS: Record<string, string> = {
+  image: '📷 Foto',
+  photo: '📷 Foto',
+  video: '🎥 Vídeo',
+  audio: '🎤 Áudio',
+  voice: '🎤 Mensagem de voz',
+  document: '📎 Documento',
+  file: '📎 Arquivo',
+  sticker: 'Figurinha',
+  location: '📍 Localização',
+  contacts: 'Contato',
+};
+
+/** A Zernio manda "[image]" quando a mensagem não tem texto; mostramos em português. */
+export function localizePreview(text: string | null | undefined): string {
+  const raw = (text ?? '').trim();
+  const match = /^\[([a-z_]+)\]$/i.exec(raw);
+  if (!match) return text ?? '';
+  return PREVIEW_PLACEHOLDERS[match[1].toLowerCase()] ?? text ?? '';
+}
+
 export function messagePreviewText(m: Pick<Message, 'message' | 'attachments'>): string {
   const text = (m.message ?? '').trim();
   if (text) return text;
@@ -49,6 +70,13 @@ export function formatPhonePretty(input: string): string {
   // NANP: country code is the single digit '1', then 3-3-4 grouping.
   if (digits.length === 11 && digits.startsWith('1')) {
     return `+1 ${digits.slice(1, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
+  // Brasil: +55 DD 9XXXX-XXXX (celular) ou +55 DD XXXX-XXXX (fixo ou celular antigo).
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) {
+    const area = digits.slice(2, 4);
+    const local = digits.slice(4);
+    const cut = local.length - 4;
+    return `+55 ${area} ${local.slice(0, cut)}-${local.slice(cut)}`;
   }
   const cc = digits.slice(0, 2);
   const rest = digits.slice(2);

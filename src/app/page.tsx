@@ -101,7 +101,7 @@ export default function Home() {
       : null;
 
   return (
-    <div className="flex h-dvh min-h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
       <RateLimitBanner />
       {/* No computador, a mesma barra das outras páginas: todas as áreas à vista, sem abrir o menu. */}
       <div className="hidden md:block">

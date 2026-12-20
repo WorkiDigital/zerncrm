@@ -27,7 +27,7 @@ export default function TeamPage() {
   const approved = members.filter((m) => m.approved);
 
   return (
-    <div className="flex h-dvh flex-col bg-[var(--chat-canvas)] text-foreground">
+    <div className="flex h-full flex-col bg-[var(--chat-canvas)] text-foreground">
       <CrmNav active="team" />
       <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 overflow-y-auto p-6">
         <div>

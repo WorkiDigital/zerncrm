@@ -123,7 +123,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-[var(--chat-canvas)] text-foreground">
+    <div className="flex h-full flex-col bg-[var(--chat-canvas)] text-foreground">
       <CrmNav active="settings" />
       <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-2xl px-4 pb-12">

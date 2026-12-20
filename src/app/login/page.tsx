@@ -69,7 +69,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[var(--chat-canvas)] p-6">
+    <div className="flex min-h-full items-center justify-center bg-[var(--chat-canvas)] p-6">
       <form
         onSubmit={onSubmit}
         className="w-full max-w-sm space-y-4 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 shadow-sm"

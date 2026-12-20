@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { selectClass } from '@/components/pipeline/lead-sections';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -40,6 +41,7 @@ function StageRow({
   onMove: (delta: -1 | 1) => void;
 }) {
   const { update, remove } = useStageAdmin();
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
   const [name, setName] = useState(stage.name);
   useEffect(() => setName(stage.name), [stage.name]);
   const locked = stage.slug === 'novo-lead';
@@ -97,10 +99,18 @@ function StageRow({
         aria-label={`Excluir ${stage.name}`}
         title={locked ? 'Esta etapa recebe os leads novos' : leadCount > 0 ? 'Mova os leads antes de excluir' : 'Excluir etapa'}
         disabled={locked || leadCount > 0 || remove.isPending}
-        onClick={() => window.confirm(`Excluir a etapa "${stage.name}"?`) && remove.mutate(stage.id)}
+        onClick={async () => {
+          const ok = await askConfirm({
+            title: `Excluir a etapa “${stage.name}”?`,
+            confirmLabel: 'Excluir',
+            destructive: true,
+          });
+          if (ok) remove.mutate(stage.id);
+        }}
       >
         <Trash2 className="size-4" />
       </Button>
+      {confirmDialog}
     </li>
   );
 }
@@ -108,6 +118,7 @@ function StageRow({
 
 function TagRow({ tag, count }: { tag: Tag; count: number }) {
   const { update, remove } = useTagActions();
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
   const [name, setName] = useState(tag.name);
   useEffect(() => setName(tag.name), [tag.name]);
 
@@ -142,16 +153,19 @@ function TagRow({ tag, count }: { tag: Tag; count: number }) {
         size="icon"
         aria-label={`Excluir etiqueta ${tag.name}`}
         disabled={remove.isPending}
-        onClick={() =>
-          window.confirm(
-            count > 0
-              ? `Excluir a etiqueta "${tag.name}"? Ela será removida de ${count} lead(s).`
-              : `Excluir a etiqueta "${tag.name}"?`,
-          ) && remove.mutate(tag.id)
-        }
+        onClick={async () => {
+          const ok = await askConfirm({
+            title: `Excluir a etiqueta “${tag.name}”?`,
+            description: count > 0 ? `Ela será removida de ${count} lead(s).` : undefined,
+            confirmLabel: 'Excluir',
+            destructive: true,
+          });
+          if (ok) remove.mutate(tag.id);
+        }}
       >
         <Trash2 className="size-4" />
       </Button>
+      {confirmDialog}
     </li>
   );
 }
@@ -235,7 +249,7 @@ export default function FunnelSettingsPage() {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-[var(--chat-canvas)]">
+    <div className="flex h-full flex-col bg-[var(--chat-canvas)]">
       <CrmNav active="funnel" />
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-4 p-4">

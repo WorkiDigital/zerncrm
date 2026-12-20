@@ -76,7 +76,7 @@ export function ThreadHeader({
           <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
             {contactSub && <span className="truncate">{contactSub}</span>}
             {contactSub && lastActive && <span>·</span>}
-            {lastActive && <span className="flex-none">Active {lastActive}</span>}
+            {lastActive && <span className="flex-none">Atividade {lastActive}</span>}
           </p>
         )}
       </div>

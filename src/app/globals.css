@@ -128,8 +128,12 @@ body {
 }
 
 body {
-  background: var(--background);
+  background: var(--chat-surface);
   color: var(--foreground);
+  box-sizing: border-box;
+  /* App instalado no iPhone: respeita o notch e a barra inferior. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
 button,

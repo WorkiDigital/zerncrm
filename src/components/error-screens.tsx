@@ -19,7 +19,7 @@ export function classifyApiError(error: ApiError | null): 'setup' | 'addon' | nu
 
 function FullScreenCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-dvh w-full items-center justify-center bg-[var(--chat-canvas)] p-6">
+    <div className="flex h-full w-full items-center justify-center bg-[var(--chat-canvas)] p-6">
       <div className="w-full max-w-md rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 shadow-sm">
         {children}
       </div>

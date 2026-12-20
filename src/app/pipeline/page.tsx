@@ -71,7 +71,7 @@ export default function PipelinePage() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-[var(--chat-canvas)] text-foreground">
+    <div className="flex h-full flex-col bg-[var(--chat-canvas)] text-foreground">
       <CrmNav active="pipeline">
         <Button
           variant="ghost"

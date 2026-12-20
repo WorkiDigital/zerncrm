@@ -31,7 +31,7 @@ import { useConversations } from '@/hooks/useConversations';
 import { useLeads, useTags, useTagsByLead } from '@/hooks/useCrm';
 import type { Tag } from '@/lib/crm-types';
 import type { ApiError } from '@/lib/api-client';
-import { conversationDisplayName } from '@/lib/format';
+import { conversationDisplayName, localizePreview } from '@/lib/format';
 import { conversationKey } from '@/lib/merge';
 import {
   buildSnapshot,
@@ -309,7 +309,7 @@ export function ConversationListPane({
     for (const conv of toNotify.slice(0, NOTIFY_CAP_PER_POLL)) {
       try {
         const n = new Notification(conversationDisplayName(conv), {
-          body: truncate(conv.lastMessage ?? '', NOTIFY_BODY_MAX),
+          body: truncate(localizePreview(conv.lastMessage), NOTIFY_BODY_MAX),
           // Tag dedupes: a second message in the same thread replaces the
           // earlier notification instead of stacking.
           tag: `unified-inbox:${conversationKey(conv)}`,

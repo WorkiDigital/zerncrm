@@ -3,6 +3,7 @@ import {
   avatarStyle,
   dateSeparatorLabel,
   formatPhonePretty,
+  localizePreview,
   formatRelativeTime,
   initials,
   messagePreviewText,
@@ -145,5 +146,34 @@ describe('avatarStyle', () => {
     expect(avatarStyle('558592494552')).toEqual(avatarStyle('558592494552'));
     expect(avatarStyle('558592494552').backgroundColor).not.toBe(avatarStyle('556692070212').backgroundColor);
     expect(avatarStyle('').backgroundColor).toMatch(/^hsl\(/);
+  });
+});
+
+describe('formatPhonePretty (Brasil)', () => {
+  it('celular com 9 dígitos: +55 DD 9XXXX-XXXX', () => {
+    expect(formatPhonePretty('+5585992494552')).toBe('+55 85 99249-4552');
+    expect(formatPhonePretty('55 (11) 99999-1234')).toBe('+55 11 99999-1234');
+  });
+
+  it('número com 8 dígitos: +55 DD XXXX-XXXX', () => {
+    expect(formatPhonePretty('+558592494552')).toBe('+55 85 9249-4552');
+  });
+
+  it('não mexe em números de outros países', () => {
+    expect(formatPhonePretty('+34666777888')).toBe('+34 666 777 888');
+  });
+});
+
+describe('localizePreview', () => {
+  it('traduz os marcadores que a Zernio manda sem texto', () => {
+    expect(localizePreview('[image]')).toBe('📷 Foto');
+    expect(localizePreview('[Video]')).toBe('🎥 Vídeo');
+    expect(localizePreview('[sticker]')).toBe('Figurinha');
+  });
+
+  it('mantém texto normal e marcadores desconhecidos', () => {
+    expect(localizePreview('Olá! [image] ficou boa')).toBe('Olá! [image] ficou boa');
+    expect(localizePreview('[algo_novo]')).toBe('[algo_novo]');
+    expect(localizePreview(undefined)).toBe('');
   });
 });

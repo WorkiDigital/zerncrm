@@ -157,7 +157,7 @@ export function LeadCard({
         </p>
       )}
       <div className="flex items-center justify-between gap-2">
-        {ownerName ? <p className="truncate text-xs text-primary">{ownerName}</p> : <span />}
+        {ownerName ? <p className="truncate text-xs text-muted-foreground">{ownerName}</p> : <span />}
         {open && (
           <span
             className={cn(

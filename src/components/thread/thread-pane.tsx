@@ -28,6 +28,7 @@ import type { Account, Conversation, Message, Selection } from '@/lib/types';
 import { MessageList, type MessageListApi } from './message-list';
 import { ThreadHeader } from './thread-header';
 import { ThreadSearch } from './thread-search';
+import { useConfirm } from '@/components/confirm-dialog';
 
 export interface ThreadPaneProps {
   selected: Selection | null;
@@ -237,10 +238,18 @@ export function ThreadPane({
     }
   };
 
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
+
   const handleDelete = useCallback(
     async (msg: Message) => {
       if (!selected) return;
-      if (!confirm('Apagar esta mensagem?')) return;
+      const ok = await askConfirm({
+        title: 'Apagar esta mensagem?',
+        description: 'A mensagem some da conversa. Isso não pode ser desfeito.',
+        confirmLabel: 'Apagar',
+        destructive: true,
+      });
+      if (!ok) return;
       try {
         await apiFetch(
           `/api/conversations/${encodeURIComponent(selected.conversationId)}/messages/${encodeURIComponent(msg.id)}?accountId=${encodeURIComponent(selected.accountId)}`,
@@ -251,7 +260,7 @@ export function ThreadPane({
         errorToast(err, 'Não foi possível apagar a mensagem');
       }
     },
-    [selected, refreshHead],
+    [selected, refreshHead, askConfirm],
   );
 
   if (!selected || !conversation) {
@@ -408,15 +417,16 @@ export function ThreadPane({
           />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditing(null)} disabled={savingEdit}>
-              Cancel
+              Cancelar
             </Button>
             <Button onClick={() => void saveEdit()} disabled={savingEdit || !editText.trim()}>
               {savingEdit && <Loader2 className="size-4 animate-spin" />}
-              Save
+              Salvar
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </main>
   );
 }

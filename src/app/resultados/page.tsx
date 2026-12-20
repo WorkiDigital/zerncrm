@@ -367,7 +367,7 @@ export default function ResultsPage() {
   if (!meLoading && me && !canViewResults(me)) redirect('/pipeline');
 
   return (
-    <div className="flex h-dvh flex-col bg-[var(--chat-canvas)]">
+    <div className="flex h-full flex-col bg-[var(--chat-canvas)]">
       <CrmNav active="results">
         <Button variant="ghost" size="sm" onClick={() => void sync()} disabled={syncing}>
           {syncing ? 'Atualizando…' : 'Atualizar'}
