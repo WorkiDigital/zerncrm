@@ -12,6 +12,8 @@ import {
   parseSendResponse,
   phoneKey,
   planEnqueue,
+  stageEventsFor,
+  stageMetaSummary,
   withinWindow,
   type MetaSettings,
   type QueueLead,
@@ -420,5 +422,61 @@ describe('classifyWhatsAppResponse', () => {
     expect(classifyWhatsAppResponse(429, null).kind).toBe('retry');
     expect(classifyWhatsAppResponse(401, { error: 'Unauthorized' })).toEqual({ kind: 'failed', message: 'Unauthorized' });
     expect(classifyWhatsAppResponse(404, null).kind).toBe('failed');
+  });
+});
+
+describe('evento da etapa por caminho', () => {
+  const stages = [
+    { id: 'novo', meta_event: null, meta_event_whatsapp: null },
+    { id: 'agenda', meta_event: 'QualifiedLead', meta_event_whatsapp: 'QualifiedLead' },
+    { id: 'pagto', meta_event: null, meta_event_whatsapp: 'InitiateCheckout' },
+    { id: 'compra', meta_event: 'Purchase', meta_event_whatsapp: 'Purchase' },
+  ];
+
+  it('cada caminho lê a própria coluna', () => {
+    expect([...stageEventsFor(stages, 'lead_form')]).toEqual([
+      ['agenda', 'QualifiedLead'],
+      ['compra', 'Purchase'],
+    ]);
+    expect([...stageEventsFor(stages, 'whatsapp')]).toEqual([
+      ['agenda', 'QualifiedLead'],
+      ['pagto', 'InitiateCheckout'],
+      ['compra', 'Purchase'],
+    ]);
+  });
+
+  it('descarta no formulário o que só o WhatsApp aceita', () => {
+    const m = stageEventsFor([{ id: 'x', meta_event: 'InitiateCheckout', meta_event_whatsapp: null }], 'lead_form');
+    expect(m.size).toBe(0);
+  });
+
+  it('uma etapa pode enviar eventos diferentes em cada caminho', () => {
+    const row = { id: 'x', meta_event: 'QualifiedLead', meta_event_whatsapp: 'InitiateCheckout' };
+    expect(stageEventsFor([row], 'lead_form').get('x')).toBe('QualifiedLead');
+    expect(stageEventsFor([row], 'whatsapp').get('x')).toBe('InitiateCheckout');
+  });
+
+  it('coluna vazia ou ausente não envia', () => {
+    expect(stageEventsFor([{ id: 'x' }], 'whatsapp').size).toBe(0);
+    expect(stageEventsFor([{ id: 'x', meta_event: 'Purchase' }], 'whatsapp').size).toBe(0);
+  });
+
+  it('o mapeamento antigo (copiado para as duas colunas) continua enviando o mesmo', () => {
+    const lead = { id: 'L1', stage_id: 'agenda', stage_changed_at: hoursAgo(2), deal_value: null, meta_lead_id: '123456789012345', ctwa_captured_at: null };
+    const r = planEnqueue([lead], stageEventsFor(stages, 'lead_form'), [], new Set(), false, NOW, 'lead_form');
+    expect(r.map((e) => e.event_name)).toEqual(['QualifiedLead']);
+  });
+
+  it('o início de checkout só sai pelo WhatsApp', () => {
+    const lead = { id: 'L1', stage_id: 'pagto', stage_changed_at: hoursAgo(2), deal_value: null, meta_lead_id: '123456789012345', ctwa_captured_at: hoursAgo(30) };
+    expect(planEnqueue([lead], stageEventsFor(stages, 'lead_form'), [], new Set(), false, NOW, 'lead_form')).toEqual([]);
+    const wa = planEnqueue([lead], stageEventsFor(stages, 'whatsapp'), [], new Set(), false, NOW, 'whatsapp');
+    expect(wa.map((e) => e.event_name)).toEqual(['InitiateCheckout']);
+  });
+
+  it('resumo da etapa para o cabeçalho do pipeline', () => {
+    expect(stageMetaSummary(stages[0])).toBe('');
+    expect(stageMetaSummary(stages[1])).toBe('Form: Qualificado · WhatsApp: Qualificado');
+    expect(stageMetaSummary(stages[2])).toBe('WhatsApp: Checkout');
   });
 });

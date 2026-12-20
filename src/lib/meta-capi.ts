@@ -26,6 +26,46 @@ export const CHANNEL_EVENTS: Record<MetaChannel, MetaEventName[]> = {
   whatsapp: ['QualifiedLead', 'InitiateCheckout', 'Purchase'],
 };
 
+/** Etapa com o evento de cada caminho (formulário e WhatsApp). */
+export interface StageEventRow {
+  id: string;
+  meta_event?: string | null;
+  meta_event_whatsapp?: string | null;
+}
+
+/**
+ * Evento de cada etapa para um caminho. Cada caminho lê a própria coluna e descarta o que a Meta
+ * não aceita nele (por exemplo, início de checkout no formulário).
+ */
+export function stageEventsFor(stages: StageEventRow[], channel: MetaChannel): Map<string, MetaEventName> {
+  const out = new Map<string, MetaEventName>();
+  for (const s of stages) {
+    const ev = (channel === 'whatsapp' ? s.meta_event_whatsapp : s.meta_event) as MetaEventName | null | undefined;
+    if (ev && CHANNEL_EVENTS[channel].includes(ev)) out.set(s.id, ev);
+  }
+  return out;
+}
+
+/** Nomes curtos dos eventos, para selos e listas. */
+export const EVENT_SHORT_LABEL: Record<MetaEventName, string> = {
+  QualifiedLead: 'Qualificado',
+  InitiateCheckout: 'Checkout',
+  Purchase: 'Compra',
+};
+
+/**
+ * Resumo do que a etapa envia à Meta, para o cabeçalho da coluna do pipeline
+ * (por exemplo "Form: Qualificado · WhatsApp: Checkout"). Vazio quando não envia nada.
+ */
+export function stageMetaSummary(stage: StageEventRow): string {
+  const parts: string[] = [];
+  const form = stageEventsFor([stage], 'lead_form').get(stage.id);
+  const wa = stageEventsFor([stage], 'whatsapp').get(stage.id);
+  if (form) parts.push(`Form: ${EVENT_SHORT_LABEL[form]}`);
+  if (wa) parts.push(`WhatsApp: ${EVENT_SHORT_LABEL[wa]}`);
+  return parts.join(' · ');
+}
+
 /** A Meta só aceita eventos de até 7 dias atrás; paramos 1 h antes para não esbarrar no limite. */
 export const WINDOW_MS = 7 * 24 * 3_600_000;
 export const WINDOW_SAFETY_MS = 3_600_000;

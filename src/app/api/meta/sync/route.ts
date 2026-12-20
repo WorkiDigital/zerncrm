@@ -7,6 +7,7 @@ import {
   matchFormLeads,
   parseSendResponse,
   planEnqueue,
+  stageEventsFor,
   withinWindow,
   type FormLeadLite,
   type MetaChannel,
@@ -117,9 +118,8 @@ async function matchLeadIds(db: Db, now: Date): Promise<number> {
 async function enqueue(db: Db, isTest: boolean, now: Date, channel: MetaChannel = 'lead_form'): Promise<number> {
   // Coluna que diz se o lead pode usar este caminho.
   const gate = channel === 'whatsapp' ? 'ctwa_captured_at' : 'meta_lead_id';
-  const { data: stages } = await db.from('pipeline_stages').select('id, meta_event').not('meta_event', 'is', null);
-  const stageEvents = new Map<string, MetaEventName>();
-  for (const s of stages ?? []) stageEvents.set(s.id as string, s.meta_event as MetaEventName);
+  const { data: stages } = await db.from('pipeline_stages').select('id, meta_event, meta_event_whatsapp');
+  const stageEvents = stageEventsFor(stages ?? [], channel);
   if (stageEvents.size === 0) return 0;
   const stageIds = [...stageEvents.keys()];
 

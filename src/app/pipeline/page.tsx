@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useLeads, useLeadSync, useStages, useTags, useTagsByLead, useTeam } from '@/hooks/useCrm';
 import { useStageMove } from '@/hooks/useStageMove';
 import { formatBRL } from '@/lib/crm-format';
+import { stageMetaSummary } from '@/lib/meta-capi';
 import { campaignOptions, EMPTY_FILTERS, leadMatches, type LeadFilters } from '@/lib/crm-filters';
 import type { Lead } from '@/lib/crm-types';
 import { radarCounts } from '@/lib/radar';
@@ -134,6 +135,11 @@ export default function PipelinePage() {
                       {items.length}
                     </span>
                   </header>
+                  {stageMetaSummary(stage) && (
+                    <p className="-mt-1.5 px-3 pb-2 text-[11px] text-muted-foreground" title="Eventos que esta etapa envia à Meta">
+                      Meta · {stageMetaSummary(stage)}
+                    </p>
+                  )}
                   <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2 pt-0">
                     {items.map((lead) => (
                       <LeadCard

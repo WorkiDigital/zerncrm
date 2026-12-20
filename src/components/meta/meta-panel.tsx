@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useMe, useStages } from '@/hooks/useCrm';
 import { useMetaActions, useMetaOverview, useMetaSettings, useMetaSync, type MetaOverview } from '@/hooks/useMeta';
 import { formatDateTimePt } from '@/lib/crm-format';
-import { coverage, MIN_COVERAGE_PCT, type MetaChannel, type MetaEventName } from '@/lib/meta-capi';
+import { CHANNEL_EVENTS, coverage, MIN_COVERAGE_PCT, type MetaChannel, type MetaEventName } from '@/lib/meta-capi';
 import { cn } from '@/lib/utils';
 
 const EVENT_LABEL: Record<MetaEventName, string> = {
@@ -253,35 +253,55 @@ export function MetaPanel() {
         <div>
           <h3 className="text-xs font-semibold text-muted-foreground">Qual evento cada etapa envia</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            O evento “Lead” a Zernio já cria sozinha para cada formulário preenchido. Aqui você escolhe os próximos.
+            Cada caminho tem a sua coluna e só oferece o que a Meta aceita nele. O evento “Lead” a Zernio já cria sozinha para
+            cada formulário preenchido. Cada evento sai uma vez por lead e por caminho.
           </p>
           <ul className="mt-2 divide-y divide-[var(--chat-border)] rounded-lg border border-[var(--chat-border)]">
             {openStages.map((st) => (
-              <li key={st.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <li key={st.id} className="space-y-2 px-3 py-2 text-sm sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="size-2.5 flex-none rounded-full" style={{ background: st.color }} />
                   <span className="truncate">{st.name}</span>
                 </span>
-                <select
-                  aria-label={`Evento da etapa ${st.name}`}
-                  className="h-8 rounded-md border border-[var(--chat-border)] bg-[var(--chat-input)] px-2 text-xs"
-                  value={st.meta_event ?? ''}
-                  disabled={!isAdmin || setStageEvent.isPending}
-                  onChange={(e) =>
-                    void run(
-                      setStageEvent.mutateAsync({ stageId: st.id, event: (e.target.value || null) as MetaEventName | null }),
-                      'Etapa atualizada',
-                    )
-                  }
-                >
-                  <option value="">Não envia</option>
-                  <option value="QualifiedLead">Lead qualificado</option>
-                  <option value="InitiateCheckout">Início de checkout (só WhatsApp)</option>
-                  <option value="Purchase">Compra (com valor)</option>
-                </select>
+                <span className="flex flex-wrap gap-3">
+                  {(['lead_form', 'whatsapp'] as const).map((ch) => (
+                    <label key={ch} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="w-[4.5rem] flex-none">{ch === 'lead_form' ? 'Formulário' : 'WhatsApp'}</span>
+                      <select
+                        aria-label={`Evento da etapa ${st.name} (${CHANNEL_LABEL[ch]})`}
+                        className="h-8 rounded-md border border-[var(--chat-border)] bg-[var(--chat-input)] px-2 text-xs text-foreground"
+                        value={(ch === 'whatsapp' ? st.meta_event_whatsapp : st.meta_event) ?? ''}
+                        disabled={!isAdmin || setStageEvent.isPending}
+                        onChange={(e) =>
+                          void run(
+                            setStageEvent.mutateAsync({
+                              stageId: st.id,
+                              channel: ch,
+                              event: (e.target.value || null) as MetaEventName | null,
+                            }),
+                            'Etapa atualizada',
+                          )
+                        }
+                      >
+                        <option value="">Não envia</option>
+                        {CHANNEL_EVENTS[ch].map((ev) => (
+                          <option key={ev} value={ev}>
+                            {EVENT_LABEL[ev]}
+                            {ev === 'Purchase' ? ' (com valor)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </span>
               </li>
             ))}
           </ul>
+          {!waOn && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              A coluna WhatsApp só envia depois de ligar “Enviar também pela conversa do WhatsApp”.
+            </p>
+          )}
         </div>
 
         {isAdmin && (

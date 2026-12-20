@@ -8,6 +8,7 @@ import {
   FormAnswersSection,
   HistorySection,
   NotesSection,
+  MetaSection,
   OriginSection,
   StageOwnerFields,
 } from '@/components/pipeline/lead-sections';
@@ -105,6 +106,7 @@ function PanelBody({
         <DealSection lead={lead} stage={stage} />
         <FormAnswersSection lead={lead} />
         <OriginSection lead={lead} />
+        <MetaSection lead={lead} />
         <NotesSection lead={lead} />
         <HistorySection lead={lead} stages={stages} />
       </div>

@@ -80,6 +80,34 @@ export function useMetaOverview(enabled = true) {
   });
 }
 
+export interface LeadMetaEvent {
+  id: number;
+  event_name: MetaEventName;
+  channel: MetaChannel;
+  status: 'pending' | 'sent' | 'failed' | 'expired' | 'skipped';
+  is_test: boolean;
+  sent_at: string | null;
+  event_time: string;
+  error: string | null;
+}
+
+/** Eventos que o CRM mandou (ou vai mandar) à Meta para um lead, um por caminho e evento. */
+export function useLeadMetaEvents(leadId: string) {
+  return useQuery({
+    queryKey: [...metaKeys.overview, 'lead', leadId] as const,
+    staleTime: 30_000,
+    queryFn: async (): Promise<LeadMetaEvent[]> => {
+      const { data, error } = await createClient()
+        .from('meta_events')
+        .select('id, event_name, channel, status, is_test, sent_at, event_time, error')
+        .eq('lead_id', leadId)
+        .order('event_time', { ascending: true });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as LeadMetaEvent[];
+    },
+  });
+}
+
 /** Formulários da página da Meta (lista da Zernio). */
 export function useMetaForms(enabled = true) {
   return useQuery({
@@ -158,8 +186,9 @@ export function useMetaActions() {
   });
 
   const setStageEvent = useMutation({
-    mutationFn: async (v: { stageId: string; event: MetaEventName | null }) => {
-      const { error } = await createClient().from('pipeline_stages').update({ meta_event: v.event }).eq('id', v.stageId);
+    mutationFn: async (v: { stageId: string; channel: MetaChannel; event: MetaEventName | null }) => {
+      const column = v.channel === 'whatsapp' ? 'meta_event_whatsapp' : 'meta_event';
+      const { error } = await createClient().from('pipeline_stages').update({ [column]: v.event }).eq('id', v.stageId);
       if (error) throw new Error(error.message);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: crmKeys.stages }),

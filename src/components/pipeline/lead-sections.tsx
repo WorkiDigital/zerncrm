@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, ExternalLink, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildJourney, type JourneyTone } from '@/lib/lead-journey';
+import { useLeadMetaEvents, type LeadMetaEvent } from '@/hooks/useMeta';
+import { EVENT_SHORT_LABEL } from '@/lib/meta-capi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -287,6 +289,38 @@ export function OriginSection({ lead }: { lead: Lead }) {
             </a>
           </li>
         )}
+      </ul>
+    </Section>
+  );
+}
+
+const META_STATUS: Record<LeadMetaEvent['status'], { label: string; tone: string }> = {
+  sent: { label: 'Enviado', tone: 'text-emerald-600 dark:text-emerald-400' },
+  pending: { label: 'Na fila', tone: 'text-muted-foreground' },
+  failed: { label: 'Erro', tone: 'text-red-600 dark:text-red-400' },
+  expired: { label: 'Vencido', tone: 'text-amber-600 dark:text-amber-400' },
+  skipped: { label: 'Ignorado', tone: 'text-muted-foreground' },
+};
+
+/** O que o CRM já mandou à Meta para este lead, por caminho (formulário ou WhatsApp). Some se não há nada. */
+export function MetaSection({ lead }: { lead: Lead }) {
+  const { data } = useLeadMetaEvents(lead.id);
+  if (!data || data.length === 0) return null;
+  return (
+    <Section title="Enviado à Meta">
+      <ul className="space-y-1 text-xs">
+        {data.map((e) => (
+          <li key={e.id} className="flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate">
+              {EVENT_SHORT_LABEL[e.event_name]} · {e.channel === 'whatsapp' ? 'WhatsApp' : 'Formulário'}
+              {e.is_test ? ' (teste)' : ''}
+            </span>
+            <span className={cn('flex-none font-medium', META_STATUS[e.status].tone)} title={e.error ?? undefined}>
+              {META_STATUS[e.status].label}
+              {e.status === 'sent' && e.sent_at ? ` · ${formatDateTimePt(e.sent_at)}` : ''}
+            </span>
+          </li>
+        ))}
       </ul>
     </Section>
   );

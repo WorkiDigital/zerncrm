@@ -8,8 +8,10 @@ export interface PipelineStage {
   color: string;
   /** open = em andamento; won = matriculado; lost = perdido. */
   kind: StageKind;
-  /** Evento enviado à Meta quando o lead chega aqui (nulo = nenhum). */
-  meta_event: 'QualifiedLead' | 'InitiateCheckout' | 'Purchase' | null;
+  /** Evento enviado à Meta pelo caminho do formulário quando o lead chega aqui (nulo = nenhum). */
+  meta_event: 'QualifiedLead' | 'Purchase' | null;
+  /** Mesmo, pelo caminho do WhatsApp (clique no anúncio). Pode ser diferente do formulário. */
+  meta_event_whatsapp?: 'QualifiedLead' | 'InitiateCheckout' | 'Purchase' | null;
 }
 
 export type StageKind = 'open' | 'won' | 'lost';
