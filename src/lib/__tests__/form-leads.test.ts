@@ -3,6 +3,7 @@ import {
   formAnswersFrom,
   formConversationId,
   humanize,
+  isFormAllowed,
   isFormCard,
   normalizePhone,
   pickFormCard,
@@ -204,6 +205,37 @@ describe('planFormImport', () => {
     const plan = planFormImport([other], [cardOnly]);
     expect(plan.link).toEqual([]);
     expect(plan.create).toEqual([]);
+  });
+});
+
+describe('escolha dos formulários', () => {
+  const formB = () => form({ leadgenId: '7777777777777777', formId: '111222333444555', fields: { ...raw().fields, phone_number: '+5511988887777' } });
+
+  it('nulo quer dizer todos os formulários, inclusive os novos', () => {
+    expect(isFormAllowed('906417869219641', null)).toBe(true);
+    expect(isFormAllowed(undefined, null)).toBe(true);
+  });
+
+  it('com lista, só passa o formulário marcado; lista vazia não passa nenhum', () => {
+    expect(isFormAllowed('906417869219641', ['906417869219641'])).toBe(true);
+    expect(isFormAllowed('111222333444555', ['906417869219641'])).toBe(false);
+    expect(isFormAllowed(undefined, ['906417869219641'])).toBe(false);
+    expect(isFormAllowed('906417869219641', [])).toBe(false);
+  });
+
+  it('só cria card dos formulários escolhidos', () => {
+    const plan = planFormImport([form(), formB()], [], ['906417869219641']);
+    expect(plan.create.map((c) => c.meta_lead_id)).toEqual(['1680943293497234']);
+  });
+
+  it('lista vazia não cria nenhum card', () => {
+    expect(planFormImport([form(), formB()], [], []).create).toEqual([]);
+  });
+
+  it('formulário não escolhido ainda liga o Lead ID a quem já tem conversa', () => {
+    const plan = planFormImport([form()], [lead()], ['111222333444555']);
+    expect(plan.create).toEqual([]);
+    expect(plan.link).toHaveLength(1);
   });
 });
 

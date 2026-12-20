@@ -11,7 +11,16 @@ import { createClient } from '@/lib/supabase/client';
 export const metaKeys = {
   settings: ['crm', 'meta', 'settings'] as const,
   overview: ['crm', 'meta', 'overview'] as const,
+  forms: ['crm', 'meta', 'forms'] as const,
 };
+
+export interface MetaForm {
+  id: string;
+  name: string;
+  status: string;
+  leadsCount: number;
+  createdTime: string | null;
+}
 
 export interface MetaOverview {
   ad_leads: number;
@@ -58,6 +67,16 @@ export function useMetaOverview(enabled = true) {
       if (error) throw new Error(error.message);
       return data as MetaOverview;
     },
+  });
+}
+
+/** Formulários da página da Meta (lista da Zernio). */
+export function useMetaForms(enabled = true) {
+  return useQuery({
+    queryKey: metaKeys.forms,
+    enabled,
+    staleTime: 60_000,
+    queryFn: async (): Promise<MetaForm[]> => (await apiFetch<{ forms: MetaForm[] }>('/api/meta/forms')).forms,
   });
 }
 
@@ -110,7 +129,7 @@ export function useMetaActions() {
   const refreshSettings = () => queryClient.invalidateQueries({ queryKey: metaKeys.settings });
 
   const saveSettings = useMutation({
-    mutationFn: async (patch: Partial<Pick<MetaSettings, 'enabled' | 'test_code' | 'lead_event_source' | 'currency'>>) => {
+    mutationFn: async (patch: Partial<Pick<MetaSettings, 'enabled' | 'test_code' | 'lead_event_source' | 'currency' | 'import_form_ids'>>) => {
       const { error } = await createClient()
         .from('meta_settings')
         .update({ ...patch, updated_at: new Date().toISOString() })

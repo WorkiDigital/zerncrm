@@ -164,13 +164,25 @@ export interface FormImportPlan {
   create: NewFormCard[];
 }
 
+/** O formulário foi escolhido para virar card? (nulo = todos os formulários). */
+export function isFormAllowed(formId: string | undefined, allowedFormIds: string[] | null): boolean {
+  return allowedFormIds === null || (!!formId && allowedFormIds.includes(formId));
+}
+
 /**
  * Para cada formulário que ainda não está no CRM:
  *  1. se existe um lead (conversa) com o mesmo telefone e sem Lead ID, liga os dois;
  *  2. se a pessoa já tem card (por qualquer formulário ou conversa), não cria outro;
  *  3. senão cria um card só com o formulário. Se a pessoa enviou mais de um, vale o mais recente.
+ *
+ * `allowedFormIds` limita só a criação de cards (nulo = todos os formulários). Ligar o Lead ID a quem
+ * já tem conversa vale para qualquer formulário, porque não traz lead novo.
  */
-export function planFormImport(forms: FormLead[], leads: ExistingLead[]): FormImportPlan {
+export function planFormImport(
+  forms: FormLead[],
+  leads: ExistingLead[],
+  allowedFormIds: string[] | null = null,
+): FormImportPlan {
   const known = new Set(leads.map((l) => l.meta_lead_id).filter((x): x is string => !!x));
   const fresh = forms.filter((f) => !known.has(f.leadgenId));
   const byId = new Map(fresh.map((f) => [f.leadgenId, f]));
@@ -201,6 +213,7 @@ export function planFormImport(forms: FormLead[], leads: ExistingLead[]): FormIm
   const latest = new Map<string, FormLead>();
   for (const f of fresh) {
     if (linked.has(f.leadgenId)) continue;
+    if (!isFormAllowed(f.source.formId, allowedFormIds)) continue;
     const key = phoneKey(f.phone);
     if (!key || taken.has(key)) continue;
     const current = latest.get(key);

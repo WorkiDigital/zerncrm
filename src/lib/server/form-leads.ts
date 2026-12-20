@@ -98,7 +98,9 @@ export async function importFormLeads(
   }));
   const sourceOf = new Map(leads.map((l) => [l.id, l.source ?? {}]));
 
-  const plan = planFormImport(forms, existing);
+  const { data: settings } = await db.from('meta_settings').select('import_form_ids').eq('id', true).maybeSingle();
+  const allowed = (settings?.import_form_ids as string[] | null | undefined) ?? null;
+  const plan = planFormImport(forms, existing, allowed);
 
   let linked = 0;
   await inChunks(plan.link, CONCURRENCY, async (a) => {

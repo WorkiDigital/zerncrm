@@ -31,6 +31,8 @@ export interface MetaSettings {
   destination_id: string;
   lead_event_source: string;
   currency: string;
+  /** Formulários que viram card no pipeline (nulo = todos). Não entra no envio à Meta. */
+  import_form_ids?: string[] | null;
 }
 
 // ---------- Telefone e Lead ID ----------

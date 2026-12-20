@@ -9,6 +9,7 @@ import {
   SetupScreen,
 } from '@/components/error-screens';
 import { PlatformIcon } from '@/components/platform-icon';
+import { FormsPanel } from '@/components/meta/forms-panel';
 import { MetaPanel } from '@/components/meta/meta-panel';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -204,6 +205,7 @@ export default function SettingsPage() {
           </div>
         </section>
 
+        <FormsPanel />
         <MetaPanel />
 
         <section className="mt-8">
