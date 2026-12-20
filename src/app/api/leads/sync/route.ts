@@ -1,5 +1,7 @@
+import { isFormCard, pickFormCard, type FormCardRef } from '@/lib/form-leads';
 import { parseLeadForm } from '@/lib/lead-form';
 import { computeMessageStats, type Direction } from '@/lib/message-stats';
+import { importFormLeads, type FormImportResult } from '@/lib/server/form-leads';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import { hasApiKey, missingKeyResponse, passthrough, zernioFetch } from '@/lib/server/zernio';
 import { createClient } from '@/lib/supabase/server';
@@ -124,19 +126,59 @@ export async function POST(req: Request) {
     string,
     { id: string; last_message_at: string | null; picture_url: string | null }
   >();
+  /** Cards que vieram só do formulário e ainda esperam a conversa da pessoa. */
+  const formCards: FormCardRef[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('leads')
-      .select('id, account_id, conversation_id, last_message_at, picture_url')
+      .select('id, account_id, conversation_id, phone, last_message_at, picture_url')
       .range(from, from + 999);
     if (error) return Response.json({ error: error.message, code: 'db_error' }, { status: 500 });
     for (const row of data ?? []) {
       existing.set(`${row.account_id}:${row.conversation_id}`, row);
+      if (isFormCard(row.conversation_id)) {
+        formCards.push({ id: row.id, phone: row.phone, conversation_id: row.conversation_id });
+      }
     }
     if (!data || data.length < 1000) break;
   }
 
-  const fresh = customers.filter((c) => !existing.has(`${c.accountId}:${c.id}`));
+  // Conversa nova de quem já tem card do formulário: o card ganha a conversa, não nasce outro.
+  const allFresh = customers.filter((c) => !existing.has(`${c.accountId}:${c.id}`));
+  const usedCards = new Set<string>();
+  const merges: { cardId: string; conv: Conversation }[] = [];
+  const fresh: Conversation[] = [];
+  for (const conv of allFresh) {
+    const cardId = pickFormCard(conv.participantUsername, formCards, usedCards);
+    if (cardId) merges.push({ cardId, conv });
+    else fresh.push(conv);
+  }
+  let merged = 0;
+  if (merges.length > 0) {
+    const { data: cards } = await supabase
+      .from('leads')
+      .select('id, source')
+      .in('id', merges.map((m) => m.cardId));
+    const sourceById = new Map((cards ?? []).map((c) => [c.id as string, (c.source ?? {}) as Record<string, unknown>]));
+    await inChunks(merges, 10, async ({ cardId, conv }) => {
+      const { error } = await supabase
+        .from('leads')
+        .update({
+          account_id: conv.accountId,
+          conversation_id: conv.id,
+          ...(conv.participantName ? { name: conv.participantName } : {}),
+          source: { ...sourceById.get(cardId), ...sourceOf(conv) },
+          last_message: conv.lastMessage?.slice(0, 500) ?? null,
+          last_message_at: conv.updatedTime,
+          ...(conv.participantPicture ? { picture_url: conv.participantPicture } : {}),
+          messages_synced_at: null,
+          ledger_synced_at: null,
+        })
+        .eq('id', cardId);
+      if (!error) merged++;
+    });
+  }
+
   const rows: Record<string, unknown>[] = [];
   let formFetches = 0;
   await inChunks(fresh, CONCURRENCY, async (conv) => {
@@ -188,12 +230,25 @@ export async function POST(req: Request) {
       .eq('id', row.id);
   });
 
+  // Formulários da Meta que ainda não viraram conversa entram no pipeline como card "só formulário".
+  let forms: FormImportResult = { created: 0, linked: 0 };
+  const waAccountId = [...selected][0];
+  if (waAccountId) {
+    try {
+      forms = await importFormLeads(supabase, { accountId: waAccountId, stageId: stage.id, now: new Date() });
+    } catch {
+      // Best effort: os formulários são lidos de novo na próxima sincronização.
+    }
+  }
+
   // Read messages for new or changed leads (response time, engagement, who spoke last).
   const stale: { id: string; account_id: string; conversation_id: string; last_message_at: string | null; messages_synced_at: string | null }[] = [];
   for (let from = 0; ; from += 1000) {
     const { data } = await supabase
       .from('leads')
       .select('id, account_id, conversation_id, last_message_at, messages_synced_at')
+      // Card "só formulário" não tem conversa na Zernio para ler.
+      .not('conversation_id', 'like', 'form:%')
       .range(from, from + 999);
     for (const row of data ?? []) {
       const synced = row.messages_synced_at ? new Date(row.messages_synced_at).getTime() : 0;
@@ -220,6 +275,8 @@ export async function POST(req: Request) {
 
   return Response.json({
     created: rows.length,
+    merged,
+    forms,
     updated: changed.length,
     total: customers.length,
     measured,

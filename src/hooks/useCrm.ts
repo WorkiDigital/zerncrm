@@ -116,6 +116,10 @@ export function useMe() {
 
 export interface SyncResult {
   created: number;
+  /** Conversas que se encaixaram em um card que veio só do formulário. */
+  merged?: number;
+  /** Formulários da Meta lidos nesta rodada. */
+  forms?: { created: number; linked: number };
   updated: number;
   total: number;
   measured: number;
@@ -147,9 +151,8 @@ export function useLeadSync() {
           await queryClient.invalidateQueries({ queryKey: ['crm', 'metrics'] });
         }
         if (!opts?.silent) {
-          toast.success(
-            result.created > 0 ? `${result.created} novo(s) lead(s)` : 'Leads atualizados',
-          );
+          const added = result.created + (result.forms?.created ?? 0);
+          toast.success(added > 0 ? `${added} novo(s) lead(s)` : 'Leads atualizados');
         }
       } catch (err) {
         if (!opts?.silent) {

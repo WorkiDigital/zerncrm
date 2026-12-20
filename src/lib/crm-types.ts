@@ -20,6 +20,13 @@ export interface LeadSource {
   adName?: string;
   adId?: string;
   sourceUrl?: string;
+  /** Formulário nativo da Meta que o lead preencheu (card criado a partir dele). */
+  formId?: string;
+  formName?: string;
+  formAdId?: string;
+  formAdSetId?: string;
+  formCampaignId?: string;
+  publisher?: string;
 }
 
 export interface Lead {

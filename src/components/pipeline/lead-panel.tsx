@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { MessageCircle } from 'lucide-react';
+import { FileText, MessageCircle } from 'lucide-react';
 import { FreeWindowSection } from '@/components/pipeline/free-window-badge';
 import {
   DealSection,
@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { useStageMove } from '@/hooks/useStageMove';
 import type { Lead, PipelineStage } from '@/lib/crm-types';
+import { isFormCard } from '@/lib/form-leads';
 import { formatPhonePretty } from '@/lib/format';
 
 export function LeadPanel({
@@ -64,6 +65,7 @@ function PanelBody({
 }) {
   const { requestMove, dialog } = useStageMove(stages);
   const stage = stages.find((s) => s.id === lead.stage_id);
+  const formOnly = isFormCard(lead.conversation_id);
 
   return (
     <>
@@ -80,7 +82,17 @@ function PanelBody({
       <div className="space-y-5">
         <StageOwnerFields lead={lead} stages={stages} onMoveStage={requestMove} />
 
-        {!hideConversationLink && (
+        {formOnly && (
+          <p className="flex items-start gap-2 rounded-lg border border-[var(--chat-border)] bg-muted/40 p-3 text-sm text-muted-foreground">
+            <FileText className="mt-0.5 size-4 flex-none" />
+            <span>
+              Este lead só preencheu o formulário e ainda não escreveu no WhatsApp. Quando ele escrever, a conversa
+              aparece aqui no mesmo card.
+            </span>
+          </p>
+        )}
+
+        {!hideConversationLink && !formOnly && (
           <Button asChild variant="outline" size="sm">
             <Link href={`/?conversation=${encodeURIComponent(`${lead.account_id}:${lead.conversation_id}`)}`}>
               <MessageCircle /> Abrir conversa

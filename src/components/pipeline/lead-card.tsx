@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarClock, Megaphone, Phone } from 'lucide-react';
+import { CalendarClock, FileText, Megaphone, Phone } from 'lucide-react';
 import {
   daysSince,
   dueState,
@@ -11,6 +11,7 @@ import {
   timeAgoPt,
 } from '@/lib/crm-format';
 import type { Lead, StageKind, Tag } from '@/lib/crm-types';
+import { isFormCard } from '@/lib/form-leads';
 import { formatPhonePretty } from '@/lib/format';
 import { pickFormHighlights } from '@/lib/lead-form';
 import { FreeWindowBadge } from '@/components/pipeline/free-window-badge';
@@ -41,6 +42,7 @@ export function LeadCard({
   const h = pickFormHighlights(lead.form_answers);
   const subtitle = [h.formation, h.city].filter(Boolean).join(' · ');
   const open = stageKind === 'open';
+  const formOnly = isFormCard(lead.conversation_id);
   const days = daysSince(lead.stage_changed_at);
   const stale = open ? staleLevel(days) : null;
   const actionState = open ? dueState(lead.next_action_at) : null;
@@ -73,7 +75,7 @@ export function LeadCard({
           <LeadAvatar lead={lead} className="size-7" />
           <p className="truncate text-sm font-medium">{lead.name || formatPhonePretty(lead.phone ?? '') || 'Sem nome'}</p>
         </div>
-        <span className="flex-none text-xs text-muted-foreground">{timeAgoPt(lead.last_message_at)}</span>
+        <span className="flex-none text-xs text-muted-foreground">{timeAgoPt(lead.last_message_at ?? (formOnly ? lead.created_at : null))}</span>
       </div>
       {lead.phone && (
         <p className="truncate text-xs text-muted-foreground">{formatPhonePretty(lead.phone)}</p>
@@ -96,6 +98,15 @@ export function LeadCard({
         <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
           <Megaphone className="size-3 flex-none" />
           <span className="truncate">{lead.source.campaignName}</span>
+        </p>
+      )}
+      {formOnly && (
+        <p
+          title="O lead preencheu o formulário e ainda não escreveu no WhatsApp."
+          className="flex items-center gap-1 truncate text-xs text-muted-foreground"
+        >
+          <FileText className="size-3 flex-none" />
+          <span className="truncate">Só formulário · sem conversa</span>
         </p>
       )}
       {open && (
