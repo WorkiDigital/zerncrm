@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useIsFetching } from '@tanstack/react-query';
 import {
   Bell,
@@ -11,16 +10,11 @@ import {
   RotateCw,
   Search,
   SearchX,
-  BarChart3,
-  Settings,
-  SlidersHorizontal,
-  KanbanSquare,
-  LogOut,
   SquarePen,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useMe } from '@/hooks/useCrm';
+import { AppMenu } from '@/components/app-menu';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -183,7 +177,6 @@ export function ConversationListPane({
   onResolveSelected,
   onClassifiedError,
 }: ConversationListPaneProps) {
-  const { data: me } = useMe();
   const {
     conversations,
     isLoading,
@@ -340,33 +333,7 @@ export function ConversationListPane({
               onSoundChange={handleSoundChange}
             />
           )}
-          <Button variant="ghost" size="icon" asChild aria-label="Pipeline">
-            <Link href="/pipeline">
-              <KanbanSquare className="size-4" />
-            </Link>
-          </Button>
-          <Button variant="ghost" size="icon" asChild aria-label="Resultados">
-            <Link href="/resultados">
-              <BarChart3 className="size-4" />
-            </Link>
-          </Button>
-          {me?.role === 'admin' && (
-            <Button variant="ghost" size="icon" asChild aria-label="Configurar funil">
-              <Link href="/settings/funil">
-                <SlidersHorizontal className="size-4" />
-              </Link>
-            </Button>
-          )}
-          <Button variant="ghost" size="icon" asChild aria-label="Configurações">
-            <Link href="/settings">
-              <Settings className="size-4" />
-            </Link>
-          </Button>
-          <form action="/auth/signout" method="post">
-            <Button type="submit" variant="ghost" size="icon" aria-label="Sair">
-              <LogOut className="size-4" />
-            </Button>
-          </form>
+          <AppMenu />
           <Tooltip>
             <TooltipTrigger asChild>
               <span
