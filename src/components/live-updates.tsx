@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import type { Conversation } from '@/lib/types';
 
 const MIN_GAP_MS = 8_000;
-const TABLES = ['leads', 'lead_events', 'lead_notes', 'pipeline_stages'] as const;
+const TABLES = ['leads', 'lead_events', 'lead_notes', 'pipeline_stages', 'tags', 'lead_tags'] as const;
 
 /**
  * Keeps the whole app live for an approved user:
@@ -77,6 +77,8 @@ export function LiveUpdates() {
         void queryClient.invalidateQueries({ queryKey: crmKeys.stages });
         void queryClient.invalidateQueries({ queryKey: ['crm', 'events'] });
         void queryClient.invalidateQueries({ queryKey: ['crm', 'notes'] });
+        void queryClient.invalidateQueries({ queryKey: crmKeys.tags });
+        void queryClient.invalidateQueries({ queryKey: crmKeys.leadTags });
         void queryClient.invalidateQueries({ queryKey: ['crm', 'metrics'] });
       }, 300);
     };

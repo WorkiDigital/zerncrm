@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFetching } from '@tanstack/react-query';
 import {
   Bell,
@@ -28,6 +28,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { classifyApiError } from '@/components/error-screens';
 import { useConversations } from '@/hooks/useConversations';
+import { useLeads, useTags, useTagsByLead } from '@/hooks/useCrm';
+import type { Tag } from '@/lib/crm-types';
 import type { ApiError } from '@/lib/api-client';
 import { conversationDisplayName } from '@/lib/format';
 import { conversationKey } from '@/lib/merge';
@@ -178,7 +180,7 @@ export function ConversationListPane({
   onClassifiedError,
 }: ConversationListPaneProps) {
   const {
-    conversations,
+    conversations: listConversations,
     isLoading,
     error,
     hasMore,
@@ -194,6 +196,28 @@ export function ConversationListPane({
     sortKey: filters.sort,
     search: filters.q,
   });
+
+  // Tags live on the lead; a conversation and its lead share account + conversation id.
+  const { data: leads } = useLeads();
+  const { data: allTags = [] } = useTags();
+  const tagsByLead = useTagsByLead();
+  const tagsByConversation = useMemo(() => {
+    const map = new Map<string, Tag[]>();
+    for (const lead of leads ?? []) {
+      const tags = tagsByLead.get(lead.id);
+      if (tags) map.set(conversationKey({ id: lead.conversation_id, accountId: lead.account_id }), tags);
+    }
+    return map;
+  }, [leads, tagsByLead]);
+  const conversations = useMemo(
+    () =>
+      filters.tag
+        ? listConversations.filter((c) =>
+            tagsByConversation.get(conversationKey(c))?.some((t) => t.id === filters.tag),
+          )
+        : listConversations,
+    [listConversations, tagsByConversation, filters.tag],
+  );
 
   useEffect(() => {
     registerListApi?.({ addConversation, refresh, patchConversation });
@@ -376,7 +400,7 @@ export function ConversationListPane({
             </button>
           )}
         </div>
-        <FilterRow filters={filters} setFilter={setFilter} />
+        <FilterRow filters={filters} setFilter={setFilter} tags={allTags} />
       </div>
 
       {failedAccounts.length > 0 && (
@@ -397,7 +421,7 @@ export function ConversationListPane({
             </Button>
           </div>
         ) : conversations.length === 0 ? (
-          <EmptyState searching={filters.q.trim() !== ''} />
+          <EmptyState searching={filters.q.trim() !== '' || filters.tag !== ''} />
         ) : (
           <>
             <ul>
@@ -409,6 +433,7 @@ export function ConversationListPane({
                       selected?.conversationId === conv.id && selected.accountId === conv.accountId
                     }
                     allAccountsMode={filters.account === ''}
+                    tags={tagsByConversation.get(conversationKey(conv))}
                     onSelect={handleSelect}
                   />
                 </li>

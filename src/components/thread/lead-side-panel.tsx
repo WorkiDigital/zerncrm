@@ -12,6 +12,7 @@ import {
   StageOwnerFields,
 } from '@/components/pipeline/lead-sections';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
+import { TagsSection } from '@/components/pipeline/lead-tags';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLeads, useLeadSync, useStages } from '@/hooks/useCrm';
@@ -115,6 +116,7 @@ function SideBody({ lead, stages }: { lead: Lead; stages: PipelineStage[] }) {
         </Link>
       </header>
       <StageOwnerFields lead={lead} stages={stages} onMoveStage={requestMove} />
+      <TagsSection lead={lead} />
       <DealSection lead={lead} stage={stage} />
       <FormAnswersSection lead={lead} />
       <OriginSection lead={lead} />

@@ -10,7 +10,9 @@ import {
   initials,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import type { Tag } from '@/lib/crm-types';
 import type { Conversation } from '@/lib/types';
+import { TagChip } from '@/components/pipeline/lead-tags';
 import { isVerifiedType, XVerifiedBadge } from './verified-badge';
 
 export function ConversationRow({
@@ -18,12 +20,14 @@ export function ConversationRow({
   isSelected,
   allAccountsMode,
   onSelect,
+  tags = [],
 }: {
   conversation: Conversation;
   isSelected: boolean;
   /** No account filter active: show the platform badge + "via account" chip. */
   allAccountsMode: boolean;
   onSelect: (conv: Conversation) => void;
+  tags?: Tag[];
 }) {
   const name = conversationDisplayName(conversation);
   const unread = Boolean(conversation.unreadCount);
@@ -100,6 +104,14 @@ export function ConversationRow({
           </span>
           {unread && <span className="ml-auto size-2 flex-none rounded-full bg-primary" />}
         </div>
+        {tags.length > 0 && (
+          <div className="mt-1 flex flex-wrap gap-1">
+            {tags.slice(0, 3).map((t) => (
+              <TagChip key={t.id} tag={t} className="py-0 text-[10px]" />
+            ))}
+            {tags.length > 3 && <span className="text-[10px] text-muted-foreground">+{tags.length - 3}</span>}
+          </div>
+        )}
         {(contactId || viaAccount) && (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             {contactId && <span className="min-w-0 truncate">{contactId}</span>}

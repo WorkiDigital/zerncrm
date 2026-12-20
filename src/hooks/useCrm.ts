@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
@@ -9,8 +9,10 @@ import type {
   Lead,
   LeadEvent,
   LeadNote,
+  LeadTag,
   PipelineStage,
   StageKind,
+  Tag,
   TeamMember,
 } from '@/lib/crm-types';
 import { createClient } from '@/lib/supabase/client';
@@ -23,6 +25,8 @@ export const crmKeys = {
   leads: ['crm', 'leads'] as const,
   team: ['crm', 'team'] as const,
   me: ['crm', 'me'] as const,
+  tags: ['crm', 'tags'] as const,
+  leadTags: ['crm', 'lead-tags'] as const,
   metrics: (from: string, to: string, bucket: string) => ['crm', 'metrics', from, to, bucket] as const,
   notes: (leadId: string) => ['crm', 'notes', leadId] as const,
   events: (leadId: string) => ['crm', 'events', leadId] as const,
@@ -363,4 +367,120 @@ export function useStageAdmin() {
     onError,
   });
   return { update, reorder, create, remove };
+}
+
+export const TAG_COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
+
+export function useTags() {
+  return useQuery({
+    queryKey: crmKeys.tags,
+    staleTime: 60_000,
+    queryFn: async (): Promise<Tag[]> => {
+      const { data, error } = await createClient().from('tags').select('*').order('name');
+      fail(error);
+      return (data ?? []) as Tag[];
+    },
+  });
+}
+
+function useLeadTagRows() {
+  return useQuery({
+    queryKey: crmKeys.leadTags,
+    staleTime: 30_000,
+    queryFn: async (): Promise<LeadTag[]> => {
+      const supabase = createClient();
+      const all: LeadTag[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from('lead_tags').select('lead_id, tag_id').range(from, from + 999);
+        fail(error);
+        all.push(...((data ?? []) as LeadTag[]));
+        if (!data || data.length < 1000) break;
+      }
+      return all;
+    },
+  });
+}
+
+/** Tags of every lead, keyed by lead id, in the tags' alphabetical order. */
+export function useTagsByLead(): Map<string, Tag[]> {
+  const tags = useTags();
+  const rows = useLeadTagRows();
+  return useMemo(() => {
+    const byId = new Map((tags.data ?? []).map((t) => [t.id, t]));
+    const map = new Map<string, Tag[]>();
+    for (const row of rows.data ?? []) {
+      const tag = byId.get(row.tag_id);
+      if (!tag) continue;
+      const list = map.get(row.lead_id) ?? [];
+      list.push(tag);
+      map.set(row.lead_id, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    return map;
+  }, [tags.data, rows.data]);
+}
+
+/** How many leads carry each tag. */
+export function useTagCounts(): Map<string, number> {
+  const rows = useLeadTagRows();
+  return useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of rows.data ?? []) map.set(r.tag_id, (map.get(r.tag_id) ?? 0) + 1);
+    return map;
+  }, [rows.data]);
+}
+
+export function useTagActions() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: crmKeys.tags }),
+      queryClient.invalidateQueries({ queryKey: crmKeys.leadTags }),
+    ]);
+  const onError = (err: unknown) =>
+    toast.error(err instanceof Error ? err.message : 'Não foi possível salvar a etiqueta');
+
+  const create = useMutation({
+    mutationFn: async (v: { name: string; color?: string }): Promise<Tag> => {
+      const supabase = createClient();
+      const name = v.name.trim();
+      const existing = queryClient.getQueryData<Tag[]>(crmKeys.tags) ?? [];
+      const color = v.color ?? TAG_COLORS[existing.length % TAG_COLORS.length];
+      const { data, error } = await supabase.from('tags').insert({ name, color }).select().single();
+      if (error?.code === '23505') throw new Error(`A etiqueta "${name}" já existe.`);
+      fail(error);
+      return data as Tag;
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const toggle = useMutation({
+    mutationFn: async (v: { leadId: string; tagId: string; on: boolean }) => {
+      const q = createClient().from('lead_tags');
+      const { error } = v.on
+        ? await q.upsert({ lead_id: v.leadId, tag_id: v.tagId }, { onConflict: 'lead_id,tag_id', ignoreDuplicates: true })
+        : await q.delete().eq('lead_id', v.leadId).eq('tag_id', v.tagId);
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const update = useMutation({
+    mutationFn: async (v: { id: string; patch: Partial<Pick<Tag, 'name' | 'color'>> }) => {
+      const { error } = await createClient().from('tags').update(v.patch).eq('id', v.id);
+      if (error?.code === '23505') throw new Error('Já existe uma etiqueta com esse nome.');
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await createClient().from('tags').delete().eq('id', id);
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  return { create, toggle, update, remove };
 }

@@ -7,8 +7,16 @@ import { selectClass } from '@/components/pipeline/lead-sections';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useLeads, useMe, useStageAdmin, useStages } from '@/hooks/useCrm';
-import type { PipelineStage, StageKind } from '@/lib/crm-types';
+import {
+  useLeads,
+  useMe,
+  useStageAdmin,
+  useStages,
+  useTagActions,
+  useTagCounts,
+  useTags,
+} from '@/hooks/useCrm';
+import type { PipelineStage, StageKind, Tag } from '@/lib/crm-types';
 
 const KIND_LABEL: Record<StageKind, string> = {
   open: 'Em andamento',
@@ -97,6 +105,101 @@ function StageRow({
   );
 }
 
+
+function TagRow({ tag, count }: { tag: Tag; count: number }) {
+  const { update, remove } = useTagActions();
+  const [name, setName] = useState(tag.name);
+  useEffect(() => setName(tag.name), [tag.name]);
+
+  const saveName = () => {
+    const next = name.trim();
+    if (!next) return setName(tag.name);
+    if (next !== tag.name) update.mutate({ id: tag.id, patch: { name: next } });
+  };
+
+  return (
+    <li className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+      <input
+        type="color"
+        aria-label={`Cor da etiqueta ${tag.name}`}
+        defaultValue={tag.color}
+        key={tag.color}
+        onBlur={(e) => e.target.value !== tag.color && update.mutate({ id: tag.id, patch: { color: e.target.value } })}
+        className="size-8 flex-none cursor-pointer rounded border border-[var(--chat-border)] bg-transparent p-0.5"
+      />
+      <Input
+        aria-label="Nome da etiqueta"
+        value={name}
+        maxLength={30}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={saveName}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        className="h-8 min-w-40 flex-1"
+      />
+      <span className="w-20 flex-none text-right text-xs tabular-nums text-muted-foreground">{count} lead(s)</span>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Excluir etiqueta ${tag.name}`}
+        disabled={remove.isPending}
+        onClick={() =>
+          window.confirm(
+            count > 0
+              ? `Excluir a etiqueta "${tag.name}"? Ela será removida de ${count} lead(s).`
+              : `Excluir a etiqueta "${tag.name}"?`,
+          ) && remove.mutate(tag.id)
+        }
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    </li>
+  );
+}
+
+function TagsAdmin() {
+  const { data: tags = [] } = useTags();
+  const counts = useTagCounts();
+  const { create } = useTagActions();
+  const [name, setName] = useState('');
+  const add = () => {
+    if (!name.trim()) return;
+    create.mutate({ name }, { onSuccess: () => setName('') });
+  };
+
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-base font-semibold tracking-tight">Etiquetas</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Marcadores livres para os leads, como “quente” ou “turma SP”. Qualquer pessoa da equipe cria e aplica no
+          painel do lead. Aqui você renomeia, troca a cor e exclui.
+        </p>
+      </div>
+      {tags.length > 0 && (
+        <ul className="divide-y divide-[var(--chat-border)] rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)]">
+          {tags.map((t) => (
+            <TagRow key={t.id} tag={t} count={counts.get(t.id) ?? 0} />
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--chat-border)] p-3">
+        <Input
+          aria-label="Nome da nova etiqueta"
+          placeholder="Nome da nova etiqueta"
+          value={name}
+          maxLength={30}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+          className="h-8 min-w-40 flex-1"
+        />
+        <Button size="sm" onClick={add} disabled={!name.trim() || create.isPending}>
+          <Plus /> Adicionar etiqueta
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export default function FunnelSettingsPage() {
   const stages = useStages();
   const leads = useLeads();
@@ -137,7 +240,7 @@ export default function FunnelSettingsPage() {
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-4 p-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">Configurar funil</h1>
+            <h1 className="text-xl font-semibold tracking-tight">Configurar funil e etiquetas</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Renomeie etapas, troque as cores e mude a ordem. A mudança vale para o pipeline, os
               resultados e o painel do lead.
@@ -202,6 +305,7 @@ export default function FunnelSettingsPage() {
                   <Plus /> Adicionar etapa
                 </Button>
               </div>
+              <TagsAdmin />
             </>
           )}
         </div>

@@ -1,34 +1,19 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { CrmNav } from '@/components/pipeline/crm-nav';
+import { FilterBar } from '@/components/pipeline/filter-bar';
 import { LeadCard } from '@/components/pipeline/lead-card';
 import { LeadPanel } from '@/components/pipeline/lead-panel';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useLeads, useLeadSync, useStages, useTeam } from '@/hooks/useCrm';
+import { useLeads, useLeadSync, useStages, useTags, useTagsByLead, useTeam } from '@/hooks/useCrm';
 import { useStageMove } from '@/hooks/useStageMove';
 import { formatBRL } from '@/lib/crm-format';
+import { campaignOptions, EMPTY_FILTERS, leadMatches, type LeadFilters } from '@/lib/crm-filters';
 import type { Lead } from '@/lib/crm-types';
 import { cn } from '@/lib/utils';
-
-function matches(lead: Lead, q: string): boolean {
-  if (!q) return true;
-  const needle = q.toLowerCase();
-  const digits = q.replace(/\D/g, '');
-  const haystack = [
-    lead.name,
-    lead.source.campaignName,
-    ...Object.values(lead.form_answers ?? {}),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
-  if (haystack.includes(needle)) return true;
-  return digits.length >= 3 && (lead.phone ?? '').replace(/\D/g, '').includes(digits);
-}
 
 export default function PipelinePage() {
   const stages = useStages();
@@ -36,15 +21,21 @@ export default function PipelinePage() {
   const { data: team = [] } = useTeam();
   const { sync, syncing } = useLeadSync();
   const { requestMove, dialog: stageDialog } = useStageMove(stages.data ?? []);
-  const [query, setQuery] = useState('');
+  const { data: allTags = [] } = useTags();
+  const tagsByLead = useTagsByLead();
+  const [filters, setFilters] = useState<LeadFilters>(EMPTY_FILTERS);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<string | null>(null);
 
-  const visible = useMemo(
-    () => (leads.data ?? []).filter((l) => matches(l, query.trim())),
-    [leads.data, query],
-  );
+  const visible = useMemo(() => {
+    const ctx = {
+      tagsByLead,
+      openStageIds: new Set((stages.data ?? []).filter((s) => s.kind === 'open').map((s) => s.id)),
+    };
+    return (leads.data ?? []).filter((l) => leadMatches(l, filters, ctx));
+  }, [leads.data, stages.data, filters, tagsByLead]);
+  const campaigns = useMemo(() => campaignOptions(leads.data ?? []), [leads.data]);
   const byStage = useMemo(() => {
     const map = new Map<string, Lead[]>();
     for (const lead of visible) {
@@ -68,15 +59,6 @@ export default function PipelinePage() {
   return (
     <div className="flex h-dvh flex-col bg-[var(--chat-canvas)] text-foreground">
       <CrmNav active="pipeline">
-        <div className="relative hidden sm:block">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar lead"
-            className="h-8 w-56 pl-8"
-          />
-        </div>
         <Button
           variant="ghost"
           size="icon"
@@ -87,6 +69,16 @@ export default function PipelinePage() {
           <RefreshCw className={cn('size-4', syncing && 'animate-spin')} />
         </Button>
       </CrmNav>
+
+      <FilterBar
+        filters={filters}
+        onChange={setFilters}
+        team={team}
+        tags={allTags}
+        campaigns={campaigns}
+        shown={visible.length}
+        total={leads.data?.length ?? 0}
+      />
 
       {(leads.error || stages.error) && (
         <p role="alert" className="border-b border-[var(--chat-border)] p-3 text-sm text-destructive">
@@ -137,6 +129,7 @@ export default function PipelinePage() {
                         lead={lead}
                         stageKind={stage.kind}
                         ownerName={ownerName(lead.owner_id)}
+                        tags={tagsByLead.get(lead.id)}
                         dragging={draggingId === lead.id}
                         onOpen={() => setOpenId(lead.id)}
                         onDragStart={() => setDraggingId(lead.id)}

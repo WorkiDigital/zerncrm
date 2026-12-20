@@ -9,6 +9,7 @@ export interface InboxFilters {
   sort: 'date-desc' | 'date-asc' | 'unanswered';
   conversation: string;
   q: string;
+  tag: string;
 }
 
 const DEFAULTS: InboxFilters = {
@@ -17,6 +18,7 @@ const DEFAULTS: InboxFilters = {
   sort: 'date-desc',
   conversation: '',
   q: '',
+  tag: '',
 };
 
 const FILTER_KEYS = Object.keys(DEFAULTS) as (keyof InboxFilters)[];
@@ -58,6 +60,8 @@ export function useUrlFilters(): {
     if (conversation !== null) fromUrl.conversation = conversation;
     const q = params.get('q');
     if (q !== null) fromUrl.q = q;
+    const tag = params.get('tag');
+    if (tag !== null) fromUrl.tag = tag;
 
     if (Object.keys(fromUrl).length > 0) {
       setFilters((prev) => ({ ...prev, ...fromUrl }));

@@ -10,16 +10,18 @@ import {
   staleLevel,
   timeAgoPt,
 } from '@/lib/crm-format';
-import type { Lead, StageKind } from '@/lib/crm-types';
+import type { Lead, StageKind, Tag } from '@/lib/crm-types';
 import { formatPhonePretty } from '@/lib/format';
 import { pickFormHighlights } from '@/lib/lead-form';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
+import { TagChip } from '@/components/pipeline/lead-tags';
 import { cn } from '@/lib/utils';
 
 export function LeadCard({
   lead,
   stageKind,
   ownerName,
+  tags = [],
   dragging,
   onOpen,
   onDragStart,
@@ -28,6 +30,7 @@ export function LeadCard({
   lead: Lead;
   stageKind: StageKind;
   ownerName?: string;
+  tags?: Tag[];
   dragging: boolean;
   onOpen: () => void;
   onDragStart: () => void;
@@ -74,6 +77,16 @@ export function LeadCard({
         <p className="truncate text-xs text-muted-foreground">{formatPhonePretty(lead.phone)}</p>
       )}
       {subtitle && <p className="truncate text-xs">{subtitle}</p>}
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {tags.slice(0, 3).map((t) => (
+            <TagChip key={t.id} tag={t} />
+          ))}
+          {tags.length > 3 && (
+            <span className="rounded-full px-1.5 py-0.5 text-xs text-muted-foreground">+{tags.length - 3}</span>
+          )}
+        </div>
+      )}
       {h.revenue && (
         <p className="truncate text-xs text-muted-foreground">Faturamento: {h.revenue}</p>
       )}

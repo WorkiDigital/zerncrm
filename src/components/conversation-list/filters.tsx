@@ -11,6 +11,7 @@ import {
 import { CRM_PLATFORMS } from "@/lib/capabilities";
 import { cn } from "@/lib/utils";
 import type { InboxFilters } from "@/hooks/useUrlFilters";
+import type { Tag } from "@/lib/crm-types";
 import type { Platform } from "@/lib/types";
 
 const SORT_OPTIONS: { value: InboxFilters["sort"]; label: string }[] = [
@@ -30,7 +31,9 @@ function ItemCheck({ active }: { active: boolean }) {
 export function FilterRow({
   filters,
   setFilter,
+  tags = [],
 }: {
+  tags?: Tag[];
   filters: InboxFilters;
   setFilter: <K extends keyof InboxFilters>(
     key: K,
@@ -76,6 +79,30 @@ export function FilterRow({
                 <PlatformIcon platform={p} className="size-4" />
                 {PLATFORM_LABELS[p]}
                 <ItemCheck active={platform === p} />
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+
+      {tags.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label="Filtrar por etiqueta" className={PILL_CLASS}>
+            <span className="truncate">
+              {tags.find((t) => t.id === filters.tag)?.name ?? "Etiquetas"}
+            </span>
+            <ChevronDown className="size-3 flex-none opacity-60" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuItem onSelect={() => setFilter("tag", "")}>
+              Todas
+              <ItemCheck active={filters.tag === ""} />
+            </DropdownMenuItem>
+            {tags.map((t) => (
+              <DropdownMenuItem key={t.id} onSelect={() => setFilter("tag", t.id)}>
+                <span className="size-2.5 flex-none rounded-full" style={{ background: t.color }} />
+                <span className="truncate">{t.name}</span>
+                <ItemCheck active={filters.tag === t.id} />
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

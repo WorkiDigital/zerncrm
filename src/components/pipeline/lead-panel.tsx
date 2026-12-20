@@ -11,6 +11,7 @@ import {
   StageOwnerFields,
 } from '@/components/pipeline/lead-sections';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
+import { TagsSection } from '@/components/pipeline/lead-tags';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -86,6 +87,7 @@ function PanelBody({
           </Button>
         )}
 
+        <TagsSection lead={lead} />
         <DealSection lead={lead} stage={stage} />
         <FormAnswersSection lead={lead} />
         <OriginSection lead={lead} />
