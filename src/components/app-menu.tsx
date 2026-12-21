@@ -67,14 +67,14 @@ export function AppMenu() {
         {admin && (
           <DropdownMenuItem asChild>
             <Link href="/settings/funil">
-              <Funnel /> Configurar funil
+              <Funnel /> Funil e automações
             </Link>
           </DropdownMenuItem>
         )}
         {admin && (
           <DropdownMenuItem asChild>
             <Link href="/team">
-              <Users /> Equipe
+              <Users /> Equipe e acessos
             </Link>
           </DropdownMenuItem>
         )}

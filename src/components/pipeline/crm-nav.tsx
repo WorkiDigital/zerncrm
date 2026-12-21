@@ -1,11 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, Blocks, Funnel, Users, BookUser } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, Blocks, Funnel, Users, BookUser, Settings, ChevronDown } from 'lucide-react';
 import { AppMenu } from '@/components/app-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UsagePill } from '@/components/usage/usage-meter';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useMe } from '@/hooks/useCrm';
 import { canViewResults } from '@/lib/crm-access';
 import { cn } from '@/lib/utils';
@@ -60,25 +66,41 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
           </Link>
         </Button>
       )}
-      {me?.role === 'admin' && (
-        <Button variant="ghost" size="sm" asChild className={cn(link('funnel'), 'hidden lg:inline-flex')}>
-          <Link href="/settings/funil">
-            <Funnel /> Funil
-          </Link>
-        </Button>
-      )}
-      {me?.role === 'admin' && (
-        <Button variant="ghost" size="sm" asChild className={cn(link('team'), 'hidden lg:inline-flex')}>
-          <Link href="/team">
-            <Users /> Equipe
-          </Link>
-        </Button>
-      )}
-      <Button variant="ghost" size="sm" asChild className={cn(link('settings'), 'hidden lg:inline-flex')}>
-        <Link href="/settings">
-          <Blocks /> Integrações
-        </Link>
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={cn(
+              'hidden gap-1.5 text-muted-foreground lg:inline-flex',
+              (active === 'funnel' || active === 'team' || active === 'settings') && 'bg-accent text-accent-foreground',
+            )}
+          >
+            <Settings /> Configurações <ChevronDown className="size-3.5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-56">
+          {me?.role === 'admin' && (
+            <DropdownMenuItem asChild>
+              <Link href="/settings/funil" aria-current={active === 'funnel' ? 'page' : undefined}>
+                <Funnel /> Funil e automações
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {me?.role === 'admin' && (
+            <DropdownMenuItem asChild>
+              <Link href="/team" aria-current={active === 'team' ? 'page' : undefined}>
+                <Users /> Equipe e acessos
+              </Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem asChild>
+            <Link href="/settings" aria-current={active === 'settings' ? 'page' : undefined}>
+              <Blocks /> Integrações
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <div className="ml-auto flex items-center gap-1">
         {children}
         <UsagePill className="hidden xl:flex" />

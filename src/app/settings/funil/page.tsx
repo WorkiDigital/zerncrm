@@ -1,7 +1,8 @@
 'use client';
 
 import { plural } from '@/lib/utils';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { AutomationsPanel } from '@/components/funnel/automations-panel';
 import { DateTypesPanel } from '@/components/funnel/date-types-panel';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   useLeads,
   useMe,
@@ -222,11 +224,42 @@ function TagsAdmin() {
   );
 }
 
-export default function FunnelSettingsPage() {
+const TABS = [
+  { value: 'etapas', label: 'Pipelines e etapas' },
+  { value: 'etiquetas', label: 'Etiquetas' },
+  { value: 'datas', label: 'Tipos de data' },
+  { value: 'automacoes', label: 'Automações' },
+] as const;
+type TabValue = (typeof TABS)[number]['value'];
+const DEFAULT_TAB: TabValue = 'etapas';
+const isTab = (v: string | null): v is TabValue => TABS.some((t) => t.value === v);
+
+function FunnelSettings() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tab: TabValue = isTab(params.get('tab')) ? (params.get('tab') as TabValue) : DEFAULT_TAB;
+  /** A aba e o pipeline ficam no endereço: atualizar a página ou mandar o link mantém o lugar. */
+  const setUrl = (patch: { tab?: TabValue; pipeline?: string }) => {
+    const next = new URLSearchParams(params.toString());
+    if (patch.tab) {
+      if (patch.tab === DEFAULT_TAB) next.delete('tab');
+      else next.set('tab', patch.tab);
+    }
+    if (patch.pipeline) next.set('pipeline', patch.pipeline);
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
   const stages = useStages();
   const pipelines = usePipelines();
   const leads = useLeads();
-  const { pipelineId, select: selectPipeline } = useSelectedPipeline(pipelines.data ?? []);
+  const { pipelineId: savedPipelineId, select: rememberPipeline } = useSelectedPipeline(pipelines.data ?? []);
+  const urlPipeline = params.get('pipeline');
+  const pipelineId = (pipelines.data ?? []).some((p) => p.id === urlPipeline) ? urlPipeline : savedPipelineId;
+  const selectPipeline = (id: string) => {
+    rememberPipeline(id);
+    setUrl({ pipeline: id });
+  };
   const { data: me, isLoading: meLoading } = useMe();
   const { reorder, create } = useStageAdmin();
   const [name, setName] = useState('');
@@ -280,9 +313,9 @@ export default function FunnelSettingsPage() {
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-4 p-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">Configurar funil, etiquetas e automações</h1>
+            <h1 className="text-xl font-semibold tracking-tight">Funil e automações</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Crie pipelines, renomeie etapas, troque as cores e mude a ordem. A mudança vale para o pipeline, os
+              Pipelines, etapas, etiquetas, tipos de data e regras automáticas. A mudança vale para o pipeline, os
               resultados e o painel do lead.
             </p>
           </div>
@@ -294,80 +327,103 @@ export default function FunnelSettingsPage() {
               Só administradores podem configurar o funil.
             </p>
           ) : (
-            <>
-              <PipelinesPanel
-                pipelines={pipelineList}
-                activeId={pipelineId}
-                leadCounts={leadCounts}
-                stageCounts={stageCounts}
-                onSelect={selectPipeline}
-              />
-              <div>
-                <h2 className="text-base font-semibold tracking-tight">
-                  Etapas{activePipeline ? ` de ${activePipeline.name}` : ''}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Cada pipeline precisa de pelo menos uma etapa em andamento, uma de ganho e uma de perdido.
-                </p>
-              </div>
-              <ul className="divide-y divide-[var(--chat-border)] rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)]">
-                {list.map((s, i) => (
-                  <StageRow
-                    key={s.id}
-                    stage={s}
-                    index={i}
-                    total={list.length}
-                    leadCount={counts.get(s.id) ?? 0}
-                    onMove={(d) => move(i, d)}
-                  />
+            <Tabs value={tab} onValueChange={(v) => setUrl({ tab: v as TabValue })} className="gap-4">
+              <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto" aria-label="Seções do funil">
+                {TABS.map((t) => (
+                  <TabsTrigger key={t.value} value={t.value} className="h-9 flex-none px-3">
+                    {t.label}
+                  </TabsTrigger>
                 ))}
-              </ul>
-              <p className="text-xs text-muted-foreground">
-                Dica: deixe as etapas de ganho e perdido no fim. “Novo lead” do pipeline padrão recebe os
-                leads novos e não pode ser excluída. O tipo da etapa decide o que acontece ao mover um lead para ela.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--chat-border)] p-3">
-                <input
-                  type="color"
-                  aria-label="Cor da nova etapa"
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
-                  className="size-8 flex-none cursor-pointer rounded border border-[var(--chat-border)] bg-transparent p-0.5"
+              </TabsList>
+              <TabsContent value="etapas" className="space-y-4">
+                <PipelinesPanel
+                  pipelines={pipelineList}
+                  activeId={pipelineId}
+                  leadCounts={leadCounts}
+                  stageCounts={stageCounts}
+                  onSelect={selectPipeline}
                 />
-                <Input
-                  aria-label="Nome da nova etapa"
-                  placeholder="Nome da nova etapa…"
-                  value={name}
-                  maxLength={40}
-                  onChange={(e) => setName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && add()}
-                  className="h-8 min-w-40 flex-1"
-                />
-                <select
-                  aria-label="Tipo da nova etapa"
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as StageKind)}
-                  className={`${selectClass} h-8 w-auto`}
-                >
-                  {(Object.keys(KIND_LABEL) as StageKind[]).map((k) => (
-                    <option key={k} value={k}>
-                      {KIND_LABEL[k]}
-                    </option>
+                <div>
+                  <h2 className="text-base font-semibold tracking-tight">
+                    Etapas{activePipeline ? ` de ${activePipeline.name}` : ''}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Cada pipeline precisa de pelo menos uma etapa em andamento, uma de ganho e uma de perdido.
+                  </p>
+                </div>
+                <ul className="divide-y divide-[var(--chat-border)] rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)]">
+                  {list.map((s, i) => (
+                    <StageRow
+                      key={s.id}
+                      stage={s}
+                      index={i}
+                      total={list.length}
+                      leadCount={counts.get(s.id) ?? 0}
+                      onMove={(d) => move(i, d)}
+                    />
                   ))}
-                </select>
-                <Button size="sm" onClick={add} disabled={!name.trim() || create.isPending}>
-                  <Plus /> Adicionar etapa
-                </Button>
-              </div>
-              <TagsAdmin />
-              <DateTypesPanel />
-              <AutomationsPanel />
-            </>
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  Dica: deixe as etapas de ganho e perdido no fim. “Novo lead” do pipeline padrão recebe os
+                  leads novos e não pode ser excluída. O tipo da etapa decide o que acontece ao mover um lead para ela.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--chat-border)] p-3">
+                  <input
+                    type="color"
+                    aria-label="Cor da nova etapa"
+                    value={color}
+                    onChange={(e) => setColor(e.target.value)}
+                    className="size-8 flex-none cursor-pointer rounded border border-[var(--chat-border)] bg-transparent p-0.5"
+                  />
+                  <Input
+                    aria-label="Nome da nova etapa"
+                    placeholder="Nome da nova etapa…"
+                    value={name}
+                    maxLength={40}
+                    onChange={(e) => setName(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && add()}
+                    className="h-8 min-w-40 flex-1"
+                  />
+                  <select
+                    aria-label="Tipo da nova etapa"
+                    value={kind}
+                    onChange={(e) => setKind(e.target.value as StageKind)}
+                    className={`${selectClass} h-8 w-auto`}
+                  >
+                    {(Object.keys(KIND_LABEL) as StageKind[]).map((k) => (
+                      <option key={k} value={k}>
+                        {KIND_LABEL[k]}
+                      </option>
+                    ))}
+                  </select>
+                  <Button size="sm" onClick={add} disabled={!name.trim() || create.isPending}>
+                    <Plus /> Adicionar etapa
+                  </Button>
+                </div>
+              </TabsContent>
+              <TabsContent value="etiquetas">
+                <TagsAdmin />
+              </TabsContent>
+              <TabsContent value="datas">
+                <DateTypesPanel />
+              </TabsContent>
+              <TabsContent value="automacoes">
+                <AutomationsPanel />
+              </TabsContent>
+            </Tabs>
           )}
         </div>
       </main>
       <MobileTabBar />
     </div>
+  );
+}
+
+export default function FunnelSettingsPage() {
+  return (
+    <Suspense fallback={<Skeleton className="m-4 h-64" />}>
+      <FunnelSettings />
+    </Suspense>
   );
 }
