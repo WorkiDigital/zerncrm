@@ -606,6 +606,57 @@ export function useTagActions() {
   return { create, toggle, update, remove };
 }
 
+/** Os ids vão na URL do pedido: em lotes de 100 para a lista grande não estourar o tamanho. */
+async function inChunks(
+  ids: string[],
+  run: (chunk: string[]) => PromiseLike<{ error: { message: string } | null }>,
+): Promise<{ error: { message: string } | null }> {
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await run(ids.slice(i, i + 100));
+    if (error) return { error };
+  }
+  return { error: null };
+}
+
+/** Ações em lote da lista de contatos: etiqueta e responsável de vários leads de uma vez. */
+export function useBulkLeadActions() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: crmKeys.leads }),
+      queryClient.invalidateQueries({ queryKey: crmKeys.leadTags }),
+    ]);
+  const onError = (err: unknown) =>
+    toast.error(err instanceof Error ? err.message : 'Não foi possível aplicar em todos os contatos');
+
+  const tag = useMutation({
+    mutationFn: async (v: { leadIds: string[]; tagId: string; on: boolean }) => {
+      const q = createClient().from('lead_tags');
+      const { error } = v.on
+        ? await q.upsert(
+            v.leadIds.map((lead_id) => ({ lead_id, tag_id: v.tagId })),
+            { onConflict: 'lead_id,tag_id', ignoreDuplicates: true },
+          )
+        : await inChunks(v.leadIds, (ids) => q.delete().in('lead_id', ids).eq('tag_id', v.tagId));
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const owner = useMutation({
+    mutationFn: async (v: { leadIds: string[]; ownerId: string | null }) => {
+      const supabase = createClient();
+      const { error } = await inChunks(v.leadIds, (ids) =>
+        supabase.from('leads').update({ owner_id: v.ownerId }).in('id', ids),
+      );
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  return { tag, owner };
+}
+
 /** Convites ainda não usados (só administrador enxerga). */
 export function useInvites() {
   return useQuery({

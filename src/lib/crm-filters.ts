@@ -42,11 +42,11 @@ export interface FilterContext {
   now?: Date;
 }
 
-function textMatches(lead: Lead, query: string, tagNames: string[]): boolean {
+export function textMatches(lead: Lead, query: string, tagNames: string[]): boolean {
   if (!query) return true;
   const needle = query.toLowerCase();
   const digits = query.replace(/\D/g, '');
-  const haystack = [lead.name, lead.source?.campaignName, ...tagNames, ...Object.values(lead.form_answers ?? {})]
+  const haystack = [lead.name, lead.username, lead.source?.campaignName, ...tagNames, ...Object.values(lead.form_answers ?? {})]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();

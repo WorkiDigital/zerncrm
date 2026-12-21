@@ -10,6 +10,7 @@ import {
   Blocks,
   Funnel,
   Users,
+  BookUser,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,6 +48,11 @@ export function AppMenu() {
         <DropdownMenuItem asChild>
           <Link href="/pipeline">
             <SquareKanban /> Pipeline
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/contatos">
+            <BookUser /> Contatos
           </Link>
         </DropdownMenuItem>
         {(!me || canViewResults(me)) && (

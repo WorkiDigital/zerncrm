@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, MoreHorizontal, Blocks, Funnel, Users } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, MoreHorizontal, Blocks, Funnel, Users, BookUser } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +26,7 @@ export function MobileTabBar({ className }: { className?: string }) {
     const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
     return cn(TAB, active ? 'font-medium text-primary' : 'text-muted-foreground');
   };
-  const moreActive = ['/settings', '/team'].some((p) => pathname.startsWith(p));
+  const moreActive = ['/contatos', '/settings', '/team'].some((p) => pathname.startsWith(p));
 
   return (
     <nav
@@ -59,6 +59,11 @@ export function MobileTabBar({ className }: { className?: string }) {
           Mais
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="end" collisionPadding={8} className="w-56">
+          <DropdownMenuItem asChild>
+            <Link href="/contatos">
+              <BookUser /> Contatos
+            </Link>
+          </DropdownMenuItem>
           {admin && (
             <DropdownMenuItem asChild>
               <Link href="/settings/funil">

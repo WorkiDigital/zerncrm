@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, Blocks, Funnel, Users } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, Blocks, Funnel, Users, BookUser } from 'lucide-react';
 import { AppMenu } from '@/components/app-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UsagePill } from '@/components/usage/usage-meter';
@@ -10,11 +10,12 @@ import { useMe } from '@/hooks/useCrm';
 import { canViewResults } from '@/lib/crm-access';
 import { cn } from '@/lib/utils';
 
-type Page = 'inbox' | 'pipeline' | 'results' | 'funnel' | 'team' | 'settings';
+type Page = 'inbox' | 'pipeline' | 'contacts' | 'results' | 'funnel' | 'team' | 'settings';
 
 const TITLES: Record<Page, string> = {
   inbox: 'Conversas',
   pipeline: 'Pipeline',
+  contacts: 'Contatos',
   results: 'Dashboard',
   funnel: 'Configurar funil',
   team: 'Equipe',
@@ -41,6 +42,11 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
       <Button variant="ghost" size="sm" asChild className={cn(link('pipeline'), 'hidden md:inline-flex')}>
         <Link href="/pipeline">
           <SquareKanban /> Pipeline
+        </Link>
+      </Button>
+      <Button variant="ghost" size="sm" asChild className={cn(link('contacts'), 'hidden md:inline-flex')}>
+        <Link href="/contatos">
+          <BookUser /> Contatos
         </Link>
       </Button>
       {(!me || canViewResults(me)) && (
