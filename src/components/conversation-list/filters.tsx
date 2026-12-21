@@ -16,14 +16,14 @@ import type { InboxFilters } from "@/hooks/useUrlFilters";
 import type { Tag } from "@/lib/crm-types";
 import type { Platform } from "@/lib/types";
 
-const SORT_OPTIONS: { value: InboxFilters["sort"]; label: string }[] = [
-  { value: "date-desc", label: "Mais recentes primeiro" },
-  { value: "date-asc", label: "Mais antigas primeiro" },
-  { value: "unanswered", label: "Sem resposta primeiro" },
+const SORT_OPTIONS: { value: InboxFilters["sort"]; label: string; short: string }[] = [
+  { value: "date-desc", label: "Mais recentes primeiro", short: "Recentes" },
+  { value: "date-asc", label: "Mais antigas primeiro", short: "Antigas" },
+  { value: "unanswered", label: "Sem resposta primeiro", short: "Sem resposta" },
 ];
 
 const PILL_CLASS =
-  "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full border border-[var(--chat-border)] px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground data-[state=open]:bg-[var(--chat-hover)] data-[state=open]:text-foreground";
+  "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full border border-[var(--chat-border)] px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground data-[state=open]:bg-[var(--chat-hover)] data-[state=open]:text-foreground";
 
 function ItemCheck({ active }: { active: boolean }) {
   return <Check className={cn("ml-auto size-3.5", !active && "opacity-0")} />;
@@ -52,11 +52,11 @@ export function FilterRow({
     ? (filters.platform as Platform)
     : null;
   const sortLabel =
-    SORT_OPTIONS.find((o) => o.value === filters.sort)?.label ??
-    SORT_OPTIONS[0].label;
+    SORT_OPTIONS.find((o) => o.value === filters.sort)?.short ??
+    SORT_OPTIONS[0].short;
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       {channels.length > 1 && (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -67,7 +67,7 @@ export function FilterRow({
               <PlatformIcon platform={platform} className="size-3.5" />
             )}
             <span className="truncate">
-              {platform ? PLATFORM_LABELS[platform] : "Todos os canais"}
+              {platform ? PLATFORM_LABELS[platform] : "Canais"}
             </span>
             <ChevronDown className="size-3 flex-none opacity-60" />
           </DropdownMenuTrigger>
