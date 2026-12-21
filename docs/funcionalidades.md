@@ -48,6 +48,7 @@ Limites conhecidos: o valor em R$ é escondido na tela, não no banco; lead sem 
 - Filtros: etapa, responsável, campanha, canal e etiquetas, com escolha entre "qualquer uma" e "todas juntas".
 - Ordenação por coluna, 50 por página.
 - **Ações em lote:** adicionar ou remover etiqueta e trocar o responsável dos contatos marcados.
+- **Excluir (só administrador):** o botão aparece na barra de ações em lote, com confirmação. Apaga o lead com as notas, o histórico, as etiquetas e os registros de envio à Meta, e **não dá para desfazer**. O telefone vai para a lista de bloqueio (veja abaixo); contato do Instagram, que não tem telefone, não entra nela. O que já foi enviado à Meta continua lá.
 - Clicar na linha abre a mesma ficha do lead do Pipeline. As permissões são as mesmas do resto do sistema.
 
 ## Configurar funil (`/settings/funil`, só administrador)
@@ -102,7 +103,13 @@ Limites: só mensagem recebida de WhatsApp gera aviso, e todos os aparelhos de q
 
 ## Excluir leads e lista de bloqueio
 
-Não há botão de excluir lead na tela. A exclusão é feita no banco, e uma lista de bloqueio por telefone impede que a sincronização recrie o lead, esconde a conversa e silencia as notificações dele. Não há tela para gerenciar a lista.
+O administrador exclui leads na página **Contatos** (marque os contatos e use **Excluir**). Como a conversa continua existindo na Zernio, o telefone de cada lead excluído entra numa **lista de bloqueio**, que:
+
+- impede que o lead seja recriado: o banco ignora qualquer criação de lead com telefone bloqueado, por qualquer caminho (sincronização de conversas, formulário da Meta), sem erro e sem afetar o resto do lote;
+- esconde a conversa na lista de Conversas;
+- silencia as notificações push desse telefone.
+
+Limites: a conversa continua na Zernio (o CRM só a esconde, e quem abrir o endereço direto dela ainda consegue vê-la). Não há tela para gerenciar a lista: para voltar a aceitar um telefone, é preciso apagar a linha dele em `lead_blocklist` no banco.
 
 ## Tempo real
 

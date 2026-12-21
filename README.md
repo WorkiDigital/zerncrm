@@ -10,7 +10,7 @@ Fork do [Unified Inbox](https://github.com/zernio-dev/unified-inbox) (MIT). O or
 
 - **Conversas** (`/`): WhatsApp e Instagram (Direct) no estilo do WhatsApp, com templates, mensagens interativas, áudio, anexos, reações, busca e painel do lead ao lado.
 - **Pipeline** (`/pipeline`): kanban com etapas configuráveis, valor do negócio, motivo de ganho e perda, próxima ação, data marcada (call, reunião, evento), etiquetas, filtros e o **Radar** (lead esperando resposta ou esfriando).
-- **Contatos** (`/contatos`): todos os leads em tabela, com busca, filtros, ordenação e ações em lote (etiqueta e responsável).
+- **Contatos** (`/contatos`): todos os leads em tabela, com busca, filtros, ordenação e ações em lote (etiqueta e responsável; o administrador também exclui).
 - **Dashboard** (`/resultados`): leads, conversão por etapa, tempo de primeira resposta, engajamento, perdas, campanhas, responsáveis, consumo de mensagens e **metas do mês** com nome, etapa e responsável livres.
 - **Configurar funil** (`/settings/funil`): etapas, etiquetas, tipos de data e **automações por origem** (todo lead que chega por um canal ganha etiqueta e responsável).
 - **Equipe** (`/team`): o administrador cria o acesso de cada pessoa e define permissões (enviar, mover etapa, ver dashboard, ver só os próprios leads) e canais (WhatsApp, Instagram).

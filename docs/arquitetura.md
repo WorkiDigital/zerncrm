@@ -49,7 +49,7 @@ As chamadas à Zernio têm tempo limite de 30 s até a resposta começar (120 s 
 
 ## Banco de dados
 
-Tudo está em `supabase/migrations/`, em 26 arquivos, para rodar em ordem.
+Tudo está em `supabase/migrations/`, em 27 arquivos, para rodar em ordem.
 
 | Tabela | Para quê |
 |---|---|
@@ -61,14 +61,18 @@ Tudo está em `supabase/migrations/`, em 26 arquivos, para rodar em ordem.
 | `lead_date_types` | Tipos da data marcada |
 | `lead_automations` | Regras por origem |
 | `crm_goals` | Metas do mês |
-| `lead_blocklist` | Telefones que não voltam a virar lead |
+| `lead_blocklist` | Telefones de leads excluídos, que não voltam a virar lead (chave: DDD + últimos 8 dígitos). Leem os aprovados; só o administrador grava e apaga |
 | `message_ledger`, `usage_settings`, `usage_adjustments` | Consumo de mensagens (só metadados) |
 | `meta_settings`, `meta_events` | Configuração e fila dos eventos de conversão |
 | `push_subscriptions` | Aparelhos com notificação ligada |
 
 Funções principais: `crm_metrics` (todos os números do Dashboard em um JSON), `crm_goal_progress` (realizado das metas), `usage_month` (consumo), `meta_overview` (saúde da Meta), `team_create_member` e `team_set_password` (só administrador), `automation_apply_existing`, `create_stage` e `reorder_stages`, e as três `push_webhook_*` usadas pelo webhook.
 
-O esquema `private` guarda as funções de apoio das regras de acesso (`is_admin`, `is_approved`, `sees_all_leads`, `sees_channel`, `member_allows`, `lead_origin`) e o hash do segredo do webhook.
+O esquema `private` guarda as funções de apoio das regras de acesso (`is_admin`, `is_approved`, `sees_all_leads`, `sees_channel`, `member_allows`, `lead_origin`, `phone_key`) e o hash do segredo do webhook.
+
+**Gatilhos em `leads` que rodam quando o lead nasce**, nesta ordem (antes de gravar, por ordem alfabética do nome): `leads_00_blocklist` (descarta, sem erro, a linha cujo telefone está em `lead_blocklist`; o `00` no nome garante que rode primeiro), `leads_automation_owner` (define o responsável pela regra de origem) e, depois de gravar, `leads_automation_tags` (aplica as etiquetas). A mesma lógica de chave de telefone existe no banco (`private.phone_key`) e no código (`phoneKey()` em `src/lib/meta-capi.ts`) e precisa ficar igual nos dois.
+
+**Excluir lead** é feito pelo navegador direto no Supabase: a regra `leads_delete` só aceita administrador, e as notas, o histórico, as etiquetas e os eventos da Meta do lead saem em cascata. Antes de apagar, o app grava o telefone na `lead_blocklist` (`useDeleteLeads`, em `src/hooks/useCrm.ts`).
 
 ## Permissões: três camadas
 
