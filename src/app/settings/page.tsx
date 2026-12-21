@@ -10,6 +10,7 @@ import {
 } from '@/components/error-screens';
 import { PlatformIcon } from '@/components/platform-icon';
 import { McpPanel } from '@/components/mcp/mcp-panel';
+import { LoginBrandPanel } from '@/components/settings/login-brand-panel';
 import { FormsPanel } from '@/components/meta/forms-panel';
 import { MetaPanel } from '@/components/meta/meta-panel';
 import { PushPanel } from '@/components/push-panel';
@@ -212,6 +213,7 @@ export default function SettingsPage() {
         <FormsPanel />
         <MetaPanel />
         <McpPanel />
+        <LoginBrandPanel />
 
         <section className="mt-8">
           <h2 className="text-sm font-semibold">Tema</h2>

@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label';
 import { EagleBackdrop } from '@/components/thread/eagle-backdrop';
 import { safeNext } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/client';
+import { useLoginBrand } from '@/hooks/useBrand';
+import { DEFAULT_LOGIN_BRAND } from '@/lib/brand';
 
 function translateAuthError(message: string): string {
   const m = message.toLowerCase();
@@ -23,6 +25,7 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
+  const brand = useLoginBrand();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,10 +70,13 @@ function LoginForm() {
               height={64}
               className="mx-auto size-16"
             />
-            <h1 className="mt-3 text-lg font-semibold tracking-tight">Zerncrm</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Entre para ver os leads e as conversas.
-            </p>
+            {/* Fica invisível até o texto salvo chegar, para o padrão não piscar antes do texto escolhido. */}
+            <div className={brand ? undefined : 'invisible'}>
+              <h1 className="mt-3 text-lg font-semibold tracking-tight">{(brand ?? DEFAULT_LOGIN_BRAND).title}</h1>
+              {(brand ?? DEFAULT_LOGIN_BRAND).subtitle ? (
+                <p className="mt-1 text-sm text-muted-foreground">{(brand ?? DEFAULT_LOGIN_BRAND).subtitle}</p>
+              ) : null}
+            </div>
           </div>
 
           <div className="space-y-2">
