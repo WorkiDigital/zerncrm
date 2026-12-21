@@ -15,6 +15,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // O app não usa next/image (só <img>), então o endpoint /_next/image fica desligado:
+  // as falhas críticas do Next 15 em otimização de imagem (SVG e AVIF) perdem a porta de entrada.
+  images: { unoptimized: true },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
