@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Inbox } from 'lucide-react';
@@ -10,7 +11,7 @@ import {
   RateLimitBanner,
   SetupScreen,
 } from '@/components/error-screens';
-import { NewMessageDialog } from '@/components/new-message-dialog';
+import { useEverOpened, useIdlePreload } from '@/hooks/useLazyMount';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { LeadPanelButton, LeadSidePanel } from '@/components/thread/lead-side-panel';
@@ -49,6 +50,13 @@ function NoAccountsScreen() {
   );
 }
 
+// O diálogo de nova mensagem só abre por clique: fica fora da primeira carga e baixa em segundo plano.
+const loadNewMessageDialog = () => import('@/components/new-message-dialog').then((m) => m.NewMessageDialog);
+const NewMessageDialog = dynamic(loadNewMessageDialog, { ssr: false });
+function preloadNewMessageDialog() {
+  void loadNewMessageDialog();
+}
+
 export default function Home() {
   const router = useRouter();
   const { accounts, selectedAccountIds, isLoading, error } = useAccounts();
@@ -59,6 +67,8 @@ export default function Home() {
   const selected = useMemo(() => parseSelection(filters.conversation), [filters.conversation]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [newMessageOpen, setNewMessageOpen] = useState(false);
+  const newMessageMounted = useEverOpened(newMessageOpen);
+  useIdlePreload(preloadNewMessageDialog);
   // Conversations-list error that classifies to a full-screen state (the
   // accounts call can succeed while the inbox add-on gate fires on the list).
   const [listError, setListError] = useState<ApiError | null>(null);
@@ -137,6 +147,7 @@ export default function Home() {
           <LeadSidePanel selected={hydrated ? selected : null} conversation={conversation} />
         </div>
       )}
+      {newMessageMounted && (
       <NewMessageDialog
         open={newMessageOpen}
         onOpenChange={setNewMessageOpen}
@@ -150,6 +161,7 @@ export default function Home() {
           setFilter('conversation', `${conversation.accountId}:${conversation.id}`);
         }}
       />
+      )}
       {!(hydrated ? selected : null) && <MobileTabBar />}
     </div>
   );

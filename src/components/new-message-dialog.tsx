@@ -191,7 +191,7 @@ export function NewMessageDialog({
                       </span>
                     </span>
                   ) : (
-                    <span className="text-muted-foreground">Selecione uma conta...</span>
+                    <span className="text-muted-foreground">Selecione uma conta…</span>
                   )}
                   <ChevronDown className="size-4 shrink-0 opacity-60" />
                 </DropdownMenuTrigger>

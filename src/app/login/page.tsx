@@ -87,7 +87,7 @@ function LoginForm() {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
         <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? 'Aguarde...' : 'Entrar'}
+          {busy ? 'Aguarde…' : 'Entrar'}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
           Sem acesso? Peça para o administrador criar o seu.

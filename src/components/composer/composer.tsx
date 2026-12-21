@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FileUp,
@@ -27,10 +28,11 @@ import { apiFetch, ApiError } from '@/lib/api-client';
 import { isWhatsApp, supportsAttachments, supportsReply, supportsTyping } from '@/lib/capabilities';
 import { messagePreviewText } from '@/lib/format';
 import { isWhatsAppOutside24h, makeOptimisticMessage } from '@/lib/optimistic';
+import { useEverOpened, useIdlePreload } from '@/hooks/useLazyMount';
 import { useTemplateComposer } from '@/hooks/useTemplateComposer';
 import type { Account, Conversation, Message } from '@/lib/types';
-import { InteractiveDrawer, type InteractiveSendPayload } from './interactive-drawer';
-import { LocationContactDrawer, type ExtraMode, type ExtraSendPayload } from './location-contact-drawer';
+import type { InteractiveSendPayload } from './interactive-drawer';
+import type { ExtraMode, ExtraSendPayload } from './location-contact-drawer';
 import { TemplateFields } from './template-fields';
 import { VoiceRecorder } from './voice-recorder';
 
@@ -50,6 +52,16 @@ export interface ComposerProps {
   patchConversation?: (id: string, patch: Partial<Conversation>) => void;
   messages: Message[];
   messagesLoading: boolean;
+}
+
+// Gavetas que só abrem pelo menu de anexo: ficam fora da primeira carga.
+const loadInteractiveDrawer = () => import('./interactive-drawer').then((m) => m.InteractiveDrawer);
+const loadLocationContactDrawer = () => import('./location-contact-drawer').then((m) => m.LocationContactDrawer);
+const InteractiveDrawer = dynamic(loadInteractiveDrawer, { ssr: false });
+const LocationContactDrawer = dynamic(loadLocationContactDrawer, { ssr: false });
+function preloadDrawers() {
+  void loadInteractiveDrawer();
+  void loadLocationContactDrawer();
 }
 
 const MAX_TEXTAREA_HEIGHT_PX = 144; // ~6 lines, then scroll
@@ -106,6 +118,10 @@ export function Composer({
   const [interactiveOpen, setInteractiveOpen] = useState(false);
   const [sendingInteractive, setSendingInteractive] = useState(false);
   const [extraMode, setExtraMode] = useState<ExtraMode | null>(null);
+  // As gavetas só abrem pelo menu de anexo do WhatsApp: o código delas baixa em segundo plano e
+  // elas só são montadas na primeira vez que abrem.
+  const interactiveMounted = useEverOpened(interactiveOpen);
+  const extraMounted = useEverOpened(extraMode !== null);
   const [sendingExtra, setSendingExtra] = useState(false);
   const [sendingTemplate, setSendingTemplate] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -121,6 +137,7 @@ export function Composer({
   const platform = conversation.platform;
   const canAttach = supportsAttachments(platform);
   const whatsapp = isWhatsApp(platform);
+  useIdlePreload(preloadDrawers, whatsapp);
 
   // Outside WhatsApp's 24h customer-care window only approved templates are
   // deliverable, so the whole composer row swaps for the template picker.
@@ -570,7 +587,7 @@ export function Composer({
                 void send();
               }
             }}
-            placeholder="Digite uma mensagem..."
+            placeholder="Digite uma mensagem…"
             aria-label="Mensagem"
             className="max-h-36 min-h-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base shadow-none field-sizing-fixed focus-visible:ring-0 sm:text-sm"
           />
@@ -627,19 +644,19 @@ export function Composer({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" side="top" className="w-52">
                 <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
-                  <ImageIcon className="size-4" /> Photo or video
+                  <ImageIcon className="size-4" /> Foto ou vídeo
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
-                  <FileUp className="size-4" /> File
+                  <FileUp className="size-4" /> Arquivo
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setExtraMode('location')}>
-                  <MapPin className="size-4" /> Location
+                  <MapPin className="size-4" /> Localização
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setExtraMode('contact')}>
-                  <User className="size-4" /> Contact
+                  <User className="size-4" /> Contato
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setInteractiveOpen(true)}>
-                  <MousePointerClick className="size-4" /> Interactive message
+                  <MousePointerClick className="size-4" /> Mensagem interativa
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -678,6 +695,7 @@ export function Composer({
         )}
       </div>
 
+      {interactiveMounted && (
       <InteractiveDrawer
         open={interactiveOpen}
         onOpenChange={setInteractiveOpen}
@@ -685,12 +703,15 @@ export function Composer({
         sending={sendingInteractive}
         onSend={(payload) => void sendInteractive(payload)}
       />
+      )}
+      {extraMounted && (
       <LocationContactDrawer
         mode={extraMode}
         onClose={() => setExtraMode(null)}
         sending={sendingExtra}
         onSend={(payload) => void sendExtra(payload)}
       />
+      )}
     </footer>
   );
 }

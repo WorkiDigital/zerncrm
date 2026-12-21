@@ -180,7 +180,7 @@ export function MessageList({
                   className="text-xs text-muted-foreground"
                 >
                   {loadingOlder && <Loader2 className="size-3.5 animate-spin" />}
-                  {loadingOlder ? 'Carregando...' : 'Carregar mensagens anteriores'}
+                  {loadingOlder ? 'Carregando…' : 'Carregar mensagens anteriores'}
                 </Button>
               </div>
             )}

@@ -389,7 +389,7 @@ export function CallDialpadDialog({
                 ? 'Ligação finalizada'
                 : connected
                   ? 'Em ligação'
-                  : 'Ligando...'
+                  : 'Ligando…'
               : 'Nova ligação'}
           </DialogTitle>
         </DialogHeader>
@@ -426,7 +426,7 @@ export function CallDialpadDialog({
                     }`
                   : connected
                     ? `Conectada${liveCall?.transferStartedAt ? ', encaminhada para o seu destino' : ''} · ${mmss}`
-                    : 'Chamando no WhatsApp deles...'}
+                    : 'Chamando no WhatsApp deles…'}
               </div>
               {!done && !connected && (
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -534,7 +534,7 @@ export function CallDialpadDialog({
                         <Input
                           value={customDest}
                           onChange={(e) => setCustomDest(e.target.value)}
-                          placeholder="+5511999999999, sip:agente@host ou wss://..."
+                          placeholder="+5511999999999, sip:agente@host ou wss://…"
                           className="bg-[var(--chat-surface)]"
                         />
                         {customDest.trim() && !customDestValid && (
@@ -557,22 +557,22 @@ export function CallDialpadDialog({
           </Button>
           {state === 'idle' || state === 'checking' ? (
             <Button onClick={() => void check()} disabled={!to || busy}>
-              {busy ? 'Verificando...' : 'Verificar permissão'}
+              {busy ? 'Verificando…' : 'Verificar permissão'}
             </Button>
           ) : state === 'need_permission' ? (
             <Button onClick={() => void requestPermission()} disabled={busy}>
-              {busy ? 'Enviando...' : 'Enviar pedido de permissão de ligação'}
+              {busy ? 'Enviando…' : 'Enviar pedido de permissão de ligação'}
             </Button>
           ) : state === 'request_sent' ? (
             <Button onClick={() => void check()} disabled={busy} variant="outline">
-              {busy ? 'Verificando...' : 'Verificar agora'}
+              {busy ? 'Verificando…' : 'Verificar agora'}
             </Button>
           ) : state === 'ready' || state === 'placing' ? (
             <Button
               onClick={() => void placeCall()}
               disabled={busy || (destMode === 'custom' && !customDestValid)}
             >
-              {state === 'placing' || busy ? 'Ligando...' : 'Ligar agora'}
+              {state === 'placing' || busy ? 'Ligando…' : 'Ligar agora'}
             </Button>
           ) : state === 'in_call' && done ? (
             <Button

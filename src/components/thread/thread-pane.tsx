@@ -1,10 +1,10 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Loader2, MessageSquare, Phone } from 'lucide-react';
 import { toast } from 'sonner';
-import { CallDialpadDialog } from '@/components/call-dialpad-dialog';
 import { Composer } from '@/components/composer/composer';
 import { BlockMenu } from '@/components/thread/block-menu';
 import { Button } from '@/components/ui/button';
@@ -45,6 +45,14 @@ const HIGHLIGHT_MS = 2_000;
 
 function errorToast(err: unknown, fallback: string) {
   toast.error(err instanceof ApiError ? err.message : fallback);
+}
+
+// O discador só abre pelo botão de ligar: fica fora da primeira carga e começa a baixar quando o
+// ponteiro ou o foco chega no botão.
+const loadCallDialpad = () => import('@/components/call-dialpad-dialog').then((m) => m.CallDialpadDialog);
+const CallDialpadDialog = dynamic(loadCallDialpad, { ssr: false });
+function preloadCallDialpad() {
+  void loadCallDialpad();
 }
 
 export function ThreadPane({
@@ -327,6 +335,8 @@ export function ThreadPane({
                     size="icon"
                     className="text-muted-foreground"
                     onClick={() => setCallOpen(true)}
+                    onPointerEnter={preloadCallDialpad}
+                    onFocus={preloadCallDialpad}
                     title="Ligar para este contato no WhatsApp"
                     aria-label="Ligar para este contato no WhatsApp"
                   >

@@ -27,7 +27,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
-        Carregando templates...
+        Carregando templates…
       </div>
     );
   }
@@ -60,7 +60,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
                 )}
               </span>
             ) : (
-              <span className="text-muted-foreground">Selecione um template aprovado...</span>
+              <span className="text-muted-foreground">Selecione um template aprovado…</span>
             )}
             <ChevronDown className="size-4 shrink-0 opacity-60" />
           </DropdownMenuTrigger>

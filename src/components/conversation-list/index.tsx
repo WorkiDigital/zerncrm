@@ -449,7 +449,7 @@ export function ConversationListPane({
                   {loadingMore ? (
                     <>
                       <Loader2 className="size-3.5 animate-spin" />
-                      Loading...
+                      Carregando…
                     </>
                   ) : (
                     'Carregar mais'

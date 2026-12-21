@@ -83,7 +83,7 @@ export function ThreadSearch({
           className="hidden flex-none text-xs text-muted-foreground hover:text-foreground sm:inline-flex"
         >
           {loadingOlder && <Loader2 className="size-3.5 animate-spin" />}
-          {loadingOlder ? 'Carregando...' : 'Buscar em mensagens anteriores'}
+          {loadingOlder ? 'Carregando…' : 'Buscar em mensagens anteriores'}
         </Button>
       )}
       <div className="flex flex-none items-center">

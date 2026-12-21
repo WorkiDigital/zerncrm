@@ -490,13 +490,13 @@ export function InteractiveDrawer({
                 >
                   {flowsQuery.isLoading ? (
                     <span className="flex items-center gap-2 text-muted-foreground">
-                      <Loader2 className="size-4 animate-spin" /> Loading flows...
+                      <Loader2 className="size-4 animate-spin" /> Carregando flows…
                     </span>
                   ) : selectedFlow ? (
                     <span className="truncate">{selectedFlow.name}</span>
                   ) : (
                     <span className="text-muted-foreground">
-                      {flows.length ? 'Selecione um flow publicado...' : 'Nenhum flow publicado'}
+                      {flows.length ? 'Selecione um flow publicado…' : 'Nenhum flow publicado'}
                     </span>
                   )}
                   <ChevronDown className="size-4 shrink-0 opacity-60" />
