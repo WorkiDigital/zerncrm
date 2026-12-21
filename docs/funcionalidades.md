@@ -8,6 +8,7 @@ A interface é toda em português (pt-BR). "Pipeline" e "Template" foram mantido
 
 - Login por e-mail e senha. A tela de login não tem "Criar conta": só entra quem o administrador criou.
 - **Tela de login:** no computador (1024 px ou mais) é dividida: à esquerda o vídeo da águia (claro ou escuro, conforme o tema), à direita o formulário. No celular e em telas menores só aparece o formulário, com a águia sem fundo em cima do nome. Quem pede "reduzir movimento" no sistema vê a imagem parada no lugar do vídeo.
+- **Texto da tela de login:** o administrador troca o título (padrão "Zerncrm", até 40 caracteres) e a frase abaixo dele (até 120, pode ficar em branco) em Integrações, no cartão "Tela de entrada", que tem prévia e o botão "Restaurar o texto padrão". O nome na barra do topo e o do app instalado não mudam.
 - A primeira conta do sistema vira administradora.
 - **Criar acesso:** o administrador informa nome, e-mail, senha (mínimo 8 caracteres), função no time, tipo de acesso (membro ou administrador), permissões e canais. A conta nasce confirmada e aprovada; não há e-mail de confirmação. A senha nunca fica gravada em texto. O administrador pode trocar a senha de qualquer pessoa.
 - **Permissões por pessoa** (o administrador ignora todas):

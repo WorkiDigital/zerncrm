@@ -50,7 +50,7 @@ As chamadas à Zernio têm tempo limite de 30 s até a resposta começar (120 s 
 
 ## Banco de dados
 
-Tudo está em `supabase/migrations/`, em 30 arquivos, para rodar em ordem.
+Tudo está em `supabase/migrations/`, em 31 arquivos, para rodar em ordem.
 
 | Tabela | Para quê |
 |---|---|
@@ -67,6 +67,7 @@ Tudo está em `supabase/migrations/`, em 30 arquivos, para rodar em ordem.
 | `meta_settings`, `meta_events` | Configuração e fila dos eventos de conversão |
 | `push_subscriptions` | Aparelhos com notificação ligada |
 | `mcp_settings` | Chaves do assistente (MCP), em uma linha só: ligado, pode alterar dados, pode enviar mensagens. Leem os aprovados; só o administrador altera |
+| `brand_settings` | Título e frase da tela de login, em uma linha só. É a única tabela de leitura pública (a tela de login é vista antes de entrar; são só dois textos curtos). Só o administrador atualiza |
 
 Funções principais: `crm_metrics` (todos os números do Dashboard em um JSON), `crm_goal_progress` (realizado das metas), `usage_month` (consumo), `meta_overview` (saúde da Meta), `team_create_member` e `team_set_password` (só administrador), `automation_apply_existing`, `create_stage` e `reorder_stages`, e as três `push_webhook_*` usadas pelo webhook.
 
@@ -103,7 +104,7 @@ Limites conhecidos:
 
 ## Testes e CI
 
-- `npm test` roda o vitest (572 testes em 41 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
+- `npm test` roda o vitest (687 testes em 47 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
 - **Testes de permissão:**
   - `server-access.test.ts`: as guardas (login, aprovação, enviar, canal, só os próprios leads).
   - `middleware.test.ts`: o que fica aberto, o que responde 401 e 403, e a aprovação guardada por 15 s.
