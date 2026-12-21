@@ -237,7 +237,7 @@ export function UsagePanel() {
         <StatCard
           label="Média por lead"
           value={perLead === null ? '—' : `${perLead.toFixed(1).replace('.', ',')} msg`}
-          hint={`${formatCount(u.leads_messaged)} lead(s) com envio no mês`}
+          hint={`${formatCount(u.leads_messaged)} ${u.leads_messaged === 1 ? 'lead' : 'leads'} com envio no mês`}
         />
         <StatCard
           label="Recebidas"

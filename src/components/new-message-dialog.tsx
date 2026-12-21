@@ -212,6 +212,7 @@ export function NewMessageDialog({
             <div className="space-y-1">
               <Label className="text-xs">{field.label}</Label>
               <Input
+                aria-label={field.label}
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
                 placeholder={field.placeholder}
@@ -245,14 +246,14 @@ export function NewMessageDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={sending}>
-            Cancel
+            Cancelar
           </Button>
           <Button
             onClick={() => void handleSend()}
             disabled={sendDisabled || sending || eligible.length === 0}
           >
             {sending && <Loader2 className="size-4 animate-spin" />}
-            Send
+            Enviar
           </Button>
         </DialogFooter>
       </DialogContent>

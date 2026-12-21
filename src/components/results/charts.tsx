@@ -106,10 +106,11 @@ export function Columns({ data, ariaLabel }: { data: Column[]; ariaLabel: string
         {data.map((d) => (
           <div
             key={d.label}
-            className="group flex h-full min-w-2 flex-1 flex-col justify-end"
+            tabIndex={0}
+            className="group flex h-full min-w-2 flex-1 flex-col justify-end rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={`${d.label}: ${d.value}${d.note ? ` (${d.note})` : ''}`}
           >
-            <div className="mb-0.5 text-center text-[10px] tabular-nums text-muted-foreground opacity-0 group-hover:opacity-100">
+            <div className="mb-0.5 text-center text-[10px] tabular-nums text-muted-foreground opacity-0 group-hover:opacity-100 group-focus:opacity-100">
               {d.value}
             </div>
             <div

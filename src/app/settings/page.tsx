@@ -222,7 +222,7 @@ export default function SettingsPage() {
         </section>
 
         <p className="mt-10 text-center text-xs text-muted-foreground">
-          unified-inbox is open source:{' '}
+          O unified-inbox, base deste painel, é código aberto:{' '}
           <a
             href="https://github.com/zernio-dev/unified-inbox"
             target="_blank"

@@ -439,6 +439,7 @@ export function CallDialpadDialog({
           /* Pre-call view */
           <div className="space-y-3">
             <Input
+              aria-label="Número de telefone"
               value={to}
               onChange={(e) => setTo(e.target.value)}
               placeholder="+5511999999999"
@@ -532,6 +533,7 @@ export function CallDialpadDialog({
                     {destMode === 'custom' && (
                       <div>
                         <Input
+                          aria-label="Destino da ligação"
                           value={customDest}
                           onChange={(e) => setCustomDest(e.target.value)}
                           placeholder="+5511999999999, sip:agente@host ou wss://…"

@@ -57,7 +57,7 @@ export function FilterBar({
         <Input
           value={filters.query}
           onChange={(e) => set({ query: e.target.value })}
-          placeholder="Buscar lead"
+          placeholder="Buscar lead…"
           aria-label="Buscar lead"
           className="h-8 w-44 pl-8"
         />

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usePipelineAdmin } from '@/hooks/useCrm';
 import type { Pipeline } from '@/lib/crm-types';
-import { cn } from '@/lib/utils';
+import { cn, plural } from '@/lib/utils';
 
 function PipelineRow({
   pipeline,
@@ -68,7 +68,7 @@ function PipelineRow({
         </span>
       )}
       <span className="w-28 flex-none text-right text-xs tabular-nums text-muted-foreground">
-        {stageCount} etapa(s) · {leadCount} lead(s)
+        {plural(stageCount, 'etapa', 'etapas')} · {plural(leadCount, 'lead', 'leads')}
       </span>
       <Button variant="ghost" size="icon" aria-label="Subir" disabled={index === 0} onClick={() => onMove(-1)}>
         <ArrowUp className="size-4" />
@@ -91,7 +91,7 @@ function PipelineRow({
         onClick={async () => {
           const ok = await askConfirm({
             title: `Excluir o pipeline “${pipeline.name}”?`,
-            description: `As ${stageCount} etapa(s) dele serão excluídas junto.`,
+            description: `${stageCount === 1 ? 'A etapa dele será excluída' : `As ${stageCount} etapas dele serão excluídas`} junto.`,
             confirmLabel: 'Excluir',
             destructive: true,
           });
@@ -159,7 +159,7 @@ export function PipelinesPanel({
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--chat-border)] p-3">
         <Input
           aria-label="Nome do novo pipeline"
-          placeholder="Nome do novo pipeline"
+          placeholder="Nome do novo pipeline…"
           value={name}
           maxLength={40}
           onChange={(e) => setName(e.target.value)}

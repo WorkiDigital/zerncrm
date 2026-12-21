@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { AutomationsPanel } from '@/components/funnel/automations-panel';
@@ -92,7 +93,7 @@ function StageRow({
         ))}
       </select>
       <span className="w-20 flex-none text-right text-xs tabular-nums text-muted-foreground">
-        {leadCount} lead(s)
+        {plural(leadCount, 'lead', 'leads')}
       </span>
       <Button variant="ghost" size="icon" aria-label="Subir" disabled={index === 0} onClick={() => onMove(-1)}>
         <ArrowUp className="size-4" />
@@ -154,7 +155,7 @@ function TagRow({ tag, count }: { tag: Tag; count: number }) {
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         className="h-8 min-w-40 flex-1"
       />
-      <span className="w-20 flex-none text-right text-xs tabular-nums text-muted-foreground">{count} lead(s)</span>
+      <span className="w-20 flex-none text-right text-xs tabular-nums text-muted-foreground">{plural(count, 'lead', 'leads')}</span>
       <Button
         variant="ghost"
         size="icon"
@@ -163,7 +164,7 @@ function TagRow({ tag, count }: { tag: Tag; count: number }) {
         onClick={async () => {
           const ok = await askConfirm({
             title: `Excluir a etiqueta “${tag.name}”?`,
-            description: count > 0 ? `Ela será removida de ${count} lead(s).` : undefined,
+            description: count > 0 ? `Ela será removida de ${plural(count, 'lead', 'leads')}.` : undefined,
             confirmLabel: 'Excluir',
             destructive: true,
           });
@@ -206,7 +207,7 @@ function TagsAdmin() {
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--chat-border)] p-3">
         <Input
           aria-label="Nome da nova etiqueta"
-          placeholder="Nome da nova etiqueta"
+          placeholder="Nome da nova etiqueta…"
           value={name}
           maxLength={30}
           onChange={(e) => setName(e.target.value)}
@@ -336,7 +337,7 @@ export default function FunnelSettingsPage() {
                 />
                 <Input
                   aria-label="Nome da nova etapa"
-                  placeholder="Nome da nova etapa"
+                  placeholder="Nome da nova etapa…"
                   value={name}
                   maxLength={40}
                   onChange={(e) => setName(e.target.value)}

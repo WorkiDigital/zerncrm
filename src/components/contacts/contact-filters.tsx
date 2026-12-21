@@ -114,7 +114,7 @@ export function ContactFilterBar({
         <Input
           value={filters.query}
           onChange={(e) => set({ query: e.target.value })}
-          placeholder="Buscar nome, telefone ou etiqueta"
+          placeholder="Buscar nome, telefone ou etiqueta…"
           aria-label="Buscar contato"
           className="h-8 w-64 pl-8"
         />

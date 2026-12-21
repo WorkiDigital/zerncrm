@@ -63,6 +63,7 @@ function TagPicker({ leadId, selected }: { leadId: string; selected: Tag[] }) {
   return (
     <div className="space-y-2">
       <Input
+        aria-label="Buscar ou criar etiqueta"
         autoFocus
         value={text}
         maxLength={30}
@@ -70,7 +71,7 @@ function TagPicker({ leadId, selected }: { leadId: string; selected: Tag[] }) {
         onKeyDown={(e) => {
           if (e.key === 'Enter' && needle && !exact) void createAndApply();
         }}
-        placeholder="Buscar ou criar etiqueta"
+        placeholder="Buscar ou criar etiqueta…"
         className="h-8"
       />
       <ul className="max-h-52 space-y-0.5 overflow-y-auto">

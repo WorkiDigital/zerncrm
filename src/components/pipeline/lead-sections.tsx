@@ -43,7 +43,7 @@ import { groupStages } from '@/lib/pipelines';
 import { cn } from '@/lib/utils';
 
 export const selectClass =
-  'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
+  'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm text-foreground shadow-xs [&>option]:bg-popover [&>option]:text-popover-foreground [&>optgroup]:bg-popover [&>optgroup]:text-popover-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -259,6 +259,7 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
             <div className="space-y-1.5 text-sm">
               <span className="text-muted-foreground">Próxima ação</span>
               <Input
+                aria-label="Próxima ação"
                 value={action}
                 onChange={(e) => setAction(e.target.value)}
                 placeholder="Ex.: confirmar presença"
@@ -413,9 +414,10 @@ export function NotesSection({ lead }: { lead: Lead }) {
         }}
       >
         <Textarea
+          aria-label="Nota"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Escreva uma nota sobre este lead"
+          placeholder="Escreva uma nota sobre este lead…"
           rows={3}
         />
         <Button type="submit" size="sm" disabled={!draft.trim() || addNote.isPending}>

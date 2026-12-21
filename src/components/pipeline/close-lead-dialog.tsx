@@ -107,9 +107,10 @@ function CloseForm({
 
       {choice === OTHER_REASON && (
         <Input
+          aria-label="Motivo"
           value={other}
           onChange={(e) => setOther(e.target.value)}
-          placeholder="Descreva o motivo"
+          placeholder="Descreva o motivo…"
           maxLength={120}
         />
       )}

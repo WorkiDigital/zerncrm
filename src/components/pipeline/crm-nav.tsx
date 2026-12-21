@@ -34,6 +34,10 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
     <header className="flex h-14 flex-none items-center gap-1 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-4">
       <span className="mr-2 text-base font-semibold tracking-tight">Zerncrm</span>
       <span className="text-sm text-muted-foreground md:hidden">{TITLES[active]}</span>
+      {/* Conversas, Pipeline e Contatos não têm título visível: este é só para leitor de tela. */}
+      {(active === 'inbox' || active === 'pipeline' || active === 'contacts') && (
+        <h1 className="sr-only">{TITLES[active]}</h1>
+      )}
       <Button variant="ghost" size="sm" asChild className={cn(link('inbox'), 'hidden md:inline-flex')}>
         <Link href="/">
           <MessagesSquare /> Conversas

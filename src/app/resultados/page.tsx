@@ -27,7 +27,7 @@ import {
 } from '@/lib/crm-metrics';
 import type { Lead } from '@/lib/crm-types';
 import { isFormCard } from '@/lib/form-leads';
-import { cn } from '@/lib/utils';
+import { cn, plural } from '@/lib/utils';
 
 function convLink(lead: Lead) {
   if (isFormCard(lead.conversation_id)) return '/pipeline';
@@ -49,7 +49,7 @@ function Overview({ m, bucket }: { m: MetricsData; bucket: 'day' | 'week' | 'mon
         <StatCard
           label="Em negociação"
           value={formatBRL(k.open_value ?? 0)}
-          hint={`${k.open_with_value ?? 0} lead(s) com valor, em andamento agora`}
+          hint={`${plural(k.open_with_value ?? 0, 'lead', 'leads')} com valor, em andamento agora`}
         />
         <StatCard
           label="Ticket médio"

@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@/lib/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -39,7 +40,7 @@ function DateTypeRow({ type, count }: { type: DateType; count: number }) {
         />
         Só o dia (sem hora)
       </label>
-      <span className="w-20 flex-none text-right text-xs tabular-nums text-muted-foreground">{count} lead(s)</span>
+      <span className="w-20 flex-none text-right text-xs tabular-nums text-muted-foreground">{plural(count, 'lead', 'leads')}</span>
       <Button
         variant="ghost"
         size="icon"
@@ -49,7 +50,7 @@ function DateTypeRow({ type, count }: { type: DateType; count: number }) {
           if (count > 0) {
             await askConfirm({
               title: `“${type.name}” está em uso`,
-              description: `${count} lead(s) usam este tipo. Mude o tipo desses leads antes de excluir.`,
+              description: `${plural(count, 'lead usa', 'leads usam')} este tipo. Mude o tipo desses leads antes de excluir.`,
               confirmLabel: 'Entendi',
             });
             return;

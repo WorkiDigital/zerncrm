@@ -93,6 +93,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
         <div key={token} className="space-y-1">
           <Label className="text-xs">{token}</Label>
           <Input
+            aria-label={`Valor de ${token}`}
             value={params[i] ?? ''}
             onChange={(e) => setParam(i, e.target.value)}
             placeholder={`Valor de ${token}`}

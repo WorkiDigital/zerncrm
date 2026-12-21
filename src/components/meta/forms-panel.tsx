@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMe } from '@/hooks/useCrm';
 import { useMetaActions, useMetaForms, useMetaSettings } from '@/hooks/useMeta';
-import { cn } from '@/lib/utils';
+import { cn, plural } from '@/lib/utils';
 
 /**
  * Integrações: quais formulários da Meta viram card no pipeline.
@@ -110,7 +110,7 @@ export function FormsPanel() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{f.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {f.leadsCount} lead(s){f.status && f.status !== 'ACTIVE' ? ` · ${f.status.toLowerCase()}` : ''}
+                        {plural(f.leadsCount, 'lead', 'leads')}{f.status && f.status !== 'ACTIVE' ? ` · ${f.status.toLowerCase()}` : ''}
                       </span>
                     </span>
                   </label>

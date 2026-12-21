@@ -383,7 +383,7 @@ export function ConversationListPane({
           <Input
             value={filters.q}
             onChange={(e) => setFilter('q', e.target.value)}
-            placeholder="Buscar conversas"
+            placeholder="Buscar conversas…"
             aria-label="Buscar conversas"
             className="h-8 rounded-full border-transparent bg-[var(--chat-input)] pr-8 pl-8 shadow-none dark:bg-[var(--chat-input)]"
           />
@@ -403,7 +403,7 @@ export function ConversationListPane({
 
       {failedAccounts.length > 0 && (
         <div className="flex-none border-b border-[var(--chat-border)] bg-[var(--chat-warning-bg)] px-3 py-1.5 text-xs text-[var(--chat-warning-fg)]">
-          Some accounts failed to load: {failedAccounts.map((u) => `@${u}`).join(', ')}
+          Não foi possível carregar algumas contas: {failedAccounts.map((u) => `@${u}`).join(', ')}
         </div>
       )}
 

@@ -29,7 +29,7 @@ export function ProgressBar({ pct, level, className }: { pct: number; level: Usa
       aria-valuenow={Math.round(Math.min(100, pct))}
       className={cn('h-2 w-full overflow-hidden rounded-full bg-muted', className)}
     >
-      <div className={cn('h-full rounded-full transition-all', LEVEL_BAR[level])} style={{ width: `${width}%` }} />
+      <div className={cn('h-full rounded-full transition-[width]', LEVEL_BAR[level])} style={{ width: `${width}%` }} />
     </div>
   );
 }

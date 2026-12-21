@@ -126,7 +126,7 @@ export function RateLimitBanner() {
       role="status"
       className="flex items-center justify-center gap-2 border-b border-[var(--chat-border)] bg-[var(--chat-warning-bg)] px-4 py-1.5 text-xs font-medium text-[var(--chat-warning-fg)]"
     >
-      Rate limited by the API. Auto-refresh paused, resuming in {secondsLeft}s
+      Limite de requisições da API atingido. A atualização automática está pausada e volta em {secondsLeft}s
     </div>
   );
 }

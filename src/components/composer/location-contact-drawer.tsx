@@ -161,6 +161,7 @@ export function LocationContactDrawer({
               <div className="space-y-1">
                 <Label>Latitude</Label>
                 <Input
+                  aria-label="Latitude"
                   value={lat}
                   onChange={(e) => setLat(e.target.value)}
                   placeholder="41.3874"
@@ -170,6 +171,7 @@ export function LocationContactDrawer({
               <div className="space-y-1">
                 <Label>Longitude</Label>
                 <Input
+                  aria-label="Longitude"
                   value={lng}
                   onChange={(e) => setLng(e.target.value)}
                   placeholder="2.1686"
@@ -180,6 +182,7 @@ export function LocationContactDrawer({
             <div className="space-y-1">
               <Label>Nome (opcional)</Label>
               <Input
+                aria-label="Nome (opcional)"
                 value={locName}
                 onChange={(e) => setLocName(e.target.value)}
                 placeholder="ex.: Escritório"
@@ -188,6 +191,7 @@ export function LocationContactDrawer({
             <div className="space-y-1">
               <Label>Endereço (opcional)</Label>
               <Input
+                aria-label="Endereço (opcional)"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Rua, cidade"
@@ -205,14 +209,16 @@ export function LocationContactDrawer({
             <div className="space-y-1">
               <Label>Nome</Label>
               <Input
+                aria-label="Nome"
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
-                placeholder="Nome completo"
+                placeholder="Nome completo…"
               />
             </div>
             <div className="space-y-1">
               <Label>Telefone</Label>
               <Input
+                aria-label="Telefone"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="+1 555 123 4567"
@@ -224,11 +230,11 @@ export function LocationContactDrawer({
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={sending}>
-            Cancel
+            Cancelar
           </Button>
           <Button onClick={handleSend} disabled={!canSend || sending}>
             {sending && <Loader2 className="size-4 animate-spin" />}
-            Send
+            Enviar
           </Button>
         </DialogFooter>
       </DialogContent>

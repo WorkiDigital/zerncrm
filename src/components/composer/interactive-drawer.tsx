@@ -306,6 +306,7 @@ export function InteractiveDrawer({
             <div className="space-y-1">
               <Label>Mensagem</Label>
               <Textarea
+                aria-label="Mensagem"
                 value={btnBody}
                 onChange={(e) => setBtnBody(e.target.value)}
                 rows={3}
@@ -317,6 +318,7 @@ export function InteractiveDrawer({
               {btnLabels.map((label, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <Input
+                    aria-label={`Botão ${i + 1}`}
                     value={label}
                     maxLength={20}
                     onChange={(e) => setLabelAt(i, e.target.value)}
@@ -355,6 +357,7 @@ export function InteractiveDrawer({
             <div className="space-y-1">
               <Label>Mensagem</Label>
               <Textarea
+                aria-label="Mensagem"
                 value={listBody}
                 onChange={(e) => setListBody(e.target.value)}
                 rows={2}
@@ -367,6 +370,7 @@ export function InteractiveDrawer({
                 <Counter value={listButton} max={20} />
               </div>
               <Input
+                aria-label="Texto do botão da lista"
                 value={listButton}
                 maxLength={20}
                 onChange={(e) => setListButton(e.target.value)}
@@ -379,6 +383,7 @@ export function InteractiveDrawer({
                 <Counter value={listSectionTitle} max={24} />
               </div>
               <Input
+                aria-label="Título da seção (opcional)"
                 value={listSectionTitle}
                 maxLength={24}
                 onChange={(e) => setListSectionTitle(e.target.value)}
@@ -392,6 +397,7 @@ export function InteractiveDrawer({
                   <div className="flex-1 space-y-2">
                     <div className="flex items-center gap-2">
                       <Input
+                        aria-label={`Título da linha ${i + 1}`}
                         value={row.title}
                         maxLength={24}
                         onChange={(e) => setRowAt(i, { title: e.target.value })}
@@ -401,6 +407,7 @@ export function InteractiveDrawer({
                     </div>
                     <div className="flex items-center gap-2">
                       <Input
+                        aria-label="Descrição (opcional)"
                         value={row.description}
                         maxLength={72}
                         onChange={(e) => setRowAt(i, { description: e.target.value })}
@@ -441,6 +448,7 @@ export function InteractiveDrawer({
             <div className="space-y-1">
               <Label>Mensagem</Label>
               <Textarea
+                aria-label="Mensagem"
                 value={ctaBody}
                 onChange={(e) => setCtaBody(e.target.value)}
                 rows={3}
@@ -453,6 +461,7 @@ export function InteractiveDrawer({
                 <Counter value={ctaLabel} max={20} />
               </div>
               <Input
+                aria-label="Texto do botão"
                 value={ctaLabel}
                 maxLength={20}
                 onChange={(e) => setCtaLabel(e.target.value)}
@@ -462,6 +471,7 @@ export function InteractiveDrawer({
             <div className="space-y-1">
               <Label>URL</Label>
               <Input
+                aria-label="URL"
                 value={ctaUrl}
                 onChange={(e) => setCtaUrl(e.target.value)}
                 placeholder="https://exemplo.com"
@@ -475,6 +485,7 @@ export function InteractiveDrawer({
             <div className="space-y-1">
               <Label>Mensagem</Label>
               <Textarea
+                aria-label="Mensagem"
                 value={flowBody}
                 onChange={(e) => setFlowBody(e.target.value)}
                 rows={2}
@@ -522,6 +533,7 @@ export function InteractiveDrawer({
                 <Counter value={flowCta} max={20} />
               </div>
               <Input
+                aria-label="Texto do botão"
                 value={flowCta}
                 maxLength={20}
                 onChange={(e) => setFlowCta(e.target.value)}
@@ -552,6 +564,7 @@ export function InteractiveDrawer({
               <div className="space-y-1">
                 <Label>ID da primeira tela</Label>
                 <Input
+                  aria-label="ID da primeira tela"
                   value={flowScreen}
                   onChange={(e) => setFlowScreen(e.target.value)}
                   placeholder="ex.: WELCOME"
@@ -568,6 +581,7 @@ export function InteractiveDrawer({
             <div className="space-y-1">
               <Label>Mensagem</Label>
               <Textarea
+                aria-label="Mensagem"
                 value={locBody}
                 onChange={(e) => setLocBody(e.target.value)}
                 rows={3}
@@ -585,6 +599,7 @@ export function InteractiveDrawer({
             <div className="space-y-1">
               <Label>Mensagem</Label>
               <Textarea
+                aria-label="Mensagem"
                 value={callBody}
                 onChange={(e) => setCallBody(e.target.value)}
                 rows={3}
@@ -599,6 +614,7 @@ export function InteractiveDrawer({
                 <Counter value={callLabel} max={20} />
               </div>
               <Input
+                aria-label="Texto do botão"
                 value={callLabel}
                 maxLength={20}
                 onChange={(e) => setCallLabel(e.target.value)}

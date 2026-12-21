@@ -59,7 +59,7 @@ export function ThreadSearch({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Buscar na conversa"
+          placeholder="Buscar na conversa…"
           aria-label="Buscar na conversa"
           className="h-8 rounded-full border-transparent bg-[var(--chat-input)] pl-8 shadow-none dark:bg-[var(--chat-input)]"
         />
