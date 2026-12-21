@@ -20,9 +20,13 @@ export const MESSAGE_PLATFORMS: Platform[] = [
   'whatsapp',
 ];
 
-/** Canais exibidos neste CRM. Somente WhatsApp (API oficial). */
-export const CRM_PLATFORMS: Platform[] = ['whatsapp'];
+/** Canais exibidos neste CRM: WhatsApp (API oficial) e Direct do Instagram. */
+export const CRM_PLATFORMS: Platform[] = ['whatsapp', 'instagram'];
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 export const isWhatsApp = (p: Platform) => p === 'whatsapp';
+
+/** Canal que este CRM mostra (WhatsApp e Instagram). */
+export const isCrmPlatform = (p: string | undefined | null): p is Platform =>
+  !!p && (CRM_PLATFORMS as string[]).includes(p);

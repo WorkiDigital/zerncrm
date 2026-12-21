@@ -130,13 +130,13 @@ export default function SettingsPage() {
       <div className="mx-auto max-w-2xl px-4 pb-12">
         <div className="pt-6">
           <h1 className="text-lg font-semibold tracking-tight">Integrações</h1>
-          <p className="text-sm text-muted-foreground">Conexões do CRM com o WhatsApp e com a Zernio.</p>
+          <p className="text-sm text-muted-foreground">Conexões do CRM com o WhatsApp, o Direct do Instagram e a Zernio.</p>
         </div>
 
         <section className="mt-4">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="text-sm font-semibold">Contas de WhatsApp acompanhadas</h2>
+              <h2 className="text-sm font-semibold">Contas acompanhadas</h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 As conversas são carregadas somente das contas marcadas.
               </p>

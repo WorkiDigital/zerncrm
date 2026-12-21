@@ -1,4 +1,5 @@
 import { isFormCard, pickFormCard, type FormCardRef } from '@/lib/form-leads';
+import { instagramLeadFresh, instagramRefresh } from '@/lib/instagram-lead';
 import { parseLeadForm } from '@/lib/lead-form';
 import { ctwaCapturedAt, phoneKey } from '@/lib/meta-capi';
 import { computeMessageStats, type Direction } from '@/lib/message-stats';
@@ -9,6 +10,7 @@ import { createClient } from '@/lib/supabase/server';
 import type { Conversation, Message } from '@/lib/types';
 
 const MAX_PAGES = 5;
+const MAX_INSTAGRAM_PAGES = 3;
 const MAX_FORM_FETCHES = 25;
 const CONCURRENCY = 5;
 /** Leads whose messages are read per sync, so the first runs fill in the history gradually. */
@@ -127,14 +129,20 @@ export async function POST(req: Request) {
 
   const existing = new Map<
     string,
-    { id: string; last_message_at: string | null; picture_url: string | null; ctwa_captured_at: string | null }
+    {
+      id: string;
+      platform: string | null;
+      last_message_at: string | null;
+      picture_url: string | null;
+      ctwa_captured_at: string | null;
+    }
   >();
   /** Cards que vieram só do formulário e ainda esperam a conversa da pessoa. */
   const formCards: FormCardRef[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('leads')
-      .select('id, account_id, conversation_id, phone, last_message_at, picture_url, ctwa_captured_at')
+      .select('id, account_id, conversation_id, phone, platform, last_message_at, picture_url, ctwa_captured_at')
       .range(from, from + 999);
     if (error) return Response.json({ error: error.message, code: 'db_error' }, { status: 500 });
     for (const row of data ?? []) {
@@ -235,6 +243,39 @@ export async function POST(req: Request) {
       .eq('id', row.id);
   });
 
+  // Instagram não cria lead sozinho (a pessoa envia a conversa para o pipeline), mas quem já é lead
+  // acompanha a conversa: última mensagem, nome e foto. Falha aqui não derruba a sincronização.
+  let instagramUpdated = 0;
+  const hasInstagramLeads = [...existing.values()].some((row) => row.platform === 'instagram');
+  if (hasInstagramLeads) {
+    try {
+      const igConversations: Conversation[] = [];
+      let igCursor: string | null = null;
+      for (let page = 0; page < MAX_INSTAGRAM_PAGES; page++) {
+        const params = new URLSearchParams({ platform: 'instagram', limit: '100' });
+        if (igCursor) params.set('cursor', igCursor);
+        const res = await zernioFetch(`/v1/inbox/conversations?${params}`);
+        if (!res.ok) break;
+        const body = (await res.json()) as ConversationsPage;
+        igConversations.push(...(body.data ?? []));
+        igCursor = body.pagination?.nextCursor ?? null;
+        if (!body.pagination?.hasMore || !igCursor) break;
+      }
+      const igChanged = igConversations.filter((c) => {
+        if (c.platform !== 'instagram' || !selected.has(c.accountId)) return false;
+        const row = existing.get(`${c.accountId}:${c.id}`);
+        return row?.platform === 'instagram' && !instagramLeadFresh(row, c);
+      });
+      await inChunks(igChanged, 10, async (conv) => {
+        const row = existing.get(`${conv.accountId}:${conv.id}`)!;
+        const { error } = await supabase.from('leads').update(instagramRefresh(conv)).eq('id', row.id);
+        if (!error) instagramUpdated++;
+      });
+    } catch {
+      // Best effort: as conversas do Instagram são lidas de novo na próxima sincronização.
+    }
+  }
+
   // Clique de anúncio de WhatsApp (ctwa_clid) que a Zernio registrou depois de o lead já existir,
   // ou um clique mais novo (vale o último). Só a data é guardada: o código fica na Zernio.
   const clicked = customers.flatMap((c) => {
@@ -295,7 +336,7 @@ export async function POST(req: Request) {
     created: rows.length,
     merged,
     forms,
-    updated: changed.length,
+    updated: changed.length + instagramUpdated,
     ctwa: clicked.length,
     total: customers.length,
     measured,

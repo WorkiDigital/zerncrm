@@ -1,4 +1,4 @@
-import { CRM_PLATFORMS } from '@/lib/capabilities';
+import { CRM_PLATFORMS, isCrmPlatform } from '@/lib/capabilities';
 import { guardSend, visibleConversationIds } from '@/lib/server/access';
 import { readBlocklist } from '@/lib/server/form-leads';
 import { phoneKey } from '@/lib/meta-capi';
@@ -18,13 +18,13 @@ export async function GET(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
 
   const qs = forwardQuery(req, ['platform', 'accountId', 'status', 'sortOrder', 'limit', 'cursor']);
-  // Este CRM só mostra WhatsApp: ignora qualquer outro canal pedido na URL.
+  // Este CRM mostra só WhatsApp e Instagram: qualquer outro canal pedido na URL volta vazio.
+  // Sem canal pedido, a Zernio devolve todos e o filtro abaixo deixa só os do CRM.
   const params = new URLSearchParams(qs);
   const requested = params.get('platform');
   if (requested && !(CRM_PLATFORMS as string[]).includes(requested)) {
     return Response.json({ data: [], pagination: { hasMore: false } });
   }
-  params.set('platform', CRM_PLATFORMS[0]);
   const upstream = await zernioFetch(`/v1/inbox/conversations?${params.toString()}`);
   if (!upstream.ok) return passthrough(upstream);
 
@@ -33,18 +33,24 @@ export async function GET(req: Request) {
   if (visible instanceof Response) return visible;
   // Telefones excluídos de propósito (lista de bloqueio) não aparecem na lista.
   const blocked = await readBlocklist(await createClient());
-  const onlyVisible = <T extends { id?: string; participantUsername?: string }>(rows: T[]): T[] =>
+  const onlyVisible = <T extends { id?: string; platform?: string; participantUsername?: string | null }>(
+    rows: T[],
+  ): T[] =>
     rows.filter(
       (c) =>
-        !blocked.has(phoneKey(c.participantUsername) ?? '-') &&
+        isCrmPlatform(c.platform) &&
+        // A lista de bloqueio é de telefones: vale só para o WhatsApp.
+        !(c.platform === 'whatsapp' && blocked.has(phoneKey(c.participantUsername) ?? '-')) &&
         (!visible || (typeof c.id === 'string' && visible.has(c.id))),
     );
 
   // With an explicit accountId the caller already scoped the result; otherwise
   // apply the cookie-selected account set server-side.
   if (new URL(req.url).searchParams.has('accountId')) {
-    if (!visible && blocked.size === 0) return passthrough(upstream);
-    const scoped = (await upstream.json()) as { data?: { id?: string; participantUsername?: string }[] };
+    if (requested && !visible && blocked.size === 0) return passthrough(upstream);
+    const scoped = (await upstream.json()) as {
+      data?: { id?: string; platform?: string; participantUsername?: string | null }[];
+    };
     return jsonWithUpstreamHeaders({ ...scoped, data: onlyVisible(scoped.data ?? []) }, upstream);
   }
 
@@ -57,7 +63,7 @@ export async function GET(req: Request) {
   const selected = new Set(selectedAccountIds);
 
   const body = (await upstream.json()) as {
-    data?: { id?: string; accountId?: string; participantUsername?: string }[];
+    data?: { id?: string; accountId?: string; platform?: string; participantUsername?: string | null }[];
   };
   const data = onlyVisible(
     (body.data ?? []).filter((c) => typeof c.accountId === 'string' && selected.has(c.accountId)),

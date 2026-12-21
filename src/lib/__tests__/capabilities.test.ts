@@ -53,8 +53,8 @@ describe('platform constants', () => {
     expect(NEW_CONVERSATION_PLATFORMS).toEqual(['twitter', 'bluesky', 'reddit', 'whatsapp']);
   });
 
-  it('CRM_PLATFORMS is WhatsApp only', () => {
-    expect(CRM_PLATFORMS).toEqual(['whatsapp']);
+  it('CRM_PLATFORMS is WhatsApp and Instagram', () => {
+    expect(CRM_PLATFORMS).toEqual(['whatsapp', 'instagram']);
   });
 
   it('MESSAGE_PLATFORMS covers all seven platforms', () => {

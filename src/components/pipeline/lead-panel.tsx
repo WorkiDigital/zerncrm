@@ -27,7 +27,7 @@ import {
 import { useStageMove } from '@/hooks/useStageMove';
 import type { Lead, PipelineStage } from '@/lib/crm-types';
 import { isFormCard } from '@/lib/form-leads';
-import { formatPhonePretty } from '@/lib/format';
+import { leadContact } from '@/lib/instagram-lead';
 
 export function LeadPanel({
   lead,
@@ -77,7 +77,7 @@ function PanelBody({
           <LeadAvatar lead={lead} className="size-12" />
           <div className="min-w-0">
             <DialogTitle>{lead.name || 'Sem nome'}</DialogTitle>
-            <DialogDescription>{lead.phone ? formatPhonePretty(lead.phone) : 'Sem telefone'}</DialogDescription>
+            <DialogDescription>{leadContact(lead) || 'Sem contato'}</DialogDescription>
           </div>
         </div>
       </DialogHeader>

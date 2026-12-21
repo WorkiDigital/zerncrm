@@ -161,7 +161,7 @@ function EmptyState({ searching }: { searching: boolean }) {
       </p>
       {!searching && (
         <p className="text-xs text-muted-foreground/70">
-          As novas mensagens do seu WhatsApp vão aparecer aqui.
+          As novas mensagens do WhatsApp e do Instagram vão aparecer aqui.
         </p>
       )}
     </div>

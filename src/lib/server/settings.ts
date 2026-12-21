@@ -12,7 +12,7 @@ let cache: {
 } | null = null;
 
 /**
- * Fetch connected accounts (filtered to the CRM platforms, WhatsApp only) + profiles.
+ * Fetch connected accounts (filtered to the CRM platforms: WhatsApp and Instagram) + profiles.
  * On upstream failure returns the passthrough Response so 401/403 envelopes
  * reach the client intact; callers must check `instanceof Response`.
  *
@@ -51,6 +51,8 @@ export function hasSettingsCookie(cookieHeader: string | null): boolean {
   return parseSettingsCookie(cookieHeader) !== null;
 }
 
+const unique = (ids: string[]) => [...new Set(ids)];
+
 export function readSettings(opts: {
   accounts: Account[];
   cookieHeader: string | null;
@@ -59,15 +61,22 @@ export function readSettings(opts: {
   const stored = parseSettingsCookie(opts.cookieHeader);
   if (stored) {
     const live = new Set(liveIds);
-    const sanitized = [...new Set(stored)].filter((id) => live.has(id));
-    if (sanitized.length > 0) return { selectedAccountIds: sanitized };
+    const kept = unique(stored).filter((id) => live.has(id));
+    // Conta que o cookie nunca viu entra marcada, para uma conta nova não ficar de fora sem ninguém notar.
+    // Cookie de antes da lista de contas conhecidas: só o Instagram, que chegou depois, conta como novo.
+    const known = parseKnownAccountIds(opts.cookieHeader);
+    const added = opts.accounts
+      .filter((a) => (known ? !known.has(a._id) : a.platform === 'instagram'))
+      .map((a) => a._id);
+    const merged = unique([...kept, ...added]);
+    if (merged.length > 0) return { selectedAccountIds: merged };
   }
   // No cookie (or it references no live accounts): default to all live accounts.
   return { selectedAccountIds: liveIds };
 }
 
-export function serializeSettingsCookie(selectedAccountIds: string[]): string {
-  const value = encodeURIComponent(JSON.stringify({ selectedAccountIds }));
+export function serializeSettingsCookie(selectedAccountIds: string[], knownAccountIds?: string[]): string {
+  const value = encodeURIComponent(JSON.stringify({ selectedAccountIds, knownAccountIds }));
   const attrs = [
     `${SETTINGS_COOKIE_NAME}=${value}`,
     'Path=/',
@@ -79,7 +88,7 @@ export function serializeSettingsCookie(selectedAccountIds: string[]): string {
   return attrs.join('; ');
 }
 
-function parseSettingsCookie(cookieHeader: string | null): string[] | null {
+function readCookieJson(cookieHeader: string | null): Record<string, unknown> | null {
   if (!cookieHeader) return null;
   const pair = cookieHeader
     .split(/;\s*/)
@@ -87,12 +96,24 @@ function parseSettingsCookie(cookieHeader: string | null): string[] | null {
   if (!pair) return null;
   try {
     const raw = decodeURIComponent(pair.slice(SETTINGS_COOKIE_NAME.length + 1));
-    const parsed = JSON.parse(raw) as { selectedAccountIds?: unknown };
-    if (Array.isArray(parsed.selectedAccountIds)) {
-      return parsed.selectedAccountIds.filter((v): v is string => typeof v === 'string');
-    }
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
   } catch {
     // Malformed cookie: treat as absent.
+    return null;
   }
-  return null;
+}
+
+function stringList(value: unknown): string[] | null {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : null;
+}
+
+function parseSettingsCookie(cookieHeader: string | null): string[] | null {
+  return stringList(readCookieJson(cookieHeader)?.selectedAccountIds);
+}
+
+/** Contas que existiam quando a seleção foi salva (nulo em cookie antigo). */
+function parseKnownAccountIds(cookieHeader: string | null): Set<string> | null {
+  const list = stringList(readCookieJson(cookieHeader)?.knownAccountIds);
+  return list ? new Set(list) : null;
 }

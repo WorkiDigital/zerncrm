@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api-client';
+import { canSend, seesAllLeads } from '@/lib/crm-access';
 import type { MetricsData } from '@/lib/crm-metrics';
 import type {
   Lead,
@@ -16,7 +17,9 @@ import type {
   TeamInvite,
   TeamMember,
 } from '@/lib/crm-types';
+import { instagramLeadRow } from '@/lib/instagram-lead';
 import { createClient } from '@/lib/supabase/client';
+import type { Conversation } from '@/lib/types';
 
 export const SYNC_INTERVAL_MS = 30_000;
 const LEADS_REFRESH_MS = 20_000;
@@ -38,18 +41,17 @@ function fail(error: { message: string } | null): asserts error is null {
   if (error) throw new Error(error.message);
 }
 
+async function loadStages(): Promise<PipelineStage[]> {
+  const { data, error } = await createClient().from('pipeline_stages').select('*').order('position');
+  fail(error);
+  return (data ?? []) as PipelineStage[];
+}
+
 export function useStages() {
   return useQuery({
     queryKey: crmKeys.stages,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<PipelineStage[]> => {
-      const { data, error } = await createClient()
-        .from('pipeline_stages')
-        .select('*')
-        .order('position');
-      fail(error);
-      return (data ?? []) as PipelineStage[];
-    },
+    queryFn: loadStages,
   });
 }
 
@@ -168,6 +170,38 @@ export function useLeadSync() {
   );
 
   return { sync, syncing };
+}
+
+/**
+ * Leva uma conversa do Direct do Instagram para o pipeline, na etapa "Novo lead".
+ * O Instagram não cria lead sozinho: quem decide é a pessoa, conversa por conversa.
+ */
+export function useSendToPipeline() {
+  const queryClient = useQueryClient();
+  const stages = useStages();
+  const me = useMe();
+  return useMutation({
+    mutationFn: async (conv: Conversation) => {
+      if (me.data && !canSend(me.data)) throw new Error('Você não tem permissão para criar leads.');
+      const list: PipelineStage[] = stages.data ?? (await loadStages());
+      const stage = list.find((s) => s.slug === 'novo-lead') ?? list.find((s) => s.kind === 'open');
+      if (!stage) throw new Error('Etapa "Novo lead" não encontrada.');
+      // Quem só vê os próprios leads precisa ser o responsável, senão o lead some da tela dele.
+      const ownerId = me.data && !seesAllLeads(me.data) ? me.data.user_id : null;
+      const row = instagramLeadRow(conv, { stageId: stage.id, ownerId });
+      const { error } = await createClient()
+        .from('leads')
+        .upsert(row, { onConflict: 'account_id,conversation_id', ignoreDuplicates: true });
+      fail(error);
+    },
+    onSuccess: () => {
+      toast.success('Lead criado no pipeline');
+      void queryClient.invalidateQueries({ queryKey: crmKeys.leads });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível criar o lead');
+    },
+  });
 }
 
 export type LeadPatch = Partial<

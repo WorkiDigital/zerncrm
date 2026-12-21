@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { KanbanSquare, RefreshCw, UserRound } from 'lucide-react';
+import { KanbanSquare, RefreshCw, UserPlus, UserRound } from 'lucide-react';
 import { LeadPanel } from '@/components/pipeline/lead-panel';
 import {
   DealSection,
@@ -15,11 +15,11 @@ import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { TagsSection } from '@/components/pipeline/lead-tags';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useLeads, useLeadSync, useStages } from '@/hooks/useCrm';
+import { useLeads, useLeadSync, useSendToPipeline, useStages } from '@/hooks/useCrm';
 import { useStageMove } from '@/hooks/useStageMove';
 import type { Lead, PipelineStage } from '@/lib/crm-types';
-import { formatPhonePretty } from '@/lib/format';
-import type { Selection } from '@/lib/types';
+import { leadContact } from '@/lib/instagram-lead';
+import type { Conversation, Selection } from '@/lib/types';
 
 function useConversationLead(selected: Selection | null) {
   const leads = useLeads();
@@ -32,11 +32,34 @@ function useConversationLead(selected: Selection | null) {
 }
 
 /** Botão do cabeçalho da conversa (telas médias e pequenas) que abre a ficha do lead. */
-export function LeadPanelButton({ selected }: { selected: Selection | null }) {
+export function LeadPanelButton({
+  selected,
+  conversation,
+}: {
+  selected: Selection | null;
+  conversation: Conversation | null;
+}) {
   const stages = useStages();
   const { lead } = useConversationLead(selected);
+  const send = useSendToPipeline();
   const [open, setOpen] = useState(false);
-  if (!lead) return null;
+  if (!lead) {
+    // Direct do Instagram não vira lead sozinho: o atalho aparece aqui nas telas sem a coluna ao lado.
+    if (conversation?.platform !== 'instagram') return null;
+    return (
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground xl:hidden"
+        disabled={send.isPending}
+        onClick={() => send.mutate(conversation)}
+        title="Enviar para o pipeline"
+        aria-label="Enviar para o pipeline"
+      >
+        <UserPlus className="size-4" />
+      </Button>
+    );
+  }
   return (
     <>
       <Button
@@ -60,9 +83,16 @@ export function LeadPanelButton({ selected }: { selected: Selection | null }) {
 }
 
 /** Coluna ao lado da conversa (telas grandes) com a ficha do lead e as notas. */
-export function LeadSidePanel({ selected }: { selected: Selection | null }) {
+export function LeadSidePanel({
+  selected,
+  conversation,
+}: {
+  selected: Selection | null;
+  conversation: Conversation | null;
+}) {
   // Mantém os leads em dia mesmo quando a pessoa fica só na tela de conversas.
   const { sync, syncing } = useLeadSync();
+  const send = useSendToPipeline();
   const stages = useStages();
   const { lead, isLoading } = useConversationLead(selected);
 
@@ -78,6 +108,16 @@ export function LeadSidePanel({ selected }: { selected: Selection | null }) {
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
+        </div>
+      ) : !lead && conversation?.platform === 'instagram' ? (
+        <div className="space-y-3 p-4 text-sm">
+          <p className="font-medium">Esta conversa do Instagram não está no pipeline</p>
+          <p className="text-muted-foreground">
+            O Direct não vira lead sozinho. Envie quando a pessoa merecer acompanhamento.
+          </p>
+          <Button size="sm" disabled={send.isPending} onClick={() => send.mutate(conversation)}>
+            <UserPlus className={send.isPending ? 'animate-pulse' : undefined} /> Enviar para o pipeline
+          </Button>
         </div>
       ) : !lead ? (
         <div className="space-y-3 p-4 text-sm">
@@ -106,7 +146,7 @@ function SideBody({ lead, stages }: { lead: Lead; stages: PipelineStage[] }) {
         <LeadAvatar lead={lead} className="mb-2 size-14" />
         <h2 className="truncate text-base font-semibold">{lead.name || 'Sem nome'}</h2>
         <p className="text-sm text-muted-foreground">
-          {lead.phone ? formatPhonePretty(lead.phone) : 'Sem telefone'}
+          {leadContact(lead) || 'Sem contato'}
         </p>
         <Link
           href="/pipeline"

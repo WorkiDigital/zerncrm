@@ -5,7 +5,7 @@ import { cardAlert } from '@/lib/card-state';
 import { daysSince, formatBRL, stageAgeLabel, staleLevel, timeAgoPt } from '@/lib/crm-format';
 import type { Lead, StageKind, Tag } from '@/lib/crm-types';
 import { isFormCard } from '@/lib/form-leads';
-import { formatPhonePretty } from '@/lib/format';
+import { leadContact, leadName } from '@/lib/instagram-lead';
 import { pickFormHighlights } from '@/lib/lead-form';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { cn } from '@/lib/utils';
@@ -51,13 +51,13 @@ export function LeadCard({
 }) {
   const h = pickFormHighlights(lead.form_answers);
   const subtitle = [h.formation, h.city].filter(Boolean).join(' · ');
-  const identity = subtitle || (lead.phone ? formatPhonePretty(lead.phone) : '');
+  const identity = subtitle || leadContact(lead);
   const open = stageKind === 'open';
   const formOnly = isFormCard(lead.conversation_id);
   const days = daysSince(lead.stage_changed_at);
   const stale = open ? staleLevel(days) : null;
   const alert = cardAlert(lead, open);
-  const name = lead.name || formatPhonePretty(lead.phone ?? '') || 'Sem nome';
+  const name = leadName(lead);
   const showMoneyHere = showValue && lead.deal_value !== null;
   const hover = [
     tags.length > 0 ? `Etiquetas: ${tags.map((t) => t.name).join(', ')}` : '',

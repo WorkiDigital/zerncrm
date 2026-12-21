@@ -38,7 +38,7 @@ export async function PUT(req: Request) {
   const sanitized = [...new Set(ids)].filter((id) => live.has(id));
   return Response.json(
     { selectedAccountIds: sanitized },
-    { headers: { 'Set-Cookie': serializeSettingsCookie(sanitized) } },
+    { headers: { 'Set-Cookie': serializeSettingsCookie(sanitized, [...live]) } },
   );
 }
 
