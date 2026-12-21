@@ -146,6 +146,13 @@ describe('planFormImport', () => {
     expect(card.form_answers['Qual é a sua formação?']).toBe('Cirurgião(ã)-dentista');
   });
 
+  it('não recria o card de quem está na lista de bloqueio', () => {
+    // +5531996488288 -> chave 31 + 96488288
+    const plan = planFormImport([form()], [], null, new Set(['3196488288']));
+    expect(plan.create).toEqual([]);
+    expect(planFormImport([form()], [], null, new Set(['1199999999'])).create).toHaveLength(1);
+  });
+
   it('liga ao lead da conversa quando o telefone é o mesmo, sem criar card repetido', () => {
     const plan = planFormImport([form()], [lead()]);
     expect(plan.create).toEqual([]);

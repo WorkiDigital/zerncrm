@@ -1,8 +1,8 @@
 import { isFormCard, pickFormCard, type FormCardRef } from '@/lib/form-leads';
 import { parseLeadForm } from '@/lib/lead-form';
-import { ctwaCapturedAt } from '@/lib/meta-capi';
+import { ctwaCapturedAt, phoneKey } from '@/lib/meta-capi';
 import { computeMessageStats, type Direction } from '@/lib/message-stats';
-import { importFormLeads, type FormImportResult } from '@/lib/server/form-leads';
+import { importFormLeads, readBlocklist, type FormImportResult } from '@/lib/server/form-leads';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import { hasApiKey, missingKeyResponse, passthrough, zernioFetch } from '@/lib/server/zernio';
 import { createClient } from '@/lib/supabase/server';
@@ -104,9 +104,11 @@ export async function POST(req: Request) {
     if (!body.pagination?.hasMore || !cursor) break;
   }
 
+  const blocked = await readBlocklist(supabase);
   const customers = conversations.filter(
     (c) =>
       selected.has(c.accountId) &&
+      !blocked.has(phoneKey(c.participantUsername) ?? '-') &&
       c.status !== 'archived' &&
       !SYSTEM_PARTICIPANTS.has(c.participantName ?? ''),
   );

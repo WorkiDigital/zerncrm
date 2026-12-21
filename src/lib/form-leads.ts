@@ -175,6 +175,7 @@ export function isFormAllowed(formId: string | undefined, allowedFormIds: string
  *  2. se a pessoa já tem card (por qualquer formulário ou conversa), não cria outro;
  *  3. senão cria um card só com o formulário. Se a pessoa enviou mais de um, vale o mais recente.
  *
+ * `blockedPhoneKeys` (lista de bloqueio) impede recriar o card de quem foi excluído.
  * `allowedFormIds` limita só a criação de cards (nulo = todos os formulários). Ligar o Lead ID a quem
  * já tem conversa vale para qualquer formulário, porque não traz lead novo.
  */
@@ -182,6 +183,8 @@ export function planFormImport(
   forms: FormLead[],
   leads: ExistingLead[],
   allowedFormIds: string[] | null = null,
+  /** Telefones (phoneKey) de leads excluídos: nunca viram card de novo. */
+  blockedPhoneKeys: ReadonlySet<string> = new Set(),
 ): FormImportPlan {
   const known = new Set(leads.map((l) => l.meta_lead_id).filter((x): x is string => !!x));
   const fresh = forms.filter((f) => !known.has(f.leadgenId));
@@ -205,7 +208,7 @@ export function planFormImport(
     });
   }
 
-  const taken = new Set<string>();
+  const taken = new Set<string>(blockedPhoneKeys);
   for (const l of leads) {
     const key = phoneKey(l.phone);
     if (key) taken.add(key);
