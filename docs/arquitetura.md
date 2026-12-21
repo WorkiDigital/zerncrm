@@ -18,7 +18,7 @@ API da Zernio  ->  WhatsApp oficial, Instagram, Meta (conversões e formulários
 - **As conversas não ficam no banco.** A lista e as mensagens são lidas ao vivo da Zernio pelas rotas `/api/*`, que anexam a chave no servidor. A chave nunca vai ao navegador.
 - **O CRM fica no Supabase:** equipe, etapas, leads, notas, histórico, etiquetas, metas, automações, fila de eventos da Meta e o livro-caixa de mensagens (só metadados, sem o texto).
 - **O navegador fala direto com o Supabase** para os dados do CRM. Quem protege esses dados são as regras de acesso por linha (RLS) do banco, não o servidor do app.
-- **Não há tarefa agendada no servidor.** As sincronizações rodam enquanto alguém está com o CRM aberto. O único ponto que recebe chamadas de fora é o webhook da Zernio, usado para as notificações push.
+- **Não há tarefa agendada no servidor.** As sincronizações rodam enquanto alguém está com o CRM aberto. Os pontos que recebem chamadas de fora do navegador são dois: o webhook da Zernio (notificações push) e o servidor MCP (`/api/mcp`).
 
 ## Organização do código
 
@@ -43,7 +43,8 @@ API da Zernio  ->  WhatsApp oficial, Instagram, Meta (conversões e formulários
 | `meta/sync`, `meta/forms` | Fila e envio dos eventos de conversão; lista de formulários |
 | `usage/sync` | Preenche o livro-caixa de mensagens do mês |
 | `push/config`, `subscribe`, `unsubscribe`, `test` | Notificações neste aparelho |
-| `webhooks/zernio` | Recebe "mensagem recebida" da Zernio e dispara o push. Única rota sem sessão |
+| `webhooks/zernio` | Recebe "mensagem recebida" da Zernio e dispara o push. Sem sessão: confere a assinatura |
+| `mcp` | Servidor MCP, só de leitura. Sem cookie de sessão: confere o token OAuth do Supabase Auth. Veja [`mcp.md`](mcp.md) |
 
 As chamadas à Zernio têm tempo limite de 30 s até a resposta começar (120 s em envio de arquivo). Passado o prazo, a rota devolve 504 em JSON (`upstream_timeout`). As três sincronizações têm `maxDuration` de 120 s.
 
@@ -76,7 +77,7 @@ O esquema `private` guarda as funções de apoio das regras de acesso (`is_admin
 
 ## Permissões: três camadas
 
-1. **Middleware** (`src/middleware.ts`): toda página e toda rota de `/api` exige login e aprovação. Ficam abertos só `/login`, `/auth` e `/api/webhooks`. Sem login, a API responde 401 e a página vai para o login; sem aprovação, 403 e `/pending`. Para não consultar o banco a cada requisição, o middleware guarda por 15 segundos, na memória do servidor, que a pessoa já foi conferida como aprovada. Só "aprovado" é guardado: quem não está aprovado é conferido toda vez.
+1. **Middleware** (`src/middleware.ts`): toda página e toda rota de `/api` exige login e aprovação. Ficam abertos só `/login`, `/auth` e `/api/webhooks`; a rota `/api/mcp` e a descoberta OAuth também não usam cookie, porque conferem um token próprio. Sem login, a API responde 401 e a página vai para o login; sem aprovação, 403 e `/pending`. Para não consultar o banco a cada requisição, o middleware guarda por 15 segundos, na memória do servidor, que a pessoa já foi conferida como aprovada. Só "aprovado" é guardado: quem não está aprovado é conferido toda vez.
 2. **Guardas das rotas** (`src/lib/server/access.ts`): `guardConversation` e `guardSend` conferem a permissão de enviar, o canal (descoberto pela conta da chamada; sem prova de canal, nega) e, para quem vê só os próprios leads, se a conversa é de um lead dele.
 3. **Banco (RLS):** todas as tabelas têm regras por linha. É a camada que vale para o que o navegador lê e grava direto no Supabase: visibilidade de leads por responsável e por canal, mover etapa, Dashboard, e tudo o que é só de administrador.
 

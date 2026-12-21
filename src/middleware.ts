@@ -10,9 +10,20 @@ function isPublic(path: string): boolean {
   return PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
+/**
+ * Rotas do servidor MCP: quem chama é um cliente MCP (sem cookie de sessão). A rota /api/mcp
+ * confere ela mesma o token do Supabase Auth e a descoberta OAuth só publica endereços.
+ * A tela de consentimento (/oauth/consent) NÃO está aqui: ela exige login e aprovação.
+ */
+function isMcpEndpoint(path: string): boolean {
+  return path === '/api/mcp' || path === '/.well-known/oauth-protected-resource' || path.startsWith('/.well-known/oauth-protected-resource/');
+}
+
 export async function middleware(request: NextRequest) {
-  const env = supabaseEnv();
   const path = request.nextUrl.pathname;
+  if (isMcpEndpoint(path)) return NextResponse.next({ request });
+
+  const env = supabaseEnv();
   const isApi = path.startsWith('/api/');
 
   if (!env) {

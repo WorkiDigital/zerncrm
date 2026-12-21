@@ -214,3 +214,38 @@ describe('middleware: aprovação guardada por poucos segundos', () => {
     expect((await call('/api/conversations')).status).toBe(401);
   });
 });
+
+describe('middleware: servidor MCP', () => {
+  it('a rota do MCP e a descoberta OAuth passam sem cookie (a rota confere o token ela mesma)', async () => {
+    for (const path of ['/api/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp']) {
+      expect((await call(path, 'POST')).status, path).toBe(200);
+    }
+    expect(state.memberQueries).toBe(0);
+  });
+
+  it('nada parecido passa junto', async () => {
+    expect((await call('/api/mcpx')).status).toBe(401);
+    expect((await call('/api/mcp/outra')).status).toBe(401);
+    expect((await call('/api/mcp-admin')).status).toBe(401);
+    expect((await call('/.well-known/outra-coisa')).status).toBe(307);
+    expect((await call('/.well-known/oauth-protected-resourcex')).status).toBe(307);
+  });
+
+  it('a tela de consentimento exige login e guarda o pedido para depois', async () => {
+    const res = await call('/oauth/consent?authorization_id=abc123');
+    expect(res.status).toBe(307);
+    expect(location(res)).toBe('/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dabc123');
+  });
+
+  it('quem não foi aprovado não chega à tela de consentimento', async () => {
+    state.userId = 'u1';
+    state.member = { approved: false };
+    expect(location(await call('/oauth/consent?authorization_id=abc123'))).toBe('/pending');
+  });
+
+  it('aprovado abre a tela de consentimento', async () => {
+    state.userId = 'u1';
+    state.member = { approved: true };
+    expect((await call('/oauth/consent?authorization_id=abc123')).status).toBe(200);
+  });
+});

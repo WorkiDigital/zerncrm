@@ -16,6 +16,8 @@ Fork do [Unified Inbox](https://github.com/zernio-dev/unified-inbox) (MIT). O or
 - **Equipe** (`/team`): o administrador cria o acesso de cada pessoa e define permissões (enviar, mover etapa, ver dashboard, ver só os próprios leads) e canais (WhatsApp, Instagram).
 - **Integrações** (`/settings`): contas acompanhadas, **conversões para a Meta** (por formulário e por clique de anúncio no WhatsApp), formulários da Meta que viram card e **notificações push** (app instalável no celular).
 
+- **Servidor MCP** (`/api/mcp`): conecta o CRM ao Claude e a outros assistentes, só para leitura, com login pela conta do CRM. Veja [`docs/mcp.md`](docs/mcp.md).
+
 Detalhes de cada parte: [`docs/funcionalidades.md`](docs/funcionalidades.md).
 
 ## Tecnologia

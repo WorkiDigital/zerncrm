@@ -149,6 +149,7 @@ describe('rota nova não nasce sem proteção', () => {
   };
 
   const GUARD_MARKERS = [
+    'withMcpAuth(',
     'guardConversation(',
     'guardSend(',
     'getAccess(',
@@ -163,7 +164,7 @@ describe('rota nova não nasce sem proteção', () => {
   });
 
   it.each(files.map((f) => [f.rel, f] as const))('%s', (_name, f) => {
-    const writes = /export\s+(async\s+)?function\s+(POST|PUT|PATCH|DELETE)\b/.test(f.text);
+    const writes = /export\s+(async\s+)?function\s+(POST|PUT|PATCH|DELETE)\b/.test(f.text) || /\bas\s+(POST|PUT|PATCH|DELETE)\b/.test(f.text);
     if (!writes) return; // leitura: vale o middleware
     if (f.rel in MIDDLEWARE_AND_RLS_ONLY) return;
     expect(
@@ -177,6 +178,21 @@ describe('rota nova não nasce sem proteção', () => {
       const f = files.find((x) => x.rel === rel);
       expect(f, `${rel} não existe mais: tire da lista`).toBeDefined();
     }
+  });
+
+  it('a rota do MCP fica fora do login por cookie, mas exige token e só registra ferramentas de leitura', () => {
+    const mcp = files.find((f) => f.rel === 'mcp/route.ts');
+    expect(mcp?.text).toContain('withMcpAuth(handler, verifyMcpToken');
+    expect(mcp?.text).toMatch(/required:\s*true/);
+    const server = readFileSync(join(process.cwd(), 'src/lib/mcp/server.ts'), 'utf8');
+    const tools = server.match(/server\.registerTool\(/g) ?? [];
+    const readOnly = server.match(/annotations: READ_ONLY/g) ?? [];
+    expect(tools.length).toBeGreaterThan(0);
+    expect(readOnly.length).toBe(tools.length);
+    // As ferramentas não importam o cliente da Zernio nem gravam no banco.
+    const impl = readFileSync(join(process.cwd(), 'src/lib/mcp/tools.ts'), 'utf8');
+    expect(impl).not.toMatch(/zernio/i);
+    expect(impl).not.toMatch(/\.(insert|update|upsert|delete)\(/);
   });
 
   it('só o webhook fica fora do middleware, e ele confere a assinatura', () => {
