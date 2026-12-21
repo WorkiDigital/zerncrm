@@ -1,117 +1,78 @@
 # Zerncrm
 
-CRM leve sobre a API do Zernio: caixa de entrada unificada (WhatsApp oficial e outras redes), login por e-mail e senha, e um pipeline em kanban com notas e histórico. Fork do [Unified Inbox](https://github.com/zernio-dev/unified-inbox) (MIT).
+CRM leve para vendas por conversa, construído sobre a [API da Zernio](https://zernio.com) e a API oficial do WhatsApp. Junta, num lugar só, as conversas de WhatsApp e do Direct do Instagram, um pipeline em kanban, a lista de contatos, um dashboard com metas e o retorno de conversões para a Meta.
 
-## O que tem a mais que o Unified Inbox
+Fork do [Unified Inbox](https://github.com/zernio-dev/unified-inbox) (MIT). O original é uma caixa de entrada sem banco e sem login; este projeto acrescentou login, equipe com permissões, banco (Supabase) e tudo o que está na lista abaixo.
 
-- **Login** (Supabase Auth). O primeiro cadastro vira admin; os demais ficam pendentes até um admin aprovar na página **Equipe**.
-- **Pipeline** (`/pipeline`): Novo lead, Call agendada, Call feita, Matriculado e Perdido. Cada conversa de WhatsApp vira um lead, com origem do anúncio e respostas do formulário nativo da Meta.
-- **Painel do lead**: etapa, responsável, notas e histórico de mudanças de etapa.
+> Interface em português (pt-BR). Documentação completa em [`docs/`](docs/).
 
-## Configuração
+## O que o sistema faz
 
-1. Crie um projeto no Supabase e rode `supabase/migrations/20261219000000_crm_schema.sql` no SQL Editor.
-2. Copie `.env.example` para `.env.local` e preencha `ZERNIO_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-3. No Supabase, em Authentication > URL Configuration, coloque a URL do site em **Site URL** e adicione `https://SEU-DOMINIO/auth/callback` em **Redirect URLs**. Se não quiser confirmação por e-mail, desligue **Confirm email** em Authentication > Sign In / Providers > Email.
-4. `npm install && npm run dev` e abra http://localhost:4100.
+- **Conversas** (`/`): WhatsApp e Instagram (Direct) no estilo do WhatsApp, com templates, mensagens interativas, áudio, anexos, reações, busca e painel do lead ao lado.
+- **Pipeline** (`/pipeline`): kanban com etapas configuráveis, valor do negócio, motivo de ganho e perda, próxima ação, data marcada (call, reunião, evento), etiquetas, filtros e o **Radar** (lead esperando resposta ou esfriando).
+- **Contatos** (`/contatos`): todos os leads em tabela, com busca, filtros, ordenação e ações em lote (etiqueta e responsável).
+- **Dashboard** (`/resultados`): leads, conversão por etapa, tempo de primeira resposta, engajamento, perdas, campanhas, responsáveis, consumo de mensagens e **metas do mês** com nome, etapa e responsável livres.
+- **Configurar funil** (`/settings/funil`): etapas, etiquetas, tipos de data e **automações por origem** (todo lead que chega por um canal ganha etiqueta e responsável).
+- **Equipe** (`/team`): o administrador cria o acesso de cada pessoa e define permissões (enviar, mover etapa, ver dashboard, ver só os próprios leads) e canais (WhatsApp, Instagram).
+- **Integrações** (`/settings`): contas acompanhadas, **conversões para a Meta** (por formulário e por clique de anúncio no WhatsApp), formulários da Meta que viram card e **notificações push** (app instalável no celular).
 
----
+Detalhes de cada parte: [`docs/funcionalidades.md`](docs/funcionalidades.md).
 
-# Unified Inbox
+## Tecnologia
 
-**Open source unified inbox for WhatsApp, Instagram, Messenger, Telegram, X (Twitter), Reddit, and Bluesky.** A WhatsApp Web-style chat UI for all your social DMs, built on the [Zernio API](https://zernio.com).
+Next.js 15 (App Router), React 19, Tailwind CSS 4, shadcn/ui, TanStack Query, Supabase (login, Postgres com regras de acesso por linha e tempo real), Vercel e vitest.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fzernio-dev%2Funified-inbox&env=ZERNIO_API_KEY&envDescription=Your%20Zernio%20API%20key&envLink=https%3A%2F%2Fzernio.com)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+Como as peças se encaixam, banco, permissões, segurança e limites: [`docs/arquitetura.md`](docs/arquitetura.md).
 
-![Unified Inbox, light mode](https://cdn.jsdelivr.net/gh/zernio-dev/unified-inbox@main/assets/screenshot-light.png)
+## Como rodar
 
-<details>
-<summary>Dark mode and mobile</summary>
-
-![Unified Inbox, dark mode](https://cdn.jsdelivr.net/gh/zernio-dev/unified-inbox@main/assets/screenshot-dark.png)
-
-<img src="https://cdn.jsdelivr.net/gh/zernio-dev/unified-inbox@main/assets/screenshot-mobile.png" width="390" alt="Unified Inbox, mobile" />
-
-</details>
-
-## Features
-
-- **One inbox, seven platforms.** WhatsApp, Instagram, Messenger, Telegram, X, Reddit, and Bluesky conversations in a single list, with platform filters and search.
-- **Full WhatsApp messaging.** Templates with variable preview, interactive buttons, lists, CTA links, WhatsApp Flows, location and contact cards, voice notes recorded in the browser, reactions, and quoted replies.
-- **24-hour window enforcement.** Outside WhatsApp's customer service window the composer switches to approved templates automatically.
-- **Read receipts and delivery ticks.** Sent, delivered, read (blue ticks), failed with the platform's error message, plus optimistic sending states.
-- **Start conversations.** New outbound DMs on X, Bluesky, Reddit, and WhatsApp (template-based).
-- **Rich message rendering.** Photos, videos, voice messages, files, stickers, shared posts, story replies, edits with history, deleted-message indicators.
-- **Block and unblock** WhatsApp contacts from the thread.
-- **WhatsApp Business Calling** dial pad (optional, behind a flag).
-- **Light and dark mode**, fully responsive, real-time via polling.
-- **Stateless by design.** No database. Your Zernio API key is the only configuration, and it never reaches the browser.
-
-## Quickstart
-
-1. **Get an API key.** Create an account at [zernio.com](https://zernio.com), connect your social accounts, and copy an API key from the dashboard.
-2. **Clone and install:**
-
-```bash
-git clone https://github.com/zernio-dev/unified-inbox
-cd unified-inbox
-npm install
-```
-
-3. **Configure:**
+1. **Zernio:** crie uma conta em [zernio.com](https://zernio.com), conecte o WhatsApp (e o Instagram, se quiser) e gere uma chave de API. Para as conversões da Meta, a chave precisa do grupo **Ads**.
+2. **Supabase:** crie um projeto e rode, em ordem, todos os arquivos de [`supabase/migrations/`](supabase/migrations/) (SQL Editor ou `supabase db push`). Leia antes a seção "Instalar do zero" de [`docs/arquitetura.md`](docs/arquitetura.md): duas migrations trazem ids de exemplo que você deve trocar pelos seus.
+3. **Variáveis:** copie `.env.example` para `.env.local` e preencha.
 
 ```bash
 cp .env.example .env.local
-# set ZERNIO_API_KEY=sk_... in .env.local
+npm install
+npm run dev        # http://localhost:4100
 ```
 
-4. **Run:**
+4. **Primeiro acesso:** a primeira conta criada vira administradora. As demais são criadas por ela em **Equipe**.
+
+### Variáveis de ambiente
+
+| Variável | Para quê | Obrigatória |
+|---|---|---|
+| `ZERNIO_API_KEY` | Chave da Zernio. Fica só no servidor | Sim |
+| `NEXT_PUBLIC_SUPABASE_URL` | Endereço do projeto Supabase | Sim |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública do Supabase (pode ir ao navegador) | Sim |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notificações push | Só para push |
+| `ZERNIO_WEBHOOK_SECRET` | Confere a assinatura do webhook da Zernio | Só para push |
+| `PUSH_WEBHOOK_TOKEN` | Segredo que o webhook apresenta ao banco | Só para push |
+| `ZERNIO_API_URL` | Outro endereço da API (padrão `https://zernio.com/api`) | Não |
+| `NEXT_PUBLIC_WHATSAPP_CALLING_ENABLED` | `true` liga o discador de ligações do WhatsApp | Não |
+
+Nunca coloque valores reais dessas variáveis no repositório.
+
+## Comandos
 
 ```bash
-npm run dev
-# open http://localhost:4100
+npm run dev         # desenvolvimento, porta 4100
+npm run build       # build de produção
+npm run typecheck   # tipos (tsc)
+npm run lint        # eslint
+npm test            # testes (vitest)
 ```
 
-Or click the **Deploy with Vercel** button above and paste your API key when prompted.
+O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tipos, lint, testes e build a cada push em `main` e em pull requests.
 
-## Environment variables
+## Segurança, em resumo
 
-```bash
-# Required. Get yours from the Zernio dashboard.
-ZERNIO_API_KEY=
+- Todas as páginas e rotas de `/api` exigem login e aprovação. A única exceção é o webhook da Zernio, que confere a assinatura (HMAC-SHA256) do corpo.
+- As permissões valem na tela, nas rotas e no banco (RLS). A chave da Zernio nunca vai ao navegador.
+- Os testes de permissão falham no CI se uma rota de escrita nova aparecer sem proteção.
 
-# Optional. Defaults to https://zernio.com/api
-# ZERNIO_API_URL=
+Mais em [`docs/arquitetura.md`](docs/arquitetura.md).
 
-# Optional. Set to 'true' to enable the WhatsApp Business Calling dial pad.
-# NEXT_PUBLIC_WHATSAPP_CALLING_ENABLED=
-```
+## Licença
 
-## Security note
-
-This app has **no authentication layer of its own**. Anyone who can reach your deployment can read and send messages through your API key. Run it locally, deploy it behind your own auth (for example Vercel Deployment Protection), or keep the URL private.
-
-## How it works
-
-A stateless Next.js 15 app. Server-side proxy routes attach your `ZERNIO_API_KEY` and forward to the Zernio API, so the key never ships to the browser. React Query polls the conversation list every 10 seconds and the open thread every 5 seconds, with optimistic sends and automatic backoff when rate limited. Which accounts to track is stored in a cookie. There is nothing else to operate: no database, no workers, no webhooks.
-
-Built with Next.js 15, React 19, Tailwind CSS 4, shadcn/ui, and TanStack Query.
-
-## API documentation
-
-Everything this app does is available as a REST API: [docs.zernio.com](https://docs.zernio.com). Conversations, messages, templates, broadcasts, contacts, webhooks, and more.
-
-## Contributing
-
-Issues and PRs welcome. Keep it simple.
-
-## License
-
-[MIT](LICENSE)
-
-<p align="center">
-  <a href="https://zernio.com">
-    <img src="https://zernio.com/brand/powered-by-zernio.svg" alt="Powered by Zernio" width="180">
-  </a>
-</p>
+[MIT](LICENSE). Baseado no [Unified Inbox](https://github.com/zernio-dev/unified-inbox), da Zernio.

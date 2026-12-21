@@ -1,0 +1,128 @@
+# Zerncrm: arquitetura, banco, segurança e instalação
+
+Atualizado em 21/12/2026. Descreve o que está em `main`. Para o que o sistema faz do ponto de vista de quem usa, veja [`funcionalidades.md`](funcionalidades.md).
+
+## Visão geral
+
+```
+Navegador (Next.js, React, TanStack Query)
+   |                         |
+   | /api/* (rotas do app)   | Supabase direto (login, leads, etapas,
+   v                         v  etiquetas, metas...) com RLS
+Servidor Next.js          Supabase (Auth, Postgres, Realtime)
+   |
+   v
+API da Zernio  ->  WhatsApp oficial, Instagram, Meta (conversões e formulários)
+```
+
+- **As conversas não ficam no banco.** A lista e as mensagens são lidas ao vivo da Zernio pelas rotas `/api/*`, que anexam a chave no servidor. A chave nunca vai ao navegador.
+- **O CRM fica no Supabase:** equipe, etapas, leads, notas, histórico, etiquetas, metas, automações, fila de eventos da Meta e o livro-caixa de mensagens (só metadados, sem o texto).
+- **O navegador fala direto com o Supabase** para os dados do CRM. Quem protege esses dados são as regras de acesso por linha (RLS) do banco, não o servidor do app.
+- **Não há tarefa agendada no servidor.** As sincronizações rodam enquanto alguém está com o CRM aberto. O único ponto que recebe chamadas de fora é o webhook da Zernio, usado para as notificações push.
+
+## Organização do código
+
+| Pasta | O que tem |
+|---|---|
+| `src/app` | Páginas (`/`, `/pipeline`, `/contatos`, `/resultados`, `/settings`, `/settings/funil`, `/team`, `/login`, `/pending`) e rotas de `/api` |
+| `src/components` | Componentes por área: `conversation-list`, `thread`, `composer`, `pipeline`, `contacts`, `results`, `funnel`, `team`, `meta`, `usage`, `ui` |
+| `src/hooks` | Acesso a dados com TanStack Query (`useCrm`, `useMeta`, `useUsage`, `useConversations`...) |
+| `src/lib` | Regras puras, sem tela e sem rede (permissões, Radar, janela grátis, metas, automações, eventos da Meta, formatação). É onde estão quase todos os testes |
+| `src/lib/server` | Código só de servidor: cliente da Zernio, guardas de permissão, push |
+| `src/middleware.ts` | Login e aprovação em toda requisição |
+| `supabase/migrations` | O banco inteiro, em ordem |
+
+## Rotas de `/api`
+
+| Rota | O que faz |
+|---|---|
+| `conversations`, `conversations/[id]`, `.../messages`, `.../read`, `.../typing`, `.../reactions` | Lista, abre, envia, edita, apaga, reage e marca como lida, pela Zernio |
+| `whatsapp/templates`, `flows`, `calls`, `call-permissions`, `block-users` | Recursos do WhatsApp |
+| `accounts`, `settings`, `media` | Contas conectadas, contas acompanhadas (cookie) e mídia |
+| `leads/sync` | Cria um lead por conversa nova de WhatsApp, atualiza os existentes, lê as mensagens para as métricas, cria os cards de formulário e marca os cliques de anúncio |
+| `meta/sync`, `meta/forms` | Fila e envio dos eventos de conversão; lista de formulários |
+| `usage/sync` | Preenche o livro-caixa de mensagens do mês |
+| `push/config`, `subscribe`, `unsubscribe`, `test` | Notificações neste aparelho |
+| `webhooks/zernio` | Recebe "mensagem recebida" da Zernio e dispara o push. Única rota sem sessão |
+
+As chamadas à Zernio têm tempo limite de 30 s até a resposta começar (120 s em envio de arquivo). Passado o prazo, a rota devolve 504 em JSON (`upstream_timeout`). As três sincronizações têm `maxDuration` de 120 s.
+
+## Banco de dados
+
+Tudo está em `supabase/migrations/`, em 26 arquivos, para rodar em ordem.
+
+| Tabela | Para quê |
+|---|---|
+| `team_members`, `team_invites` | Equipe, aprovação, papel, permissões e canais |
+| `pipeline_stages` | Etapas do funil, tipo (andamento, ganho, perda) e evento da Meta por caminho |
+| `leads` | Um por conversa (ou por formulário): etapa, responsável, valor, motivo, data marcada, próxima ação, origem, campos de mensagem |
+| `lead_notes`, `lead_events` | Notas e histórico de mudanças |
+| `tags`, `lead_tags` | Etiquetas |
+| `lead_date_types` | Tipos da data marcada |
+| `lead_automations` | Regras por origem |
+| `crm_goals` | Metas do mês |
+| `lead_blocklist` | Telefones que não voltam a virar lead |
+| `message_ledger`, `usage_settings`, `usage_adjustments` | Consumo de mensagens (só metadados) |
+| `meta_settings`, `meta_events` | Configuração e fila dos eventos de conversão |
+| `push_subscriptions` | Aparelhos com notificação ligada |
+
+Funções principais: `crm_metrics` (todos os números do Dashboard em um JSON), `crm_goal_progress` (realizado das metas), `usage_month` (consumo), `meta_overview` (saúde da Meta), `team_create_member` e `team_set_password` (só administrador), `automation_apply_existing`, `create_stage` e `reorder_stages`, e as três `push_webhook_*` usadas pelo webhook.
+
+O esquema `private` guarda as funções de apoio das regras de acesso (`is_admin`, `is_approved`, `sees_all_leads`, `sees_channel`, `member_allows`, `lead_origin`) e o hash do segredo do webhook.
+
+## Permissões: três camadas
+
+1. **Middleware** (`src/middleware.ts`): toda página e toda rota de `/api` exige login e aprovação. Ficam abertos só `/login`, `/auth` e `/api/webhooks`. Sem login, a API responde 401 e a página vai para o login; sem aprovação, 403 e `/pending`. Para não consultar o banco a cada requisição, o middleware guarda por 15 segundos, na memória do servidor, que a pessoa já foi conferida como aprovada. Só "aprovado" é guardado: quem não está aprovado é conferido toda vez.
+2. **Guardas das rotas** (`src/lib/server/access.ts`): `guardConversation` e `guardSend` conferem a permissão de enviar, o canal (descoberto pela conta da chamada; sem prova de canal, nega) e, para quem vê só os próprios leads, se a conversa é de um lead dele.
+3. **Banco (RLS):** todas as tabelas têm regras por linha. É a camada que vale para o que o navegador lê e grava direto no Supabase: visibilidade de leads por responsável e por canal, mover etapa, Dashboard, e tudo o que é só de administrador.
+
+Revogar o acesso de alguém pode levar até 15 segundos para valer no middleware. As guardas e o banco conferem o estado real na hora.
+
+## Segurança
+
+- **Chave da Zernio** só no servidor. As únicas variáveis públicas são o endereço e a chave pública do Supabase e a flag do discador.
+- **Webhook:** confere o formato e a assinatura `X-Zernio-Signature` (HMAC-SHA256 do corpo, comparação em tempo constante). Como não tem sessão, lê os aparelhos por funções do banco que exigem um segredo; no banco fica só o hash SHA-256 dele. Não usa a chave de serviço do Supabase.
+- **Cabeçalhos** em todas as respostas (`next.config.ts`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Content-Security-Policy` com `frame-ancestors 'none'; base-uri 'self'; object-src 'none'` e `Permissions-Policy` (câmera, pagamento e USB desligados; microfone e localização só para o próprio app).
+- **Otimizador de imagens desligado** (`images: { unoptimized: true }`): o app só usa `<img>`, então `/_next/image` não existe.
+- **Eventos da Meta sem dados pessoais** e livro-caixa de mensagens sem o texto das conversas.
+- **Senhas** nunca ficam em texto: o banco grava só o hash.
+
+Limites conhecidos:
+
+- Não há uma política completa de conteúdo (CSP) para scripts e imagens.
+- As rotas só de leitura da Zernio (`accounts`, `media`, `templates`, `flows` e as de ligação) exigem login e aprovação, mas não conferem canal nem "só os próprios leads".
+- O valor do negócio é escondido na tela de quem não vê o Dashboard, mas a coluna continua legível para quem enxerga o lead.
+- `npm audit` de produção aponta o `postcss` embutido no Next 15 (só afeta build com CSS de terceiros). A correção oficial é o Next 16.
+- Duas configurações ficam no painel do Supabase e não no código: desligar o cadastro aberto de novos usuários e ligar a proteção contra senhas vazadas. Recomenda-se fazer as duas.
+
+## Testes e CI
+
+- `npm test` roda o vitest (572 testes em 41 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
+- **Testes de permissão:**
+  - `server-access.test.ts`: as guardas (login, aprovação, enviar, canal, só os próprios leads).
+  - `middleware.test.ts`: o que fica aberto, o que responde 401 e 403, e a aprovação guardada por 15 s.
+  - `api-guards.test.ts`: nas 14 rotas de escrita, a guarda roda antes e a Zernio não é chamada quando ela barra. Um vigia varre `src/app/api` e falha se aparecer rota de escrita sem guarda (as exceções ficam numa lista com o motivo).
+  - `webhook-route.test.ts`: assinatura ausente, errada ou corpo alterado respondem 401.
+- **CI** (`.github/workflows/ci.yml`): tipos, lint, testes e build a cada push em `main` e em pull requests. Ele avisa no GitHub, mas não bloqueia o deploy da Vercel, que começa no mesmo push. Para bloquear, use proteção de branch com pull requests.
+- **O que não tem teste automático:** as regras do banco (RLS, gatilhos) e as telas.
+
+## Instalar do zero
+
+1. **Zernio:** conecte o WhatsApp (e o Instagram) e gere uma chave com Mensagens, Contatos e Contas; inclua **Ads** se for usar as conversões da Meta.
+2. **Supabase:** rode os arquivos de `supabase/migrations/` em ordem. Depois ajuste o que vem com valores de exemplo:
+   - Em `meta_settings`, troque `profile_id`, `account_id`, `destination_id` e `whatsapp_dataset_id` pelos ids da sua conta na Zernio e dos seus conjuntos de dados da Meta. As migrations `meta_conversions` e `whatsapp_ctwa` gravam os ids do projeto original como padrão.
+   - Uma alteração de segurança foi aplicada direto no projeto original e não tem arquivo: tirar de `authenticated` a permissão de executar as três funções `push_webhook_*` (`revoke execute on function ... from authenticated`). Aplique também.
+3. **Variáveis de ambiente:** veja a tabela do [`README.md`](../README.md).
+4. **Primeira conta:** crie o usuário pelo painel do Supabase (Authentication) ou pelo cadastro da API e entre no app. A primeira conta vira administradora; as seguintes são criadas por ela em **Equipe**. Depois, desligue o cadastro aberto no Supabase.
+5. **Push (opcional):**
+   - Gere o par VAPID com `npx web-push generate-vapid-keys` e preencha as três variáveis `VAPID_*`.
+   - Escolha um valor para `PUSH_WEBHOOK_TOKEN` e grave o hash SHA-256 dele (em hexadecimal) na única linha de `private.push_webhook_secret`.
+   - Registre na Zernio um webhook para o evento de mensagem recebida, apontando para `https://SEU-DOMINIO/api/webhooks/zernio`, e coloque o segredo dele em `ZERNIO_WEBHOOK_SECRET`.
+6. **Deploy:** qualquer hospedagem de Next.js serve. Na Vercel, cada push em `main` vira deploy. Depois de trocar uma variável, faça um deploy novo a partir do Git.
+
+## Limites gerais
+
+- A API v1 da Zernio, usada aqui, tem fim de suporte anunciado para 07/03/2027. A migração para a v2 não foi feita.
+- Sem tarefa agendada: lead novo, envio de eventos à Meta e leitura de consumo dependem de alguém com o CRM aberto. Os eventos da Meta valem por 7 dias, então abrir o CRM uma vez por dia basta.
+- `useLeads` carrega todos os leads de uma vez; serve bem até alguns milhares.
+- O WhatsApp oficial não entrega a foto dos contatos, por isso aparecem as iniciais.

@@ -2,8 +2,8 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildPushPayload, conversationUrl, senderPhone, senderTitle, truncate, verifyZernioSignature } from '../push';
 
-const ACC = '6ae8d0a16a08e5078f3f7ee0';
-const CONV = '6b27266b911b1dc64e4b8172';
+const ACC = 'aaaaaaaaaaaaaaaaaaaaaaa1'; // id fictício (24 hex)
+const CONV = 'bbbbbbbbbbbbbbbbbbbbbbb2'; // id fictício (24 hex)
 
 const sign = (body: string, secret: string) => createHmac('sha256', secret).update(body).digest('hex');
 

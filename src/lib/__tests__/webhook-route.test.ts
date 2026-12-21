@@ -12,8 +12,8 @@ vi.mock('@/lib/server/push', () => ({ pushConfigured: () => true, sendPush }));
 import { POST } from '@/app/api/webhooks/zernio/route';
 
 const SECRET = 'segredo-de-teste';
-const ACC = '6ae8d0a16a08e5078f3f7ee0';
-const CONV = '6b27266b911b1dc64e4b8172';
+const ACC = 'aaaaaaaaaaaaaaaaaaaaaaa1'; // id fictício (24 hex)
+const CONV = 'bbbbbbbbbbbbbbbbbbbbbbb2'; // id fictício (24 hex)
 
 const event = {
   event: 'message.received',
