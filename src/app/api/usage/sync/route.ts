@@ -43,6 +43,9 @@ async function readMonthMessages(
  * Lê da Zernio as mensagens do mês (enviadas e recebidas) dos leads com atividade nova e grava
  * o que ainda não está no livro-caixa. Só leitura na Zernio. Sem texto: só metadados.
  */
+// Sincronização com muitas chamadas à Zernio: dá fôlego sem deixar a rota pendurada até o limite da plataforma.
+export const maxDuration = 120;
+
 export async function POST() {
   if (!hasApiKey()) return missingKeyResponse();
   const supabase = await createClient();

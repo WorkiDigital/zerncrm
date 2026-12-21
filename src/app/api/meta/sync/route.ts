@@ -429,6 +429,9 @@ async function flushWhatsApp(db: Db, settings: MetaSettings, isTest: boolean, no
  * Nada acontece enquanto a integração estiver desligada em Integrações. Com código de teste, os
  * eventos vão só para a aba "Eventos de teste" da Meta e não contam.
  */
+// Sincronização com muitas chamadas à Zernio: dá fôlego sem deixar a rota pendurada até o limite da plataforma.
+export const maxDuration = 120;
+
 export async function POST() {
   if (!hasApiKey()) return missingKeyResponse();
   const db = await createClient();

@@ -31,10 +31,45 @@ export function missingKeyResponse(): Response {
   );
 }
 
-export function zernioFetch(path: string, init?: RequestInit): Promise<Response> {
+/** Tempo máximo para a Zernio começar a responder (até os cabeçalhos chegarem). */
+export const ZERNIO_TIMEOUT_MS = 30_000;
+/** Envio de arquivo: o corpo inteiro sobe antes de a resposta chegar. */
+export const ZERNIO_UPLOAD_TIMEOUT_MS = 120_000;
+
+export function timeoutResponse(): Response {
+  return Response.json(
+    { error: 'A Zernio demorou demais para responder. Tente de novo em instantes.', code: 'upstream_timeout' },
+    { status: 504 },
+  );
+}
+
+/**
+ * fetch com tempo limite até a resposta começar. Passado o prazo, devolve um 504 em JSON em vez de
+ * lançar erro, então quem chama trata como qualquer outra falha da Zernio (`!res.ok`).
+ * O prazo vale só até os cabeçalhos: o corpo (mídia grande, por exemplo) segue sem limite.
+ */
+export async function fetchWithTimeout(
+  input: string,
+  init: RequestInit = {},
+  timeoutMs: number = ZERNIO_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const signal = init.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal;
+  try {
+    return await fetch(input, { ...init, signal });
+  } catch (error) {
+    if (controller.signal.aborted && !init.signal?.aborted) return timeoutResponse();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function zernioFetch(path: string, init?: RequestInit, timeoutMs?: number): Promise<Response> {
   const headers = new Headers(init?.headers);
   headers.set('Authorization', `Bearer ${process.env.ZERNIO_API_KEY}`);
-  return fetch(`${BASE}${path}`, { ...init, headers, cache: 'no-store' });
+  return fetchWithTimeout(`${BASE}${path}`, { ...init, headers, cache: 'no-store' }, timeoutMs);
 }
 
 function pickForwardHeaders(from: Headers): Headers {
@@ -109,5 +144,5 @@ export function forwardMultipart(opts: { req: Request; path: string }): Promise<
     },
     duplex: 'half',
   };
-  return zernioFetch(opts.path, init);
+  return zernioFetch(opts.path, init, ZERNIO_UPLOAD_TIMEOUT_MS);
 }

@@ -53,10 +53,15 @@ export interface MetaSyncResult {
   whatsapp?: { test: boolean; queued: number; sent: number; failed: number; retry: number; expired: number; skipped?: number };
 }
 
-/** Configuração da integração (todos os aprovados leem; só o administrador altera). */
-export function useMetaSettings() {
+/**
+ * Configuração da integração (todos os aprovados leem; só o administrador altera).
+ * `enabled` evita pedir antes do login e da aprovação: sem sessão o banco devolve zero linhas
+ * e o `.single()` responde 406.
+ */
+export function useMetaSettings(enabled = true) {
   return useQuery({
     queryKey: metaKeys.settings,
+    enabled,
     staleTime: 60_000,
     queryFn: async (): Promise<MetaSettings> => {
       const { data, error } = await createClient().from('meta_settings').select('*').eq('id', true).single();

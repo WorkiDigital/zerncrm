@@ -83,6 +83,9 @@ function sourceOf(conv: Conversation) {
 }
 
 /** Pulls WhatsApp conversations from Zernio and keeps one lead per conversation. */
+// Sincronização com muitas chamadas à Zernio: dá fôlego sem deixar a rota pendurada até o limite da plataforma.
+export const maxDuration = 120;
+
 export async function POST(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
   const supabase = await createClient();

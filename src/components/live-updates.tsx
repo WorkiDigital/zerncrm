@@ -75,7 +75,7 @@ export function LiveUpdates() {
   }, [enabled]);
 
   // Meta (conversão de leads): só trabalha com a integração ligada em Integrações.
-  const { data: metaSettings } = useMetaSettings();
+  const { data: metaSettings } = useMetaSettings(enabled);
   const { sync: syncMeta } = useMetaSync();
   const metaOn = enabled && metaSettings?.enabled === true;
   const metaRef = useRef(syncMeta);
