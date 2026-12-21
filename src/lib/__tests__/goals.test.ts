@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  goalName,
   goalStatus,
+  goalUnit,
   monthBounds,
   monthLabel,
   openValueFor,
@@ -96,25 +98,79 @@ const data: GoalProgressData = {
     { owner_id: 'u1', won: 3, won_value: 12000, open_value: 30000 },
     { owner_id: 'u2', won: 2, won_value: 8000, open_value: 20000 },
   ],
+  by_stage: [
+    { stage_id: 'agendou', owner_id: 'u1', count: 4, value: 1000 },
+    { stage_id: 'agendou', owner_id: 'u2', count: 2, value: 500 },
+    { stage_id: 'agendou', owner_id: null, count: 1, value: 0 },
+    { stage_id: 'call', owner_id: 'u1', count: 3, value: 900 },
+  ],
 };
+
+const won = (kind: 'revenue' | 'enrollments', owner_id: string | null) => ({ kind, owner_id, stage_id: null });
 
 describe('realizedFor e openValueFor', () => {
   it('empresa usa o total; pessoa usa a própria linha', () => {
-    expect(realizedFor({ kind: 'revenue', owner_id: null }, data)).toBe(20000);
-    expect(realizedFor({ kind: 'enrollments', owner_id: null }, data)).toBe(5);
-    expect(realizedFor({ kind: 'revenue', owner_id: 'u1' }, data)).toBe(12000);
-    expect(realizedFor({ kind: 'enrollments', owner_id: 'u2' }, data)).toBe(2);
+    expect(realizedFor(won('revenue', null), data)).toBe(20000);
+    expect(realizedFor(won('enrollments', null), data)).toBe(5);
+    expect(realizedFor(won('revenue', 'u1'), data)).toBe(12000);
+    expect(realizedFor(won('enrollments', 'u2'), data)).toBe(2);
   });
   it('pessoa sem nenhuma venda tem realizado zero', () => {
-    expect(realizedFor({ kind: 'revenue', owner_id: 'u9' }, data)).toBe(0);
-    expect(openValueFor({ owner_id: 'u9' }, data)).toBe(0);
+    expect(realizedFor(won('revenue', 'u9'), data)).toBe(0);
+    expect(openValueFor(won('revenue', 'u9'), data)).toBe(0);
   });
-  it('negociação da empresa e da pessoa', () => {
-    expect(openValueFor({ owner_id: null }, data)).toBe(50000);
-    expect(openValueFor({ owner_id: 'u1' }, data)).toBe(30000);
+  it('negociação da empresa e da pessoa, só nas metas de faturamento sem etapa', () => {
+    expect(openValueFor(won('revenue', null), data)).toBe(50000);
+    expect(openValueFor(won('revenue', 'u1'), data)).toBe(30000);
+    expect(openValueFor(won('enrollments', null), data)).toBeNull();
+    expect(openValueFor({ kind: 'revenue', owner_id: null, stage_id: 'agendou' }, data)).toBeNull();
   });
   it('números que chegam como texto do banco também funcionam', () => {
     const asText = { ...data, won_value: '20000.50' as unknown as number };
-    expect(realizedFor({ kind: 'revenue', owner_id: null }, asText)).toBe(20000.5);
+    expect(realizedFor(won('revenue', null), asText)).toBe(20000.5);
+  });
+});
+
+describe('meta por etapa', () => {
+  it('empresa soma todos os responsáveis, inclusive leads sem responsável', () => {
+    expect(realizedFor({ kind: 'enrollments', owner_id: null, stage_id: 'agendou' }, data)).toBe(7);
+  });
+  it('pessoa conta só os leads dela', () => {
+    expect(realizedFor({ kind: 'enrollments', owner_id: 'u1', stage_id: 'agendou' }, data)).toBe(4);
+    expect(realizedFor({ kind: 'enrollments', owner_id: 'u2', stage_id: 'agendou' }, data)).toBe(2);
+  });
+  it('em R$ soma o valor dos leads que entraram na etapa', () => {
+    expect(realizedFor({ kind: 'revenue', owner_id: null, stage_id: 'agendou' }, data)).toBe(1500);
+  });
+  it('etapa que ninguém alcançou no mês dá zero, e resposta antiga sem by_stage também', () => {
+    expect(realizedFor({ kind: 'enrollments', owner_id: null, stage_id: 'outra' }, data)).toBe(0);
+    const { by_stage: _ignored, ...old } = data;
+    void _ignored;
+    expect(realizedFor({ kind: 'enrollments', owner_id: null, stage_id: 'agendou' }, old)).toBe(0);
+  });
+  it('quem passou pela etapa e avançou continua contado: a conta não olha a etapa atual do lead', () => {
+    // o banco devolve entradas por etapa, então a mesma pessoa aparece em "call" e em "agendou"
+    expect(realizedFor({ kind: 'enrollments', owner_id: 'u1', stage_id: 'call' }, data)).toBe(3);
+    expect(realizedFor({ kind: 'enrollments', owner_id: 'u1', stage_id: 'agendou' }, data)).toBe(4);
+  });
+});
+
+describe('goalName e goalUnit', () => {
+  it('usa o nome escolhido', () => {
+    const g = { name: ' Agendamentos ', kind: 'enrollments' as const, stage_id: 'agendou' };
+    expect(goalName(g)).toBe('Agendamentos');
+    expect(goalUnit(g)).toBe('agendamentos');
+  });
+  it('meta antiga sem nome: padrão da medida', () => {
+    expect(goalName({ name: null, kind: 'revenue', stage_id: null })).toBe('Faturamento');
+    expect(goalName({ name: null, kind: 'enrollments', stage_id: null })).toBe('Matrículas');
+    expect(goalUnit({ name: null, kind: 'enrollments', stage_id: null })).toBe('matrículas');
+  });
+  it('sem nome e com etapa: usa o nome da etapa', () => {
+    expect(goalName({ name: null, kind: 'enrollments', stage_id: 's' }, 'Call agendada')).toBe('Call agendada');
+    expect(goalName({ name: null, kind: 'revenue', stage_id: 's' }, 'Call agendada')).toBe('Valor em Call agendada');
+  });
+  it('meta em R$ não tem unidade', () => {
+    expect(goalUnit({ name: 'Faturamento', kind: 'revenue', stage_id: null })).toBe('');
   });
 });

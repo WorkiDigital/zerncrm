@@ -10,6 +10,10 @@ export interface Goal {
   /** Nulo = meta da empresa inteira. */
   owner_id: string | null;
   target: number;
+  /** Nome que a equipe dá à meta (Agendamentos, Pacientes…). Nulo nas metas antigas. */
+  name: string | null;
+  /** Etapa do funil que conta. Nulo = leads fechados em qualquer etapa de ganho no mês. */
+  stage_id: string | null;
 }
 
 /** Resposta de `crm_goal_progress`: o que já fechou e o que está em negociação. */
@@ -19,6 +23,8 @@ export interface GoalProgressData {
   open_count: number;
   open_value: number;
   by_owner: { owner_id: string | null; won: number; won_value: number; open_value: number }[];
+  /** Quantos leads entraram em cada etapa no período, por responsável (e o valor deles hoje). */
+  by_stage?: { stage_id: string; owner_id: string | null; count: number; value: number }[];
 }
 
 const BR_OFFSET_MS = 3 * 3600_000; // Brasília e Fortaleza: UTC-3 o ano todo
@@ -133,7 +139,16 @@ export function goalStatus(input: {
 }
 
 /** Realizado de uma meta: da empresa (total) ou de uma pessoa. */
-export function realizedFor(goal: Pick<Goal, 'kind' | 'owner_id'>, data: GoalProgressData): number {
+export function realizedFor(
+  goal: Pick<Goal, 'kind' | 'owner_id' | 'stage_id'>,
+  data: GoalProgressData,
+): number {
+  if (goal.stage_id) {
+    const rows = (data.by_stage ?? []).filter(
+      (r) => r.stage_id === goal.stage_id && (goal.owner_id === null || r.owner_id === goal.owner_id),
+    );
+    return rows.reduce((sum, r) => sum + Number(goal.kind === 'revenue' ? r.value : r.count), 0);
+  }
   const source =
     goal.owner_id === null
       ? { won: data.won, won_value: data.won_value }
@@ -141,8 +156,28 @@ export function realizedFor(goal: Pick<Goal, 'kind' | 'owner_id'>, data: GoalPro
   return goal.kind === 'revenue' ? Number(source.won_value) : Number(source.won);
 }
 
-/** O que está em negociação no escopo da meta (empresa ou pessoa). */
-export function openValueFor(goal: Pick<Goal, 'owner_id'>, data: GoalProgressData): number {
+/**
+ * O que está em negociação no escopo da meta (empresa ou pessoa).
+ * Só cobre metas de fechamento (sem etapa escolhida); nas metas de etapa não faz sentido.
+ */
+export function openValueFor(
+  goal: Pick<Goal, 'owner_id' | 'stage_id' | 'kind'>,
+  data: GoalProgressData,
+): number | null {
+  if (goal.stage_id || goal.kind !== 'revenue') return null;
   if (goal.owner_id === null) return Number(data.open_value);
   return Number(data.by_owner.find((o) => o.owner_id === goal.owner_id)?.open_value ?? 0);
+}
+
+/** Nome da meta na tela: o que a equipe escreveu ou, nas antigas, o padrão da medida. */
+export function goalName(goal: Pick<Goal, 'name' | 'kind' | 'stage_id'>, stageName?: string | null): string {
+  const own = goal.name?.trim();
+  if (own) return own;
+  if (goal.stage_id && stageName) return goal.kind === 'revenue' ? `Valor em ${stageName}` : stageName;
+  return GOAL_KIND_LABEL[goal.kind];
+}
+
+/** Palavra que acompanha a quantidade ("2 de 5 agendamentos"); vazia nas metas em R$. */
+export function goalUnit(goal: Pick<Goal, 'name' | 'kind' | 'stage_id'>, stageName?: string | null): string {
+  return goal.kind === 'revenue' ? '' : goalName(goal, stageName).toLocaleLowerCase('pt-BR');
 }

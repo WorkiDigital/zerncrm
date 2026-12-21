@@ -14,13 +14,14 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useGoalProgress, useGoals, useMe, useSaveGoals, useTeam, type GoalChange } from '@/hooks/useCrm';
+import { useGoalProgress, useGoals, useMe, useSaveGoals, useStages, useTeam, type GoalInput } from '@/hooks/useCrm';
 import { memberName } from '@/lib/crm-access';
 import { formatBRL, parseBRL } from '@/lib/crm-format';
-import type { TeamMember } from '@/lib/crm-types';
+import type { PipelineStage, TeamMember } from '@/lib/crm-types';
 import {
-  GOAL_KIND_LABEL,
+  goalName,
   goalStatus,
+  goalUnit,
   monthBounds,
   monthLabel,
   openValueFor,
@@ -32,8 +33,6 @@ import {
 } from '@/lib/goals';
 import { cn } from '@/lib/utils';
 
-const KINDS: GoalKind[] = ['revenue', 'enrollments'];
-
 function formatAmount(kind: GoalKind, value: number): string {
   return kind === 'revenue' ? formatBRL(value) || 'R$ 0' : String(Math.round(value));
 }
@@ -42,31 +41,36 @@ function GoalBar({
   goal,
   data,
   bounds,
+  stageName,
 }: {
   goal: Goal;
   data: GoalProgressData;
   bounds: MonthBounds;
+  stageName: string | null;
 }) {
+  const open = openValueFor(goal, data);
   const status = goalStatus({
     target: goal.target,
     realized: realizedFor(goal, data),
     daysElapsed: bounds.daysElapsed,
     daysTotal: bounds.daysTotal,
     daysLeft: bounds.daysLeft,
-    open: goal.kind === 'revenue' ? openValueFor(goal, data) : null,
+    open,
   });
-  const unit = goal.kind === 'enrollments' ? ' matrículas' : '';
+  const name = goalName(goal, stageName);
+  const unit = goalUnit(goal, stageName);
+  const withUnit = (value: number) => `${formatAmount(goal.kind, value)}${unit ? ` ${unit}` : ''}`;
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="font-medium">{GOAL_KIND_LABEL[goal.kind]}</span>
+        <span className="font-medium">{name}</span>
         <span className={cn('tabular-nums', status.achieved && 'font-medium text-emerald-600 dark:text-emerald-400')}>
           {status.percent}% da meta
         </span>
       </div>
       <div
         role="progressbar"
-        aria-label={`${GOAL_KIND_LABEL[goal.kind]}: ${status.percent}% da meta`}
+        aria-label={`${name}: ${status.percent}% da meta`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={status.barPercent}
@@ -79,32 +83,29 @@ function GoalBar({
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
         <span className="tabular-nums">
-          {formatAmount(goal.kind, status.realized)} de {formatAmount(goal.kind, status.target)}
-          {unit}
+          {formatAmount(goal.kind, status.realized)} de {withUnit(status.target)}
         </span>
         <span className="tabular-nums">
-          {status.achieved
-            ? 'Meta batida'
-            : `Faltam ${formatAmount(goal.kind, status.remaining)}${unit}`}
+          {status.achieved ? 'Meta batida' : `Faltam ${withUnit(status.remaining)}`}
         </span>
       </div>
       {!status.achieved && (
         <p className="text-xs text-muted-foreground">
           {status.projection !== null &&
-            `No ritmo de hoje o mês fecha em ${formatAmount(goal.kind, status.projection)}${unit}, ${
+            `No ritmo de hoje o mês fecha em ${withUnit(status.projection)}, ${
               status.onTrack ? 'dentro da meta' : 'abaixo da meta'
             }. `}
-          {status.projection === null && 'Ainda sem fechamentos no mês. '}
+          {status.projection === null && 'Ainda sem resultado no mês. '}
           {goal.kind === 'revenue' && status.neededPerDay !== null
             ? `Para bater, precisa de ${formatAmount('revenue', status.neededPerDay)} por dia.`
-            : `Para bater, faltam ${formatAmount(goal.kind, status.remaining)}${unit} em ${bounds.daysLeft} ${
+            : `Para bater, faltam ${withUnit(status.remaining)} em ${bounds.daysLeft} ${
                 bounds.daysLeft === 1 ? 'dia' : 'dias'
               }.`}
         </p>
       )}
-      {status.coverage !== null && (
+      {status.coverage !== null && open !== null && (
         <p className="text-xs text-muted-foreground">
-          O que está em negociação ({formatBRL(openValueFor(goal, data))}){' '}
+          O que está em negociação ({formatBRL(open)}){' '}
           {status.coverage >= 1 ? 'cobre tudo o que falta' : `cobre ${Math.round(status.coverage * 100)}% do que falta`}.
         </p>
       )}
@@ -112,10 +113,58 @@ function GoalBar({
   );
 }
 
-const fieldKey = (ownerId: string | null, kind: GoalKind) => `${ownerId ?? 'company'}:${kind}`;
+const selectClass =
+  'h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
-function toFieldText(kind: GoalKind, target: number): string {
-  return kind === 'revenue' ? String(target).replace('.', ',') : String(target);
+interface Row {
+  key: string;
+  id: string | null;
+  name: string;
+  /** O nome ainda é a sugestão automática (some se a pessoa escrever o dela). */
+  nameTouched: boolean;
+  stageId: string;
+  kind: GoalKind;
+  ownerId: string;
+  target: string;
+}
+
+const COMPANY = 'company';
+const WON_STAGES = 'won';
+
+function suggestedName(stageId: string, kind: GoalKind, stages: PipelineStage[]): string {
+  const stage = stages.find((s) => s.id === stageId);
+  if (!stage) return kind === 'revenue' ? 'Faturamento' : 'Matrículas';
+  return kind === 'revenue' ? `Valor em ${stage.name}` : stage.name;
+}
+
+function toRow(g: Goal): Row {
+  return {
+    key: g.id,
+    id: g.id,
+    name: g.name ?? goalName(g),
+    nameTouched: true,
+    stageId: g.stage_id ?? WON_STAGES,
+    kind: g.kind,
+    ownerId: g.owner_id ?? COMPANY,
+    target: g.kind === 'revenue' ? String(g.target).replace('.', ',') : String(g.target),
+  };
+}
+
+let rowCounter = 0;
+function newRow(stages: PipelineStage[]): Row {
+  rowCounter += 1;
+  const first = stages.find((s) => s.kind === 'open') ?? stages[0];
+  const stageId = first?.id ?? WON_STAGES;
+  return {
+    key: `new-${rowCounter}`,
+    id: null,
+    name: suggestedName(stageId, 'enrollments', stages),
+    nameTouched: false,
+    stageId,
+    kind: 'enrollments',
+    ownerId: COMPANY,
+    target: '',
+  };
 }
 
 function GoalDialog({
@@ -124,104 +173,196 @@ function GoalDialog({
   month,
   goals,
   members,
+  stages,
 }: {
   open: boolean;
   onClose: () => void;
   month: string;
   goals: Goal[];
   members: TeamMember[];
+  stages: PipelineStage[];
 }) {
   const save = useSaveGoals(month);
-  const initial = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const g of goals) map[fieldKey(g.owner_id, g.kind)] = toFieldText(g.kind, g.target);
-    return map;
-  }, [goals]);
-  const [values, setValues] = useState<Record<string, string>>(initial);
+  const [rows, setRows] = useState<Row[]>(() => (goals.length > 0 ? goals.map(toRow) : [newRow(stages)]));
 
-  const owners: { id: string | null; label: string }[] = [
-    { id: null, label: 'Empresa (total)' },
+  const owners: { id: string; label: string }[] = [
+    { id: COMPANY, label: 'Empresa (total)' },
     ...members.map((m) => ({ id: m.user_id, label: memberName(m) })),
   ];
 
+  function patch(key: string, change: Partial<Row>) {
+    setRows((list) =>
+      list.map((r) => {
+        if (r.key !== key) return r;
+        const next = { ...r, ...change };
+        if (!next.nameTouched && ('stageId' in change || 'kind' in change)) {
+          next.name =
+            next.stageId === WON_STAGES
+              ? next.kind === 'revenue'
+                ? 'Faturamento'
+                : 'Matrículas'
+              : suggestedName(next.stageId, next.kind, stages);
+        }
+        return next;
+      }),
+    );
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const changes: GoalChange[] = [];
-    for (const owner of owners) {
-      for (const kind of KINDS) {
-        const key = fieldKey(owner.id, kind);
-        const text = (values[key] ?? '').trim();
-        if (text === (initial[key] ?? '')) continue;
-        if (text === '') {
-          changes.push({ kind, ownerId: owner.id, target: null });
-          continue;
-        }
-        const parsed = kind === 'revenue' ? parseBRL(text) : Number(text.replace(/\./g, ''));
-        if (parsed === null || !Number.isFinite(parsed) || parsed < 0 || (kind === 'enrollments' && !Number.isInteger(parsed))) {
-          toast.error(`Confira o valor de ${GOAL_KIND_LABEL[kind]} em ${owner.label}.`);
-          return;
-        }
-        changes.push({ kind, ownerId: owner.id, target: parsed });
+    const upsert: GoalInput[] = [];
+    const seen = new Set<string>();
+    for (const r of rows) {
+      const label = r.name.trim() || 'sem nome';
+      if (r.target.trim() === '' && r.id === null) continue; // linha nova em branco: ignora
+      if (r.name.trim() === '') {
+        toast.error('Dê um nome para cada meta.');
+        return;
       }
+      const parsed = r.kind === 'revenue' ? parseBRL(r.target) : Number(r.target.trim().replace(/\./g, ''));
+      if (
+        parsed === null ||
+        !Number.isFinite(parsed) ||
+        parsed <= 0 ||
+        (r.kind === 'enrollments' && !Number.isInteger(parsed))
+      ) {
+        toast.error(`Confira o valor da meta "${label}".`);
+        return;
+      }
+      const scope = `${r.kind}|${r.ownerId}|${r.stageId}`;
+      if (seen.has(scope)) {
+        toast.error(`Há duas metas iguais (mesma etapa, medida e responsável): "${label}".`);
+        return;
+      }
+      seen.add(scope);
+      upsert.push({
+        id: r.id,
+        kind: r.kind,
+        ownerId: r.ownerId === COMPANY ? null : r.ownerId,
+        stageId: r.stageId === WON_STAGES ? null : r.stageId,
+        name: r.name,
+        target: parsed,
+      });
     }
-    if (changes.length === 0) {
+    const keptIds = new Set(upsert.map((g) => g.id).filter(Boolean));
+    const remove = goals.map((g) => g.id).filter((id) => !keptIds.has(id));
+    if (upsert.length === 0 && remove.length === 0) {
       onClose();
       return;
     }
     try {
-      await save.mutateAsync(changes);
-      toast.success('Meta salva');
+      await save.mutateAsync({ upsert, remove });
+      toast.success('Metas salvas');
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar a meta');
+      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar as metas');
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-2xl">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Meta de {monthLabel(month)}</DialogTitle>
+            <DialogTitle>Metas de {monthLabel(month)}</DialogTitle>
             <DialogDescription>
-              Deixe em branco o que não quiser acompanhar. Faturamento em reais e matrículas em quantidade.
+              Cada meta tem um nome, a etapa do funil que conta e um responsável. O lead conta assim que entra na
+              etapa, mesmo que depois avance. Para apagar, use o botão Remover.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1">
-            {owners.map((owner) => (
-              <fieldset key={owner.id ?? 'company'} className="space-y-2">
-                <legend className="text-sm font-medium">{owner.label}</legend>
+          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setRows((list) => [newRow(stages), ...list])}>
+            Adicionar meta
+          </Button>
+          <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
+            {rows.map((r) => (
+              <fieldset key={r.key} className="space-y-2 rounded-lg border p-3">
+                <legend className="sr-only">Meta {r.name || 'nova'}</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="block space-y-1 text-xs text-muted-foreground">
-                    Faturamento (R$)
+                    Nome
                     <Input
-                      inputMode="decimal"
                       autoComplete="off"
-                      placeholder="30.000"
-                      value={values[fieldKey(owner.id, 'revenue')] ?? ''}
-                      onChange={(e) => setValues({ ...values, [fieldKey(owner.id, 'revenue')]: e.target.value })}
+                      maxLength={40}
+                      placeholder="Agendamentos, Pacientes, Alunos…"
+                      value={r.name}
+                      onChange={(e) => patch(r.key, { name: e.target.value, nameTouched: true })}
                     />
                   </label>
                   <label className="block space-y-1 text-xs text-muted-foreground">
-                    Matrículas
+                    Etapa que conta
+                    <select
+                      className={selectClass}
+                      value={r.stageId}
+                      onChange={(e) => patch(r.key, { stageId: e.target.value })}
+                    >
+                      <option value={WON_STAGES}>Fechamento (etapa de ganho)</option>
+                      {stages.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          Entrou em {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-xs text-muted-foreground">
+                    Medida
+                    <select
+                      className={selectClass}
+                      value={r.kind}
+                      onChange={(e) => patch(r.key, { kind: e.target.value as GoalKind })}
+                    >
+                      <option value="enrollments">Quantidade de leads</option>
+                      <option value="revenue">Valor em R$</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-xs text-muted-foreground">
+                    Responsável
+                    <select
+                      className={selectClass}
+                      value={r.ownerId}
+                      onChange={(e) => patch(r.key, { ownerId: e.target.value })}
+                    >
+                      {owners.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="flex items-end justify-between gap-3">
+                  <label className="block flex-1 space-y-1 text-xs text-muted-foreground">
+                    {r.kind === 'revenue' ? 'Meta (R$)' : 'Meta (quantidade)'}
                     <Input
-                      inputMode="numeric"
+                      inputMode={r.kind === 'revenue' ? 'decimal' : 'numeric'}
                       autoComplete="off"
-                      placeholder="5"
-                      value={values[fieldKey(owner.id, 'enrollments')] ?? ''}
-                      onChange={(e) => setValues({ ...values, [fieldKey(owner.id, 'enrollments')]: e.target.value })}
+                      placeholder={r.kind === 'revenue' ? '30.000' : '5'}
+                      value={r.target}
+                      onChange={(e) => patch(r.key, { target: e.target.value })}
                     />
                   </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setRows((list) => list.filter((x) => x.key !== r.key))}
+                  >
+                    Remover
+                  </Button>
                 </div>
               </fieldset>
             ))}
+            {rows.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                Nenhuma meta. Salve para apagar as do mês ou adicione uma nova.
+              </p>
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? 'Salvando…' : 'Salvar meta'}
+              {save.isPending ? 'Salvando…' : 'Salvar metas'}
             </Button>
           </DialogFooter>
         </form>
@@ -230,10 +371,11 @@ function GoalDialog({
   );
 }
 
-/** Meta do mês no topo do Dashboard: sempre o mês de calendário, independente do filtro de período. */
+/** Metas do mês no topo do Dashboard: sempre o mês de calendário, independente do filtro de período. */
 export function GoalCard() {
   const me = useMe();
   const team = useTeam();
+  const stagesQuery = useStages();
   const bounds = useMemo(() => monthBounds(), []);
   const goals = useGoals(bounds.month);
   const progress = useGoalProgress(bounds);
@@ -241,6 +383,7 @@ export function GoalCard() {
   const [dialogKey, setDialogKey] = useState(0);
 
   const admin = me.data?.role === 'admin';
+  const stages = useMemo(() => stagesQuery.data ?? [], [stagesQuery.data]);
   const members = (team.data ?? []).filter((m) => m.approved);
   const nameOf = (id: string | null) => {
     if (id === null) return 'Empresa (total)';
@@ -248,6 +391,7 @@ export function GoalCard() {
     const m = members.find((x) => x.user_id === id);
     return m ? memberName(m) : 'Pessoa';
   };
+  const stageName = (id: string | null) => stages.find((s) => s.id === id)?.name ?? null;
 
   const groups = useMemo(() => {
     const list = goals.data ?? [];
@@ -257,15 +401,16 @@ export function GoalCard() {
       if (b === null) return 1;
       return nameOf(a).localeCompare(nameOf(b), 'pt-BR');
     });
+    const label = (g: Goal) => goalName(g, stageName(g.stage_id)).toLocaleLowerCase('pt-BR');
     return owners.map((owner) => ({
       owner,
-      goals: KINDS.flatMap((kind) => list.filter((g) => g.owner_id === owner && g.kind === kind)),
+      goals: list.filter((g) => g.owner_id === owner).sort((a, b) => label(a).localeCompare(label(b), 'pt-BR')),
     }));
-    // nameOf depende de me e da equipe
+    // nameOf e stageName dependem de me, da equipe e das etapas
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goals.data, team.data, me.data]);
+  }, [goals.data, team.data, me.data, stages]);
 
-  const title = `Meta do mês · ${monthLabel(bounds.month)}`;
+  const title = `Metas do mês · ${monthLabel(bounds.month)}`;
   const action = admin ? (
     <Button
       size="sm"
@@ -275,7 +420,7 @@ export function GoalCard() {
         setEditing(true);
       }}
     >
-      {(goals.data ?? []).length > 0 ? 'Editar meta' : 'Definir meta'}
+      {(goals.data ?? []).length > 0 ? 'Editar metas' : 'Definir metas'}
     </Button>
   ) : null;
 
@@ -285,7 +430,7 @@ export function GoalCard() {
   } else if (goals.error || progress.error || !progress.data) {
     body = (
       <Empty>
-        Não foi possível carregar a meta.{' '}
+        Não foi possível carregar as metas.{' '}
         <button
           className="underline"
           onClick={() => {
@@ -301,7 +446,7 @@ export function GoalCard() {
     body = (
       <Empty>
         {admin
-          ? 'Nenhuma meta definida para este mês. Toque em Definir meta para acompanhar o faturamento e as matrículas.'
+          ? 'Nenhuma meta definida para este mês. Toque em Definir metas para acompanhar agendamentos, matrículas, faturamento ou o que você escolher.'
           : 'Nenhuma meta definida para este mês. Peça ao administrador para definir.'}
       </Empty>
     );
@@ -318,7 +463,7 @@ export function GoalCard() {
             )}
             <div className="grid gap-4 md:grid-cols-2">
               {group.goals.map((goal) => (
-                <GoalBar key={goal.id} goal={goal} data={data} bounds={bounds} />
+                <GoalBar key={goal.id} goal={goal} data={data} bounds={bounds} stageName={stageName(goal.stage_id)} />
               ))}
             </div>
           </div>
@@ -331,7 +476,7 @@ export function GoalCard() {
     <>
       <Panel
         title={title}
-        subtitle="Considera as matrículas fechadas no mês, qualquer que seja o período escolhido abaixo."
+        subtitle="Cada meta conta o mês de calendário, qualquer que seja o período escolhido abaixo."
         action={action}
       >
         {body}
@@ -344,6 +489,7 @@ export function GoalCard() {
           month={bounds.month}
           goals={goals.data ?? []}
           members={members}
+          stages={stages}
         />
       )}
     </>

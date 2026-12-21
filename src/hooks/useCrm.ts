@@ -653,7 +653,7 @@ export function useGoals(month: string) {
     queryKey: crmKeys.goals(month),
     staleTime: 60_000,
     queryFn: async (): Promise<Goal[]> => {
-      const { data, error } = await createClient().from('crm_goals').select('id, month, kind, owner_id, target').eq('month', month);
+      const { data, error } = await createClient().from('crm_goals').select('id, month, kind, owner_id, target, name, stage_id').eq('month', month);
       fail(error);
       return ((data ?? []) as Goal[]).map((g) => ({ ...g, target: Number(g.target) }));
     },
@@ -676,26 +676,44 @@ export function useGoalProgress(range: { from: string; to: string }) {
   });
 }
 
-export interface GoalChange {
+/** Uma meta como a tela a grava. Sem `id` é meta nova. */
+export interface GoalInput {
+  id: string | null;
   kind: GoalKind;
   ownerId: string | null;
-  /** Vazio ou zero apaga a meta. */
-  target: number | null;
+  stageId: string | null;
+  name: string;
+  target: number;
 }
 
-/** Grava as metas do mês (só administrador; o banco recusa os demais). */
+export interface GoalChanges {
+  upsert: GoalInput[];
+  remove: string[];
+}
+
+/** Cria, altera e apaga as metas do mês (só administrador; as regras do banco recusam os demais). */
 export function useSaveGoals(month: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (changes: GoalChange[]): Promise<void> => {
+    mutationFn: async ({ upsert, remove }: GoalChanges): Promise<void> => {
       const supabase = createClient();
-      for (const c of changes) {
-        const { error } = await supabase.rpc('crm_set_goal', {
-          p_month: month,
-          p_kind: c.kind,
-          p_owner: c.ownerId,
-          p_target: c.target,
-        });
+      if (remove.length > 0) {
+        const { error } = await supabase.from('crm_goals').delete().in('id', remove);
+        fail(error);
+      }
+      for (const g of upsert) {
+        const row = {
+          kind: g.kind,
+          owner_id: g.ownerId,
+          stage_id: g.stageId,
+          name: g.name.trim(),
+          target: g.target,
+          updated_at: new Date().toISOString(),
+        };
+        const { error } = g.id
+          ? await supabase.from('crm_goals').update(row).eq('id', g.id)
+          : await supabase.from('crm_goals').insert({ ...row, month });
+        if (error?.code === '23505') throw new Error('Já existe uma meta igual para essa pessoa, etapa e medida.');
         fail(error);
       }
     },
