@@ -18,6 +18,7 @@ import {
   useLeadEvents,
   useLeadNotes,
   useMe,
+  usePipelines,
   useTeam,
   useUpdateLead,
 } from '@/hooks/useCrm';
@@ -38,6 +39,7 @@ import {
 import { canViewResults, memberName } from '@/lib/crm-access';
 import type { Lead, PipelineStage } from '@/lib/crm-types';
 import type { DateType } from '@/lib/date-types';
+import { groupStages } from '@/lib/pipelines';
 import { cn } from '@/lib/utils';
 
 export const selectClass =
@@ -70,8 +72,10 @@ export function StageOwnerFields({
 }) {
   const update = useUpdateLead();
   const { data: team = [] } = useTeam();
+  const { data: pipelines = [] } = usePipelines();
   const approvedTeam = team.filter((m) => m.approved);
   const stage = stages.find((s) => s.id === lead.stage_id);
+  const groups = groupStages(stages, pipelines);
   const days = daysSince(lead.stage_changed_at);
   const stale = stage?.kind === 'open' ? staleLevel(days) : null;
 
@@ -85,11 +89,21 @@ export function StageOwnerFields({
             value={lead.stage_id}
             onChange={(e) => onMoveStage(lead, e.target.value)}
           >
-            {stages.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
+            {groups.length > 1
+              ? groups.map(({ pipeline, stages: list }) => (
+                  <optgroup key={pipeline.id} label={pipeline.name}>
+                    {list.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))
+              : stages.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
           </select>
         </label>
         <label className="space-y-1.5 text-sm">

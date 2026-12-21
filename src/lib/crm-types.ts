@@ -1,7 +1,18 @@
 import type { FormAnswers } from './lead-form';
 
+/** Um funil com as suas próprias etapas. O lead pertence ao pipeline da etapa em que está. */
+export interface Pipeline {
+  id: string;
+  name: string;
+  position: number;
+  /** O padrão recebe os leads novos e não pode ser excluído. */
+  is_default: boolean;
+}
+
 export interface PipelineStage {
   id: string;
+  /** Pipeline a que a etapa pertence. */
+  pipeline_id: string;
   slug: string;
   name: string;
   position: number;

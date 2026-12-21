@@ -3,9 +3,9 @@ import type { Lead, LeadEvent, PipelineStage } from '../crm-types';
 import { buildJourney } from '../lead-journey';
 
 const stages: PipelineStage[] = [
-  { id: 'a', slug: 'novo-lead', name: 'Novo lead', position: 1, color: '#000', kind: 'open', meta_event: null },
-  { id: 'b', slug: 'call', name: 'Call agendada', position: 2, color: '#000', kind: 'open', meta_event: null },
-  { id: 'w', slug: 'matriculado', name: 'Matriculado', position: 4, color: '#000', kind: 'won', meta_event: null },
+  { id: 'a', pipeline_id: 'p', slug: 'novo-lead', name: 'Novo lead', position: 1, color: '#000', kind: 'open', meta_event: null },
+  { id: 'b', pipeline_id: 'p', slug: 'call', name: 'Call agendada', position: 2, color: '#000', kind: 'open', meta_event: null },
+  { id: 'w', pipeline_id: 'p', slug: 'matriculado', name: 'Matriculado', position: 4, color: '#000', kind: 'won', meta_event: null },
 ];
 
 const lead = {

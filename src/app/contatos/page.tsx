@@ -16,6 +16,7 @@ import {
   useLeads,
   useLeadSync,
   useMe,
+  usePipelines,
   useStages,
   useTags,
   useTagsByLead,
@@ -37,6 +38,7 @@ import { campaignOptions } from '@/lib/crm-filters';
 import { canViewResults, seesAllChannels } from '@/lib/crm-access';
 import { formatBRL } from '@/lib/crm-format';
 import type { Lead, PipelineStage, Tag } from '@/lib/crm-types';
+import { stageRanks } from '@/lib/pipelines';
 import { resolveDateType } from '@/lib/date-types';
 import { formatRelativeTime } from '@/lib/format';
 import { leadContact, leadName } from '@/lib/instagram-lead';
@@ -53,11 +55,12 @@ const SORT_LABELS: Record<ContactSortKey, string> = {
   created: 'Entrada',
 };
 
-function StageChip({ stage }: { stage: PipelineStage | undefined }) {
+function StageChip({ stage, pipelineName }: { stage: PipelineStage | undefined; pipelineName?: string }) {
   if (!stage) return <span className="text-muted-foreground">—</span>;
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm">
       <span className="size-2 flex-none rounded-full" style={{ background: stage.color }} />
+      {pipelineName && <span className="text-muted-foreground">{pipelineName} ·</span>}
       {stage.name}
     </span>
   );
@@ -89,6 +92,7 @@ function TagChips({ tags, max }: { tags: Tag[] | undefined; max: number }) {
 
 export default function ContactsPage() {
   const stages = useStages();
+  const pipelines = usePipelines();
   const leads = useLeads();
   const { data: team = [] } = useTeam();
   const { data: me } = useMe();
@@ -112,6 +116,13 @@ export default function ContactsPage() {
   }, []);
 
   const stageList = useMemo(() => stages.data ?? [], [stages.data]);
+  const pipelineList = useMemo(() => pipelines.data ?? [], [pipelines.data]);
+  // Só mostra o nome do pipeline quando há mais de um; com um só, nada muda na tela.
+  const pipelineNameOf = useMemo(() => {
+    const names = new Map(pipelineList.map((p) => [p.id, p.name]));
+    const byStage = new Map(stageList.map((s) => [s.id, s.pipeline_id]));
+    return (stageId: string) => (pipelineList.length > 1 ? names.get(byStage.get(stageId) ?? '') : undefined);
+  }, [pipelineList, stageList]);
   const stageById = useMemo(() => new Map(stageList.map((s) => [s.id, s])), [stageList]);
   const approvedTeam = useMemo(() => team.filter((m) => m.approved), [team]);
   const ownerNames = useMemo(() => ownerNameMap(team), [team]);
@@ -120,12 +131,12 @@ export default function ContactsPage() {
   const filtered = useMemo(() => {
     const ctx = {
       tagsByLead,
-      stagePosition: new Map(stageList.map((s) => [s.id, s.position])),
+      stagePosition: stageRanks(stageList, pipelineList),
       ownerNames,
     };
     const matching = (leads.data ?? []).filter((l) => contactMatches(l, filters, ctx));
     return sortContacts(matching, sort, ctx);
-  }, [leads.data, filters, sort, tagsByLead, stageList, ownerNames]);
+  }, [leads.data, filters, sort, tagsByLead, stageList, pipelineList, ownerNames]);
 
   const paged = paginate(filtered, page, PAGE_SIZE);
   const openLead = leads.data?.find((l) => l.id === openId) ?? null;
@@ -198,6 +209,7 @@ export default function ContactsPage() {
         team={team}
         tags={allTags}
         stages={stageList}
+        pipelines={pipelineList}
         campaigns={campaigns}
         showChannel={!!me && seesAllChannels(me)}
         shown={filtered.length}
@@ -320,7 +332,7 @@ export default function ContactsPage() {
                       </button>
                     </td>
                     <td className="px-3 py-2">
-                      <StageChip stage={stageById.get(lead.stage_id)} />
+                      <StageChip stage={stageById.get(lead.stage_id)} pipelineName={pipelineNameOf(lead.stage_id)} />
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{ownerOf(lead) ?? <span className="text-muted-foreground">—</span>}</td>
                     <td className="max-w-64 px-3 py-2">
@@ -365,7 +377,7 @@ export default function ContactsPage() {
                       </span>
                       <span className="block text-xs text-muted-foreground">{leadContact(lead)}</span>
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <StageChip stage={stageById.get(lead.stage_id)} />
+                        <StageChip stage={stageById.get(lead.stage_id)} pipelineName={pipelineNameOf(lead.stage_id)} />
                         {ownerOf(lead) && <span className="text-xs text-muted-foreground">{ownerOf(lead)}</span>}
                       </span>
                       <TagChips tags={tagsByLead.get(lead.id)} max={3} />

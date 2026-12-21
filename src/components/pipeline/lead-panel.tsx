@@ -14,6 +14,7 @@ import {
 } from '@/components/pipeline/lead-sections';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { StageBar } from '@/components/pipeline/stage-bar';
+import { stagesOfPipeline } from '@/lib/pipelines';
 import { TagsSection } from '@/components/pipeline/lead-tags';
 import { daysSince } from '@/lib/crm-format';
 import { Button } from '@/components/ui/button';
@@ -85,7 +86,7 @@ function PanelBody({
       <div className="min-w-0 space-y-5">
         {stage?.kind === 'open' && (
           <StageBar
-            stages={stages}
+            stages={stagesOfPipeline(stages, stage.pipeline_id)}
             currentId={lead.stage_id}
             days={daysSince(lead.stage_changed_at)}
             onMove={(stageId) => requestMove(lead, stageId)}

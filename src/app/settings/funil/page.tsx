@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { AutomationsPanel } from '@/components/funnel/automations-panel';
 import { DateTypesPanel } from '@/components/funnel/date-types-panel';
+import { PipelinesPanel } from '@/components/funnel/pipelines-panel';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { selectClass } from '@/components/pipeline/lead-sections';
@@ -14,13 +15,16 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   useLeads,
   useMe,
+  usePipelines,
   useStageAdmin,
   useStages,
   useTagActions,
   useTagCounts,
   useTags,
 } from '@/hooks/useCrm';
+import { useSelectedPipeline } from '@/hooks/useSelectedPipeline';
 import type { PipelineStage, StageKind, Tag } from '@/lib/crm-types';
+import { stagesOfPipeline } from '@/lib/pipelines';
 
 const KIND_LABEL: Record<StageKind, string> = {
   open: 'Em andamento',
@@ -219,7 +223,9 @@ function TagsAdmin() {
 
 export default function FunnelSettingsPage() {
   const stages = useStages();
+  const pipelines = usePipelines();
   const leads = useLeads();
+  const { pipelineId, select: selectPipeline } = useSelectedPipeline(pipelines.data ?? []);
   const { data: me, isLoading: meLoading } = useMe();
   const { reorder, create } = useStageAdmin();
   const [name, setName] = useState('');
@@ -232,7 +238,23 @@ export default function FunnelSettingsPage() {
     return map;
   }, [leads.data]);
 
-  const list = stages.data ?? [];
+  const pipelineList = pipelines.data ?? [];
+  const activePipeline = pipelineList.find((p) => p.id === pipelineId);
+  const stageCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of stages.data ?? []) map.set(s.pipeline_id, (map.get(s.pipeline_id) ?? 0) + 1);
+    return map;
+  }, [stages.data]);
+  const leadCounts = useMemo(() => {
+    const pipelineOf = new Map((stages.data ?? []).map((s) => [s.id, s.pipeline_id]));
+    const map = new Map<string, number>();
+    for (const l of leads.data ?? []) {
+      const pid = pipelineOf.get(l.stage_id);
+      if (pid) map.set(pid, (map.get(pid) ?? 0) + 1);
+    }
+    return map;
+  }, [stages.data, leads.data]);
+  const list = useMemo(() => stagesOfPipeline(stages.data ?? [], pipelineId), [stages.data, pipelineId]);
   const move = (index: number, delta: -1 | 1) => {
     const ids = list.map((s) => s.id);
     [ids[index], ids[index + delta]] = [ids[index + delta], ids[index]];
@@ -241,7 +263,7 @@ export default function FunnelSettingsPage() {
   const add = () => {
     if (!name.trim()) return;
     create.mutate(
-      { name: name.trim(), color, kind },
+      { name: name.trim(), color, kind, pipelineId: pipelineId ?? undefined },
       {
         onSuccess: () => {
           setName('');
@@ -259,12 +281,12 @@ export default function FunnelSettingsPage() {
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Configurar funil, etiquetas e automações</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Renomeie etapas, troque as cores e mude a ordem. A mudança vale para o pipeline, os
+              Crie pipelines, renomeie etapas, troque as cores e mude a ordem. A mudança vale para o pipeline, os
               resultados e o painel do lead.
             </p>
           </div>
 
-          {meLoading || stages.isLoading ? (
+          {meLoading || stages.isLoading || pipelines.isLoading ? (
             <Skeleton className="h-64 w-full" />
           ) : me?.role !== 'admin' ? (
             <p className="rounded-lg bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">
@@ -272,6 +294,21 @@ export default function FunnelSettingsPage() {
             </p>
           ) : (
             <>
+              <PipelinesPanel
+                pipelines={pipelineList}
+                activeId={pipelineId}
+                leadCounts={leadCounts}
+                stageCounts={stageCounts}
+                onSelect={selectPipeline}
+              />
+              <div>
+                <h2 className="text-base font-semibold tracking-tight">
+                  Etapas{activePipeline ? ` de ${activePipeline.name}` : ''}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Cada pipeline precisa de pelo menos uma etapa em andamento, uma de ganho e uma de perdido.
+                </p>
+              </div>
               <ul className="divide-y divide-[var(--chat-border)] rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)]">
                 {list.map((s, i) => (
                   <StageRow
@@ -285,8 +322,8 @@ export default function FunnelSettingsPage() {
                 ))}
               </ul>
               <p className="text-xs text-muted-foreground">
-                Dica: deixe as etapas de ganho e perdido no fim. “Novo lead” recebe os leads novos e não
-                pode ser excluída. O tipo da etapa decide o que acontece ao mover um lead para ela.
+                Dica: deixe as etapas de ganho e perdido no fim. “Novo lead” do pipeline padrão recebe os
+                leads novos e não pode ser excluída. O tipo da etapa decide o que acontece ao mover um lead para ela.
               </p>
 
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--chat-border)] p-3">

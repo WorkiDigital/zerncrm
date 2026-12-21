@@ -8,7 +8,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { activeContactFilterCount, EMPTY_CONTACT_FILTERS, type ContactFilters, type TagMode } from '@/lib/contacts';
 import { NO_CAMPAIGN } from '@/lib/crm-filters';
 import { memberName } from '@/lib/crm-access';
-import type { PipelineStage, Tag, TeamMember } from '@/lib/crm-types';
+import type { Pipeline, PipelineStage, Tag, TeamMember } from '@/lib/crm-types';
+import { groupStages } from '@/lib/pipelines';
 import { cn } from '@/lib/utils';
 
 export function TagDot({ color }: { color: string }) {
@@ -84,6 +85,7 @@ export function ContactFilterBar({
   team,
   tags,
   stages,
+  pipelines,
   campaigns,
   showChannel,
   shown,
@@ -94,6 +96,7 @@ export function ContactFilterBar({
   team: TeamMember[];
   tags: Tag[];
   stages: PipelineStage[];
+  pipelines: Pipeline[];
   campaigns: string[];
   /** Só faz sentido escolher o canal para quem enxerga os dois. */
   showChannel: boolean;
@@ -118,11 +121,21 @@ export function ContactFilterBar({
       </div>
       <select aria-label="Etapa" className={select} value={filters.stageId} onChange={(e) => set({ stageId: e.target.value })}>
         <option value="">Todas as etapas</option>
-        {stages.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
+        {groupStages(stages, pipelines).length > 1
+          ? groupStages(stages, pipelines).map(({ pipeline, stages: list }) => (
+              <optgroup key={pipeline.id} label={pipeline.name}>
+                {list.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))
+          : stages.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
       </select>
       <select aria-label="Responsável" className={select} value={filters.owner} onChange={(e) => set({ owner: e.target.value })}>
         <option value="all">Todos os responsáveis</option>

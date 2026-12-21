@@ -7,27 +7,50 @@ import { CrmNav } from '@/components/pipeline/crm-nav';
 import { FilterBar } from '@/components/pipeline/filter-bar';
 import { LeadCard } from '@/components/pipeline/lead-card';
 import { LeadPanel } from '@/components/pipeline/lead-panel';
+import { PipelineTabs } from '@/components/pipeline/pipeline-tabs';
 import { RadarStrip } from '@/components/pipeline/radar-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useLeads, useLeadSync, useMe, useStages, useTags, useTagsByLead, useTeam } from '@/hooks/useCrm';
+import { useLeads, useLeadSync, useMe, usePipelines, useStages, useTags, useTagsByLead, useTeam } from '@/hooks/useCrm';
+import { useSelectedPipeline } from '@/hooks/useSelectedPipeline';
 import { useStageMove } from '@/hooks/useStageMove';
 import { canMove, canViewResults, memberName } from '@/lib/crm-access';
 import { formatBRL } from '@/lib/crm-format';
 import { stageMetaSummary } from '@/lib/meta-capi';
 import { campaignOptions, EMPTY_FILTERS, leadMatches, type LeadFilters } from '@/lib/crm-filters';
 import type { Lead } from '@/lib/crm-types';
+import { leadsInPipeline, stagesOfPipeline } from '@/lib/pipelines';
 import { radarCounts } from '@/lib/radar';
 import { cn } from '@/lib/utils';
 
 export default function PipelinePage() {
-  const stages = useStages();
+  const allStages = useStages();
+  const pipelines = usePipelines();
   const leads = useLeads();
+  const { pipelineId, select: selectPipeline } = useSelectedPipeline(pipelines.data ?? []);
+  // O quadro mostra um pipeline por vez: as etapas dele e só os leads que estão nelas.
+  const stageList = useMemo(
+    () => stagesOfPipeline(allStages.data ?? [], pipelineId),
+    [allStages.data, pipelineId],
+  );
+  const pipelineLeads = useMemo(
+    () => leadsInPipeline(leads.data ?? [], allStages.data ?? [], pipelineId),
+    [leads.data, allStages.data, pipelineId],
+  );
+  const openByPipeline = useMemo(() => {
+    const kindOf = new Map((allStages.data ?? []).map((s) => [s.id, s]));
+    const map = new Map<string, number>();
+    for (const l of leads.data ?? []) {
+      const s = kindOf.get(l.stage_id);
+      if (s?.kind === 'open') map.set(s.pipeline_id, (map.get(s.pipeline_id) ?? 0) + 1);
+    }
+    return map;
+  }, [leads.data, allStages.data]);
   const { data: team = [] } = useTeam();
   const { data: me } = useMe();
   const showMoney = !me || canViewResults(me);
   const { sync, syncing } = useLeadSync();
-  const { requestMove, dialog: stageDialog } = useStageMove(stages.data ?? []);
+  const { requestMove, dialog: stageDialog } = useStageMove(allStages.data ?? []);
   const { data: allTags = [] } = useTags();
   const tagsByLead = useTagsByLead();
   const [filters, setFilters] = useState<LeadFilters>(EMPTY_FILTERS);
@@ -60,15 +83,15 @@ export default function PipelinePage() {
     return () => clearInterval(id);
   }, []);
   const openStageIds = useMemo(
-    () => new Set((stages.data ?? []).filter((s) => s.kind === 'open').map((s) => s.id)),
-    [stages.data],
+    () => new Set(stageList.filter((s) => s.kind === 'open').map((s) => s.id)),
+    [stageList],
   );
   const visible = useMemo(() => {
     const ctx = { tagsByLead, openStageIds, now };
-    return (leads.data ?? []).filter((l) => leadMatches(l, filters, ctx));
-  }, [leads.data, openStageIds, filters, tagsByLead, now]);
-  const radar = useMemo(() => radarCounts(leads.data ?? [], openStageIds, now), [leads.data, openStageIds, now]);
-  const campaigns = useMemo(() => campaignOptions(leads.data ?? []), [leads.data]);
+    return pipelineLeads.filter((l) => leadMatches(l, filters, ctx));
+  }, [pipelineLeads, openStageIds, filters, tagsByLead, now]);
+  const radar = useMemo(() => radarCounts(pipelineLeads, openStageIds, now), [pipelineLeads, openStageIds, now]);
+  const campaigns = useMemo(() => campaignOptions(pipelineLeads), [pipelineLeads]);
   const byStage = useMemo(() => {
     const map = new Map<string, Lead[]>();
     for (const lead of visible) {
@@ -113,6 +136,13 @@ export default function PipelinePage() {
         </Button>
       </CrmNav>
 
+      <PipelineTabs
+        pipelines={pipelines.data ?? []}
+        activeId={pipelineId}
+        counts={openByPipeline}
+        onSelect={selectPipeline}
+      />
+
       <FilterBar
         filters={filters}
         onChange={setFilters}
@@ -120,22 +150,22 @@ export default function PipelinePage() {
         tags={allTags}
         campaigns={campaigns}
         shown={visible.length}
-        total={leads.data?.length ?? 0}
+        total={pipelineLeads.length}
       />
 
       <RadarStrip counts={radar} value={filters.radar} onChange={(radar) => setFilters({ ...filters, radar })} />
 
-      {(leads.error || stages.error) && (
+      {(leads.error || allStages.error) && (
         <p role="alert" className="border-b border-[var(--chat-border)] p-3 text-sm text-destructive">
           Não foi possível carregar o pipeline:{' '}
-          {((leads.error ?? stages.error) as Error).message}
+          {((leads.error ?? allStages.error) as Error).message}
         </p>
       )}
 
       <div className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto p-4 md:snap-none">
-        {stages.isLoading || leads.isLoading
+        {allStages.isLoading || pipelines.isLoading || leads.isLoading
           ? Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-64 w-72 flex-none" />)
-          : (stages.data ?? []).map((stage) => {
+          : stageList.map((stage) => {
               const items = byStage.get(stage.id) ?? [];
               const total = showMoney ? items.reduce((sum, l) => sum + (l.deal_value ?? 0), 0) : 0;
               return (
@@ -203,7 +233,7 @@ export default function PipelinePage() {
             })}
       </div>
 
-      <LeadPanel lead={openLead} stages={stages.data ?? []} onClose={() => setOpenId(null)} />
+      <LeadPanel lead={openLead} stages={allStages.data ?? []} onClose={() => setOpenId(null)} />
       {stageDialog}
       <MobileTabBar />
     </div>

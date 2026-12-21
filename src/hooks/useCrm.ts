@@ -11,6 +11,7 @@ import type {
   LeadEvent,
   LeadNote,
   LeadTag,
+  Pipeline,
   PipelineStage,
   StageKind,
   Tag,
@@ -30,6 +31,7 @@ const LEADS_REFRESH_MS = 20_000;
 
 export const crmKeys = {
   stages: ['crm', 'stages'] as const,
+  pipelines: ['crm', 'pipelines'] as const,
   leads: ['crm', 'leads'] as const,
   team: ['crm', 'team'] as const,
   invites: ['crm', 'invites'] as const,
@@ -37,7 +39,8 @@ export const crmKeys = {
   tags: ['crm', 'tags'] as const,
   dateTypes: ['crm', 'date-types'] as const,
   leadTags: ['crm', 'lead-tags'] as const,
-  metrics: (from: string, to: string, bucket: string) => ['crm', 'metrics', from, to, bucket] as const,
+  metrics: (from: string, to: string, bucket: string, pipeline: string | null) =>
+    ['crm', 'metrics', from, to, bucket, pipeline] as const,
   automations: ['crm', 'automations'] as const,
   goals: (month: string) => ['crm', 'goals', month] as const,
   goalProgress: (from: string, to: string) => ['crm', 'goal-progress', from, to] as const,
@@ -60,6 +63,18 @@ export function useStages() {
     queryKey: crmKeys.stages,
     staleTime: 5 * 60_000,
     queryFn: loadStages,
+  });
+}
+
+export function usePipelines() {
+  return useQuery({
+    queryKey: crmKeys.pipelines,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<Pipeline[]> => {
+      const { data, error } = await createClient().from('pipelines').select('*').order('position');
+      fail(error);
+      return (data ?? []) as Pipeline[];
+    },
   });
 }
 
@@ -358,15 +373,17 @@ export function useUpdateMember() {
 }
 
 /** All Resultados numbers for a period, computed by the `crm_metrics` SQL function. */
-export function useMetrics(range: { from: string; to: string; bucket: string }) {
+/** `pipelineId` só vale quando há mais de um pipeline; com um só, o banco já usa o padrão. */
+export function useMetrics(range: { from: string; to: string; bucket: string }, pipelineId: string | null = null) {
   return useQuery({
-    queryKey: crmKeys.metrics(range.from, range.to, range.bucket),
+    queryKey: crmKeys.metrics(range.from, range.to, range.bucket, pipelineId),
     refetchInterval: 60_000,
     queryFn: async (): Promise<MetricsData> => {
       const { data, error } = await createClient().rpc('crm_metrics', {
         p_from: range.from,
         p_to: range.to,
         p_bucket: range.bucket,
+        ...(pipelineId ? { p_pipeline: pipelineId } : {}),
       });
       fail(error);
       return data as MetricsData;
@@ -410,9 +427,14 @@ export function useStageAdmin() {
     onError,
   });
   const create = useMutation({
-    mutationFn: (v: { name: string; color: string; kind: StageKind }) =>
+    mutationFn: (v: { name: string; color: string; kind: StageKind; pipelineId?: string }) =>
       run(() =>
-        createClient().rpc('create_stage', { p_name: v.name, p_color: v.color, p_kind: v.kind }),
+        createClient().rpc('create_stage', {
+          p_name: v.name,
+          p_color: v.color,
+          p_kind: v.kind,
+          ...(v.pipelineId ? { p_pipeline: v.pipelineId } : {}),
+        }),
       ),
     onSuccess: () => {
       toast.success('Etapa criada');
@@ -429,6 +451,68 @@ export function useStageAdmin() {
     onError,
   });
   return { update, reorder, create, remove };
+}
+
+/** Gerenciar os pipelines (só administrador; o banco confere). */
+export function usePipelineAdmin() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: crmKeys.pipelines }),
+      queryClient.invalidateQueries({ queryKey: crmKeys.stages }),
+      queryClient.invalidateQueries({ queryKey: crmKeys.leads }),
+      queryClient.invalidateQueries({ queryKey: ['crm', 'metrics'] }),
+    ]);
+  const onError = (err: unknown) => {
+    const code = (err as { code?: string }).code;
+    toast.error(
+      code === '23505'
+        ? 'Já existe um pipeline com esse nome.'
+        : code === '23503'
+          ? 'Esse pipeline tem leads ou histórico e não pode ser excluído. Mova os leads para outro pipeline.'
+          : err instanceof Error
+            ? err.message
+            : 'Não foi possível salvar',
+    );
+  };
+  const run = async (fn: () => PromiseLike<{ error: { message: string; code?: string } | null }>) => {
+    const { error } = await fn();
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  };
+
+  const create = useMutation({
+    mutationFn: (name: string) => run(() => createClient().rpc('create_pipeline', { p_name: name })),
+    onSuccess: () => {
+      toast.success('Pipeline criado');
+      return refresh();
+    },
+    onError,
+  });
+  const rename = useMutation({
+    mutationFn: (v: { id: string; name: string }) =>
+      run(() => createClient().from('pipelines').update({ name: v.name }).eq('id', v.id)),
+    onSuccess: refresh,
+    onError,
+  });
+  const reorder = useMutation({
+    mutationFn: async (ids: string[]) => {
+      // Cada pipeline guarda a própria posição; regrava na ordem nova.
+      for (const [i, id] of ids.entries()) {
+        await run(() => createClient().from('pipelines').update({ position: i + 1 }).eq('id', id));
+      }
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => run(() => createClient().from('pipelines').delete().eq('id', id)),
+    onSuccess: () => {
+      toast.success('Pipeline excluído');
+      return refresh();
+    },
+    onError,
+  });
+  return { create, rename, reorder, remove };
 }
 
 export const TAG_COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];

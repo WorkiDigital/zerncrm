@@ -17,7 +17,7 @@ const USAGE_SYNC_MS = 5 * 60_000;
 const META_FIRST_MS = 10_000;
 const META_SYNC_MS = 5 * 60_000;
 const META_MIN_GAP_MS = 20_000;
-const TABLES = ['leads', 'lead_events', 'lead_notes', 'pipeline_stages', 'tags', 'lead_tags'] as const;
+const TABLES = ['leads', 'lead_events', 'lead_notes', 'pipeline_stages', 'pipelines', 'tags', 'lead_tags'] as const;
 
 /**
  * Keeps the whole app live for an approved user:
@@ -127,6 +127,7 @@ export function LiveUpdates() {
       timer = setTimeout(() => {
         void queryClient.invalidateQueries({ queryKey: crmKeys.leads });
         void queryClient.invalidateQueries({ queryKey: crmKeys.stages });
+        void queryClient.invalidateQueries({ queryKey: crmKeys.pipelines });
         void queryClient.invalidateQueries({ queryKey: ['crm', 'events'] });
         void queryClient.invalidateQueries({ queryKey: ['crm', 'notes'] });
         void queryClient.invalidateQueries({ queryKey: crmKeys.tags });

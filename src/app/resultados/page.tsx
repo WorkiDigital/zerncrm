@@ -5,13 +5,15 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
+import { selectClass } from '@/components/pipeline/lead-sections';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { Empty, HBars, Columns, Panel, StatCard } from '@/components/results/charts';
 import { GoalCard } from '@/components/results/goal-card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UsagePanel } from '@/components/usage/usage-panel';
-import { useLeads, useLeadSync, useMe, useMetrics, useStages, useTeam } from '@/hooks/useCrm';
+import { useLeads, useLeadSync, useMe, useMetrics, usePipelines, useStages, useTeam } from '@/hooks/useCrm';
+import { useSelectedPipeline } from '@/hooks/useSelectedPipeline';
 import { canViewResults, memberName } from '@/lib/crm-access';
 import { dueState, formatBRL, formatDueLabel } from '@/lib/crm-format';
 import {
@@ -368,7 +370,10 @@ export default function ResultsPage() {
   const { data: me, isLoading: meLoading } = useMe();
   const [period, setPeriod] = useState<PeriodKey>('30d');
   const range = useMemo(() => periodRange(period), [period]);
-  const metrics = useMetrics(range);
+  const pipelines = usePipelines();
+  const pipelineList = pipelines.data ?? [];
+  const { pipelineId, select: selectPipeline } = useSelectedPipeline(pipelineList);
+  const metrics = useMetrics(range, pipelineList.length > 1 ? pipelineId : null);
   const { sync, syncing } = useLeadSync();
 
   if (!meLoading && me && !canViewResults(me)) redirect('/pipeline');
@@ -383,7 +388,24 @@ export default function ResultsPage() {
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
+              {pipelineList.length > 1 && (
+                <select
+                  aria-label="Pipeline"
+                  title="Funil, tempo por etapa e números deste pipeline"
+                  className={`${selectClass} h-8 w-auto`}
+                  value={pipelineId ?? ''}
+                  onChange={(e) => selectPipeline(e.target.value)}
+                >
+                  {pipelineList.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Período">
               {PERIODS.map((p) => (
                 <Button
