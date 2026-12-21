@@ -83,7 +83,7 @@ function PanelBody({
         </div>
       </DialogHeader>
 
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-3">
         {stage?.kind === 'open' && (
           <StageBar
             stages={stagesOfPipeline(stages, stage.pipeline_id)}

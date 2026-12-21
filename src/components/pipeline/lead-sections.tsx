@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, ExternalLink, Trash2 } from 'lucide-react';
+import { CalendarClock, ChevronDown, ExternalLink, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildJourney, type JourneyTone } from '@/lib/lead-journey';
 import { dateFieldLabel, resolveDateType } from '@/lib/date-types';
@@ -40,15 +40,44 @@ import { canViewResults, memberName } from '@/lib/crm-access';
 import type { Lead, PipelineStage } from '@/lib/crm-types';
 import type { DateType } from '@/lib/date-types';
 import { groupStages } from '@/lib/pipelines';
-import { cn } from '@/lib/utils';
+import { cn, plural } from '@/lib/utils';
 
 export const selectClass =
   'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm text-foreground shadow-xs [&>option]:bg-popover [&>option]:text-popover-foreground [&>optgroup]:bg-popover [&>optgroup]:text-popover-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30';
 
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+const CARD = 'rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3.5';
+
+/** Bloco do painel do lead: um cartão com título. Com `collapsible` abre e fecha, e `summary` mostra o resumo fechado. */
+export function Section({
+  title,
+  children,
+  collapsible,
+  summary,
+  defaultOpen,
+}: {
+  title: string;
+  children: React.ReactNode;
+  collapsible?: boolean;
+  summary?: string;
+  defaultOpen?: boolean;
+}) {
+  if (collapsible) {
+    return (
+      <details className={cn(CARD, 'group')} open={defaultOpen || undefined}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+          <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+          <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+            {summary && <span className="truncate">{summary}</span>}
+            <ChevronDown className="size-4 flex-none transition-transform group-open:rotate-180" aria-hidden="true" />
+          </span>
+        </summary>
+        <div className="mt-3 space-y-2">{children}</div>
+      </details>
+    );
+  }
   return (
-    <section className="space-y-2">
-      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+    <section className={cn(CARD, 'space-y-3')}>
+      <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
       {children}
     </section>
   );
@@ -80,10 +109,10 @@ export function StageOwnerFields({
   const stale = stage?.kind === 'open' ? staleLevel(days) : null;
 
   return (
-    <div className="space-y-3">
+    <Section title="Andamento">
       <div className="grid gap-3 sm:grid-cols-2 [.side_&]:grid-cols-1">
         <label className="space-y-1.5 text-sm">
-          <span className="text-muted-foreground">Etapa</span>
+          <span className="text-xs text-muted-foreground">Etapa</span>
           <select
             className={selectClass}
             value={lead.stage_id}
@@ -107,7 +136,7 @@ export function StageOwnerFields({
           </select>
         </label>
         <label className="space-y-1.5 text-sm">
-          <span className="text-muted-foreground">Responsável</span>
+          <span className="text-xs text-muted-foreground">Responsável</span>
           <select
             className={selectClass}
             value={lead.owner_id ?? ''}
@@ -139,7 +168,7 @@ export function StageOwnerFields({
           <span className="text-muted-foreground">Motivo:</span> {lead.closed_reason}
         </p>
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -213,7 +242,7 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
       <div className="space-y-3">
         {showValue && (
         <label className="block space-y-1.5 text-sm">
-          <span className="text-muted-foreground">Valor da matrícula</span>
+          <span className="text-xs text-muted-foreground">Valor da matrícula</span>
           <Input
             value={value}
             onChange={(e) => setValue(e.target.value)}
@@ -227,26 +256,40 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
 
         {open && (
           <>
-            <div className="space-y-1.5 text-sm">
+            <div className="space-y-1.5 border-t border-[var(--chat-border)] pt-3 text-sm">
               {types.length > 1 && (
-                <div role="group" aria-label="O que é essa data" className="flex flex-wrap gap-1.5">
-                  {types.map((t) => (
-                    <Button
-                      key={t.id}
-                      type="button"
-                      size="sm"
-                      variant={t.id === dateType?.id ? 'default' : 'outline'}
-                      aria-pressed={t.id === dateType?.id}
-                      disabled={update.isPending}
-                      onClick={() => pickType(t)}
-                    >
-                      {t.name}
-                    </Button>
-                  ))}
-                </div>
+                <>
+                  <p className="text-xs text-muted-foreground">Data marcada</p>
+                  <div
+                    role="group"
+                    aria-label="O que é essa data"
+                    className="flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5"
+                  >
+                    {types.map((t) => {
+                      const on = t.id === dateType?.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          aria-pressed={on}
+                          disabled={update.isPending}
+                          onClick={() => pickType(t)}
+                          className={cn(
+                            'h-8 min-w-0 flex-1 rounded-md px-2 text-sm outline-none transition-[color,background-color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60',
+                            on
+                              ? 'border border-[var(--chat-border)] bg-background font-medium text-foreground shadow-sm'
+                              : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          <span className="truncate">{t.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
               )}
               <label className="block space-y-1.5">
-                <span className="text-muted-foreground">{dateFieldLabel(dateType)}</span>
+                <span className="text-xs text-muted-foreground">{dateFieldLabel(dateType)}</span>
                 <Input
                   type={dateOnly ? 'date' : 'datetime-local'}
                   value={callAt}
@@ -256,21 +299,24 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
               </label>
             </div>
 
-            <div className="space-y-1.5 text-sm">
-              <span className="text-muted-foreground">Próxima ação</span>
-              <Input
-                aria-label="Próxima ação"
-                value={action}
-                onChange={(e) => setAction(e.target.value)}
-                placeholder="Ex.: confirmar presença"
-                maxLength={160}
-              />
-              <Input
-                type="datetime-local"
-                value={actionAt}
-                onChange={(e) => setActionAt(e.target.value)}
-                aria-label="Prazo da próxima ação"
-              />
+            <div className="space-y-1.5 border-t border-[var(--chat-border)] pt-3 text-sm">
+              <label className="block space-y-1.5">
+                <span className="text-xs text-muted-foreground">Próxima ação</span>
+                <Input
+                  value={action}
+                  onChange={(e) => setAction(e.target.value)}
+                  placeholder="Ex.: confirmar presença"
+                  maxLength={160}
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs text-muted-foreground">Prazo</span>
+                <Input
+                  type="datetime-local"
+                  value={actionAt}
+                  onChange={(e) => setActionAt(e.target.value)}
+                />
+              </label>
               {lead.next_action && lead.next_action_at && !actionChanged && state && (
                 <p className={cn('flex items-center gap-1 text-xs', dueClass[state])}>
                   <CalendarClock className="size-3.5" />
@@ -336,7 +382,11 @@ export function OriginSection({ lead }: { lead: Lead }) {
   const src = lead.source;
   if (!(src.campaignName || src.adName || src.sourceUrl || src.formName)) return null;
   return (
-    <Section title="Origem">
+    <Section
+      title="Origem"
+      collapsible
+      summary={src.formName || src.campaignName || undefined}
+    >
       <ul className="space-y-1 text-sm">
         {src.formName && <li>Formulário: {src.formName}</li>}
         {src.campaignName && <li>Campanha: {src.campaignName}</li>}
@@ -372,7 +422,7 @@ export function MetaSection({ lead }: { lead: Lead }) {
   const { data } = useLeadMetaEvents(lead.id);
   if (!data || data.length === 0) return null;
   return (
-    <Section title="Enviado à Meta">
+    <Section title="Enviado à Meta" collapsible summary={plural(data.length, 'evento', 'eventos')}>
       <ul className="space-y-1 text-xs">
         {data.map((e) => (
           <li key={e.id} className="flex items-center justify-between gap-2">
@@ -404,7 +454,12 @@ export function NotesSection({ lead }: { lead: Lead }) {
   };
 
   return (
-    <Section title="Notas">
+    <Section
+      title="Notas"
+      collapsible
+      defaultOpen={(notes.data?.length ?? 0) > 0}
+      summary={notes.data ? (notes.data.length > 0 ? plural(notes.data.length, 'nota', 'notas') : 'Nenhuma') : undefined}
+    >
       <form
         className="space-y-2"
         onSubmit={(e) => {
@@ -484,7 +539,7 @@ export function HistorySection({ lead, stages }: { lead: Lead; stages: PipelineS
   };
 
   return (
-    <Section title="Jornada do lead">
+    <Section title="Jornada do lead" collapsible summary={plural(items.length, 'evento', 'eventos')}>
       <ol className="relative space-y-3 border-l border-[var(--chat-border)] pl-4 text-sm">
         {items.map((it) => (
           <li key={it.id} className="relative">

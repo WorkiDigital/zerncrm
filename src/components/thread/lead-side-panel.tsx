@@ -141,7 +141,7 @@ function SideBody({ lead, stages }: { lead: Lead; stages: PipelineStage[] }) {
   const stage = stages.find((s) => s.id === lead.stage_id);
 
   return (
-    <div className="space-y-5 p-4">
+    <div className="space-y-3 bg-[var(--chat-canvas)] p-3">
       <header className="space-y-0.5">
         <LeadAvatar lead={lead} className="mb-2 size-14" />
         <h2 className="truncate text-base font-semibold">{lead.name || 'Sem nome'}</h2>
