@@ -2,10 +2,10 @@
 
 import { Suspense, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { EagleBackdrop } from '@/components/thread/eagle-backdrop';
 import { safeNext } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/client';
 
@@ -48,51 +48,64 @@ function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-[var(--chat-canvas)] p-6">
-      <form
-        onSubmit={onSubmit}
-        className="w-full max-w-sm space-y-4 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 shadow-sm"
-      >
-        <div className="text-center">
-          <Inbox className="mx-auto size-8 text-primary" />
-          <h1 className="mt-3 text-lg font-semibold tracking-tight">Zerncrm</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Entre para ver os leads e as conversas.
+    <div className="grid min-h-full bg-[var(--chat-canvas)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      {/* Só no computador (a partir de 1024 px): a águia em vídeo, que olha para o formulário. */}
+      <div className="relative hidden lg:block">
+        <EagleBackdrop fit="cover" minWidth={1024} />
+      </div>
+      <div className="flex items-center justify-center p-6 lg:border-l lg:border-[var(--chat-border)]">
+        <form
+          onSubmit={onSubmit}
+          className="w-full max-w-sm space-y-4 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 shadow-sm"
+        >
+          <div className="text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/aguia-marca.png"
+              alt=""
+              width={64}
+              height={64}
+              className="mx-auto size-16"
+            />
+            <h1 className="mt-3 text-lg font-semibold tracking-tight">Zerncrm</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Entre para ver os leads e as conversas.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email">E-mail</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">Senha</Label>
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy ? 'Aguarde…' : 'Entrar'}
+          </Button>
+          <p className="text-center text-xs text-muted-foreground">
+            Sem acesso? Peça para o administrador criar o seu.
           </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="email">E-mail</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">Senha</Label>
-          <Input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? 'Aguarde…' : 'Entrar'}
-        </Button>
-        <p className="text-center text-xs text-muted-foreground">
-          Sem acesso? Peça para o administrador criar o seu.
-        </p>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

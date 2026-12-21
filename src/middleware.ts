@@ -102,5 +102,5 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // sw.js e o manifesto precisam abrir sem sessão: o navegador os busca sem cookies.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp4|webm)$).*)'],
 };

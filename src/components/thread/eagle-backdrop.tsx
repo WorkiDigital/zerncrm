@@ -43,10 +43,18 @@ function useMediaQuery(query: string): boolean | null {
  * para junto. Carrega só o vídeo do tema ativo, pausa com a aba em segundo
  * plano, e com "reduzir movimento" mostra só a imagem parada.
  */
-export function EagleBackdrop() {
+export function EagleBackdrop({
+  fit = 'contain',
+  minWidth = 768,
+}: {
+  /** `cover` enche o painel (login); `contain` mostra o quadro inteiro. */
+  fit?: 'contain' | 'cover';
+  /** Largura mínima da tela para baixar o vídeo; abaixo disso nem carrega. */
+  minWidth?: number;
+} = {}) {
   const mode = useThemeMode();
-  // O painel só aparece a partir de md; no celular nem baixa o vídeo.
-  const isDesktop = useMediaQuery('(min-width: 768px)');
+  // O painel só aparece a partir de `minWidth`; abaixo disso nem baixa o vídeo.
+  const isDesktop = useMediaQuery(`(min-width: ${minWidth}px)`);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   return (
@@ -57,13 +65,21 @@ export function EagleBackdrop() {
       className="pointer-events-none absolute inset-0 overflow-hidden bg-[#f8f9f4] dark:bg-[#050505]"
     >
       {mode && isDesktop && reduceMotion !== null ? (
-        <EagleVideo key={mode} mode={mode} reduceMotion={reduceMotion} />
+        <EagleVideo key={mode} mode={mode} reduceMotion={reduceMotion} fit={fit} />
       ) : null}
     </div>
   );
 }
 
-function EagleVideo({ mode, reduceMotion }: { mode: Mode; reduceMotion: boolean }) {
+function EagleVideo({
+  mode,
+  reduceMotion,
+  fit,
+}: {
+  mode: Mode;
+  reduceMotion: boolean;
+  fit: 'contain' | 'cover';
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const { video, poster } = SOURCES[mode];
@@ -103,7 +119,9 @@ function EagleVideo({ mode, reduceMotion }: { mode: Mode; reduceMotion: boolean 
       tabIndex={-1}
       onLoadedData={() => setReady(true)}
       onError={() => setReady(true)}
-      className="pointer-events-none absolute inset-0 h-full w-full object-contain object-[right_center] transition-opacity duration-[800ms] ease-out motion-reduce:transition-none"
+      className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-[800ms] ease-out motion-reduce:transition-none ${
+        fit === 'cover' ? 'object-cover object-right' : 'object-contain object-[right_center]'
+      }`}
       style={{ opacity: ready || reduceMotion ? 1 : 0 }}
     />
   );
