@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 
 const STRIPE = {
   red: 'bg-destructive',
-  amber: 'bg-orange-500',
+  amber: 'bg-amber-500',
 } as const;
 
 /**
@@ -71,7 +71,7 @@ export function LeadCard({
   const age = days <= 0 ? 'hoje' : stageAgeLabel(days);
   const ageClass = cn(
     'flex-none text-xs tabular-nums text-muted-foreground',
-    stale === 'amber' && 'font-medium text-orange-600 dark:text-orange-400',
+    stale === 'amber' && 'font-medium text-amber-600 dark:text-amber-400',
     stale === 'red' && 'font-medium text-destructive',
   );
 
@@ -137,7 +137,7 @@ export function LeadCard({
               className={cn(
                 'truncate text-xs',
                 alert.level === 'red' && 'font-medium text-destructive',
-                alert.level === 'amber' && 'font-medium text-orange-700 dark:text-orange-400',
+                alert.level === 'amber' && 'font-medium text-amber-700 dark:text-amber-400',
                 !alert.level && 'text-muted-foreground',
               )}
             >

@@ -30,90 +30,90 @@
 
 :root {
   --radius: 0.625rem;
-  --background: #fbf9f4;
-  --foreground: #111111;
-  --card: #ffffff;
-  --card-foreground: #111111;
-  --popover: #ffffff;
-  --popover-foreground: #111111;
-  --primary: #8a6a1f; /* dourado escuro: texto branco passa de 5:1 */
-  --primary-foreground: #ffffff;
-  --secondary: #f1ebdd;
-  --secondary-foreground: #111111;
-  --muted: #f1ebdd;
-  --muted-foreground: #5c5546;
-  --accent: #f3ebd8;
-  --accent-foreground: #111111;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.52 0.1 85);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0.018 85);
+  --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: #e4dbc6;
-  --input: #d9cfba;
-  --ring: #8a6a1f;
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.52 0.1 85);
 
   /* Chat surface tokens (WhatsApp-style inbox palette) */
-  --chat-canvas: #f4efe4;
-  --chat-surface: #ffffff;
-  --chat-bubble-incoming: #f4efe4;
+  --chat-canvas: oklch(0.975 0.005 80);
+  --chat-surface: oklch(1 0 0);
+  --chat-bubble-incoming: oklch(0.965 0 0);
   --chat-bubble-outgoing: color-mix(in oklab, var(--primary) 15%, white);
-  --chat-border: #e4dbc6;
-  --chat-hover: #f1ebdd;
-  --chat-input: #f1ebdd;
+  --chat-border: oklch(0.92 0 0);
+  --chat-hover: oklch(0.955 0 0);
+  --chat-input: oklch(0.97 0 0);
   --chat-check: oklch(0.62 0.17 245); /* read-tick blue */
   --chat-presence: oklch(0.72 0.19 150); /* online green */
   --chat-warning-bg: oklch(0.96 0.04 90);
   --chat-warning-fg: oklch(0.45 0.1 75);
 
   /* WhatsApp-style conversation tokens */
-  --wa-bg: #ede6d8;
+  --wa-bg: #efeae2;
   --wa-in: #ffffff;
-  --wa-out: #f2e4bf;
-  --wa-meta: #6b6350;
+  --wa-out: #d9fdd3;
+  --wa-meta: #667781;
   --wa-chip: rgba(255, 255, 255, 0.95);
-  --wa-chip-fg: #5c5546;
+  --wa-chip-fg: #54656f;
   --wa-doodle-opacity: 0.07;
 }
 
 .dark {
-  --background: #0f0e0c;
-  --foreground: #ede6d8;
-  --card: #181613;
-  --card-foreground: #ede6d8;
-  --popover: #1d1a15;
-  --popover-foreground: #ede6d8;
-  --primary: #c9a35a;
-  --primary-foreground: #111111;
-  --secondary: #221f1a;
-  --secondary-foreground: #ede6d8;
-  --muted: #221f1a;
-  --muted-foreground: #b3aa99;
-  --accent: #2a2316;
-  --accent-foreground: #ede6d8;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.76 0.11 85);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0.014 85);
+  --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: rgba(237, 230, 216, 0.12);
-  --input: rgba(237, 230, 216, 0.16);
-  --ring: #c9a35a;
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.76 0.11 85);
 
   /* Chat surface tokens (dark) */
-  --chat-canvas: #121110;
-  --chat-surface: #181613;
-  --chat-bubble-incoming: #26221c;
-  --chat-bubble-outgoing: color-mix(in oklab, var(--primary) 22%, #181613);
-  --chat-border: rgba(237, 230, 216, 0.12);
-  --chat-hover: #1d1a15;
-  --chat-input: #050505;
+  --chat-canvas: oklch(0.17 0.005 80);
+  --chat-surface: oklch(0.205 0 0);
+  --chat-bubble-incoming: oklch(0.265 0 0);
+  --chat-bubble-outgoing: color-mix(in oklab, var(--primary) 28%, oklch(0.22 0 0));
+  --chat-border: oklch(1 0 0 / 10%);
+  --chat-hover: oklch(0.25 0 0);
+  --chat-input: oklch(0.25 0 0);
   --chat-check: #53bdeb; /* WhatsApp read-tick blue */
   --chat-presence: oklch(0.76 0.19 150);
   --chat-warning-bg: oklch(0.28 0.04 90);
   --chat-warning-fg: oklch(0.82 0.1 90);
 
   /* WhatsApp-style conversation tokens (dark) */
-  --wa-bg: #0a0a09;
-  --wa-in: #26221c;
-  --wa-out: #3a2f18;
-  --wa-meta: #9a917f;
-  --wa-chip: #181613;
-  --wa-chip-fg: #9a917f;
+  --wa-bg: #0b141a;
+  --wa-in: #202c33;
+  --wa-out: #005c4b;
+  --wa-meta: #8696a0;
+  --wa-chip: #182229;
+  --wa-chip-fg: #8696a0;
   --wa-doodle-opacity: 0.05;
 }
 

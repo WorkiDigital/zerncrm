@@ -351,7 +351,7 @@ function LiveLists() {
                       'flex-none text-xs',
                       dueState(l.next_action_at) === 'overdue'
                         ? 'text-red-600 dark:text-red-400'
-                        : 'text-orange-600 dark:text-orange-400',
+                        : 'text-amber-600 dark:text-amber-400',
                     )}
                   >
                     {formatDueLabel(l.next_action_at)}

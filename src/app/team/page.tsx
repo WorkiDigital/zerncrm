@@ -123,7 +123,7 @@ export default function TeamPage() {
                           {m.job_title ? ` · ${m.job_title}` : ''}
                         </p>
                         {limits.length > 0 && (
-                          <p className="mt-0.5 text-xs text-orange-700 dark:text-orange-400">{limits.join(' · ')}</p>
+                          <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">{limits.join(' · ')}</p>
                         )}
                       </div>
                       <Badge variant={m.role === 'admin' ? 'default' : 'secondary'}>

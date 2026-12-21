@@ -6,7 +6,7 @@ import { describeRadar, radarState, type RadarCounts, type RadarFilter, type Rad
 import { cn } from '@/lib/utils';
 
 const TONE: Record<RadarTone, string> = {
-  amber: 'border-orange-500/50 bg-orange-500/10 text-orange-700 dark:text-orange-400',
+  amber: 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400',
   red: 'border-destructive/50 bg-destructive/10 text-destructive',
 };
 
