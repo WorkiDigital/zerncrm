@@ -382,7 +382,7 @@ export default function ResultsPage() {
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-xl font-semibold tracking-tight">Resultados</h1>
+            <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Período">
               {PERIODS.map((p) => (
                 <Button

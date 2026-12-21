@@ -16,7 +16,7 @@ type Ctx = { params: Promise<{ conversationId: string }> };
 export async function GET(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
   const { conversationId } = await ctx.params;
-  const denied = await guardConversation(conversationId, 'read');
+  const denied = await guardConversation(conversationId, 'read', req);
   if (denied) return denied;
   return proxy({
     req,
@@ -37,7 +37,7 @@ function parseJson(text: string): Record<string, unknown> | null {
 export async function POST(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
   const { conversationId } = await ctx.params;
-  const denied = await guardConversation(conversationId, 'send');
+  const denied = await guardConversation(conversationId, 'send', req);
   if (denied) return denied;
   const path = `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`;
 

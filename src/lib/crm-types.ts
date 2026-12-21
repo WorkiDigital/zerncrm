@@ -99,6 +99,8 @@ export interface TeamMember {
   can_send_messages: boolean;
   can_move_leads: boolean;
   can_view_results: boolean;
+  can_see_whatsapp: boolean;
+  can_see_instagram: boolean;
 }
 
 /** Convite de quem ainda não se cadastrou (entra aprovado ao confirmar o e-mail). */
@@ -111,6 +113,8 @@ export interface TeamInvite {
   can_send_messages: boolean;
   can_move_leads: boolean;
   can_view_results: boolean;
+  can_see_whatsapp: boolean;
+  can_see_instagram: boolean;
   created_at: string;
 }
 

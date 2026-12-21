@@ -8,14 +8,14 @@ async function reactionsPath(ctx: Ctx): Promise<string> {
   return `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/reactions`;
 }
 
-async function denyUnlessSender(ctx: Ctx): Promise<Response | null> {
+async function denyUnlessSender(ctx: Ctx, req: Request): Promise<Response | null> {
   const { conversationId } = await ctx.params;
-  return guardConversation(conversationId, 'send');
+  return guardConversation(conversationId, 'send', req);
 }
 
 export async function POST(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
-  const denied = await denyUnlessSender(ctx);
+  const denied = await denyUnlessSender(ctx, req);
   if (denied) return denied;
   return proxy({ req, path: await reactionsPath(ctx), method: 'POST', jsonBody: true });
 }
@@ -23,7 +23,7 @@ export async function POST(req: Request, ctx: Ctx) {
 // Upstream takes accountId as a QUERY param on DELETE (no body).
 export async function DELETE(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
-  const denied = await denyUnlessSender(ctx);
+  const denied = await denyUnlessSender(ctx, req);
   if (denied) return denied;
   return proxy({ req, path: await reactionsPath(ctx), method: 'DELETE', query: ['accountId'] });
 }

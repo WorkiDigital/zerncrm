@@ -5,43 +5,44 @@ import { toast } from 'sonner';
 import { PermissionFields } from '@/components/team/permission-fields';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useInviteMember } from '@/hooks/useCrm';
+import { useCreateMember } from '@/hooks/useCrm';
 import { DEFAULT_PERMISSIONS, type PermissionKey, type PermissionSet } from '@/lib/crm-access';
 
-/** Admin cadastra a pessoa: nome, e-mail, função e o que ela pode fazer. */
+/** Admin cria o acesso da pessoa: nome, e-mail, senha, função e o que ela pode fazer. */
 export function InviteForm() {
-  const invite = useInviteMember();
+  const create = useCreateMember();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [title, setTitle] = useState('');
   const [role, setRole] = useState<'admin' | 'member'>('member');
   const [perms, setPerms] = useState<PermissionSet>(DEFAULT_PERMISSIONS);
 
-  const valid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+  const valid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) && password.length >= 8;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!valid) return;
     try {
-      const result = await invite.mutateAsync({
+      await create.mutateAsync({
         email: email.trim(),
+        password,
         full_name: name.trim(),
         job_title: title.trim(),
         role,
         ...perms,
       });
-      toast.success(
-        result === 'applied'
-          ? 'Pessoa já tinha conta e foi liberada agora'
-          : 'Convite criado. Peça para a pessoa criar a conta com esse e-mail.',
-      );
+      toast.success('Acesso criado. Passe o e-mail e a senha para a pessoa entrar.');
       setName('');
       setEmail('');
+      setPassword('');
+      setShowPassword(false);
       setTitle('');
       setRole('member');
       setPerms(DEFAULT_PERMISSIONS);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Não foi possível convidar');
+      toast.error(err instanceof Error ? err.message : 'Não foi possível criar o acesso');
     }
   }
 
@@ -64,6 +65,22 @@ export function InviteForm() {
             placeholder="maria@empresa.com"
             required
           />
+        </label>
+        <label className="block space-y-1.5 text-sm">
+          <span className="text-muted-foreground">Senha (mínimo 8 caracteres)</span>
+          <div className="flex gap-2">
+            <Input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+            <Button type="button" variant="outline" size="sm" className="h-9" onClick={() => setShowPassword((v) => !v)}>
+              {showPassword ? 'Ocultar' : 'Mostrar'}
+            </Button>
+          </div>
         </label>
         <label className="block space-y-1.5 text-sm">
           <span className="text-muted-foreground">Função no time</span>
@@ -96,11 +113,11 @@ export function InviteForm() {
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          A pessoa cria a própria senha ao se cadastrar com esse e-mail e confirma o e-mail. Só então entra, já com
-          essas permissões.
+          A conta já nasce pronta, sem e-mail de confirmação. Passe o e-mail e a senha para a pessoa, que pode entrar
+          na hora com essas permissões.
         </p>
-        <Button type="submit" size="sm" disabled={!valid || invite.isPending}>
-          {invite.isPending ? 'Salvando…' : 'Convidar'}
+        <Button type="submit" size="sm" disabled={!valid || create.isPending}>
+          {create.isPending ? 'Criando…' : 'Criar acesso'}
         </Button>
       </div>
     </form>

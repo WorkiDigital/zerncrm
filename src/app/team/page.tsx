@@ -30,12 +30,13 @@ export default function TeamPage() {
   return (
     <div className="flex h-full flex-col bg-[var(--chat-canvas)] text-foreground">
       <CrmNav active="team" />
-      <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 overflow-y-auto p-6">
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-2xl space-y-6 p-6">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Equipe</h1>
           <p className="text-sm text-muted-foreground">
-            Convide pela lista abaixo e escolha o que cada pessoa pode fazer. Quem se cadastra sem convite fica
-            pendente até você aprovar. Só pessoas aprovadas veem leads e conversas.
+            Crie o acesso de cada pessoa com e-mail e senha e escolha o que ela pode fazer. Só pessoas aprovadas veem
+            leads e conversas.
           </p>
         </div>
 
@@ -168,6 +169,7 @@ export default function TeamPage() {
             </section>
           </>
         )}
+        </div>
       </main>
       <MobileTabBar />
     </div>

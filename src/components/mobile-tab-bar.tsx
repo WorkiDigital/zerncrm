@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Inbox, KanbanSquare, LogOut, MoreHorizontal, Plug, SlidersHorizontal, Users } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, MoreHorizontal, Blocks, Funnel, Users } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,17 +34,17 @@ export function MobileTabBar({ className }: { className?: string }) {
       className={cn('flex flex-none border-t border-[var(--chat-border)] bg-[var(--chat-surface)] md:hidden', className)}
     >
       <Link href="/" className={tab('/')} aria-current={pathname === '/' ? 'page' : undefined}>
-        <Inbox className="size-5" />
+        <MessagesSquare className="size-5" />
         Conversas
       </Link>
       <Link href="/pipeline" className={tab('/pipeline')} aria-current={pathname.startsWith('/pipeline') ? 'page' : undefined}>
-        <KanbanSquare className="size-5" />
+        <SquareKanban className="size-5" />
         Pipeline
       </Link>
       {(!me || canViewResults(me)) && (
         <Link href="/resultados" className={tab('/resultados')} aria-current={pathname.startsWith('/resultados') ? 'page' : undefined}>
-          <BarChart3 className="size-5" />
-          Resultados
+          <LayoutDashboard className="size-5" />
+          Dashboard
         </Link>
       )}
       <DropdownMenu>
@@ -62,7 +62,7 @@ export function MobileTabBar({ className }: { className?: string }) {
           {admin && (
             <DropdownMenuItem asChild>
               <Link href="/settings/funil">
-                <SlidersHorizontal /> Configurar funil
+                <Funnel /> Configurar funil
               </Link>
             </DropdownMenuItem>
           )}
@@ -75,7 +75,7 @@ export function MobileTabBar({ className }: { className?: string }) {
           )}
           <DropdownMenuItem asChild>
             <Link href="/settings">
-              <Plug /> Integrações
+              <Blocks /> Integrações
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />

@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import {
-  BarChart3,
-  Inbox,
-  KanbanSquare,
+  LayoutDashboard,
+  MessagesSquare,
+  SquareKanban,
   LogOut,
   Menu,
-  Plug,
-  SlidersHorizontal,
+  Blocks,
+  Funnel,
   Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,18 +41,18 @@ export function AppMenu() {
         <DropdownMenuLabel className="text-xs text-muted-foreground">Atendimento</DropdownMenuLabel>
         <DropdownMenuItem asChild>
           <Link href="/">
-            <Inbox /> Conversas
+            <MessagesSquare /> Conversas
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/pipeline">
-            <KanbanSquare /> Pipeline
+            <SquareKanban /> Pipeline
           </Link>
         </DropdownMenuItem>
         {(!me || canViewResults(me)) && (
           <DropdownMenuItem asChild>
             <Link href="/resultados">
-              <BarChart3 /> Resultados
+              <LayoutDashboard /> Dashboard
             </Link>
           </DropdownMenuItem>
         )}
@@ -61,7 +61,7 @@ export function AppMenu() {
         {admin && (
           <DropdownMenuItem asChild>
             <Link href="/settings/funil">
-              <SlidersHorizontal /> Configurar funil
+              <Funnel /> Configurar funil
             </Link>
           </DropdownMenuItem>
         )}
@@ -74,7 +74,7 @@ export function AppMenu() {
         )}
         <DropdownMenuItem asChild>
           <Link href="/settings">
-            <Plug /> Integrações
+            <Blocks /> Integrações
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

@@ -335,6 +335,8 @@ export function useUpdateMember() {
           | 'can_send_messages'
           | 'can_move_leads'
           | 'can_view_results'
+          | 'can_see_whatsapp'
+          | 'can_see_instagram'
         >
       >;
     }) => {
@@ -557,6 +559,50 @@ export interface InviteInput {
   can_send_messages: boolean;
   can_move_leads: boolean;
   can_view_results: boolean;
+  can_see_whatsapp: boolean;
+  can_see_instagram: boolean;
+}
+
+export interface CreateMemberInput extends Omit<InviteInput, 'email'> {
+  email: string;
+  password: string;
+}
+
+/** O admin cria o acesso: a conta nasce confirmada, com e-mail e senha definidos por ele. */
+export function useCreateMember() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreateMemberInput): Promise<void> => {
+      const { error } = await createClient().rpc('team_create_member', {
+        p_email: input.email,
+        p_password: input.password,
+        p_full_name: input.full_name,
+        p_job_title: input.job_title,
+        p_role: input.role,
+        p_only_own_leads: input.only_own_leads,
+        p_can_send_messages: input.can_send_messages,
+        p_can_move_leads: input.can_move_leads,
+        p_can_view_results: input.can_view_results,
+        p_can_see_whatsapp: input.can_see_whatsapp,
+        p_can_see_instagram: input.can_see_instagram,
+      });
+      fail(error);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: crmKeys.invites });
+      void queryClient.invalidateQueries({ queryKey: crmKeys.team });
+    },
+  });
+}
+
+/** O admin define uma nova senha para alguém da equipe. */
+export function useSetMemberPassword() {
+  return useMutation({
+    mutationFn: async ({ userId, password }: { userId: string; password: string }): Promise<void> => {
+      const { error } = await createClient().rpc('team_set_password', { p_user: userId, p_password: password });
+      fail(error);
+    },
+  });
 }
 
 /** Cadastra o convite. Devolve 'applied' se a pessoa já tinha conta confirmada e entrou na hora. */
@@ -573,6 +619,8 @@ export function useInviteMember() {
         p_can_send_messages: input.can_send_messages,
         p_can_move_leads: input.can_move_leads,
         p_can_view_results: input.can_view_results,
+        p_can_see_whatsapp: input.can_see_whatsapp,
+        p_can_see_instagram: input.can_see_instagram,
       });
       fail(error);
       return data === 'applied' ? 'applied' : 'invited';

@@ -3,6 +3,8 @@ import { instagramLeadFresh, instagramRefresh } from '@/lib/instagram-lead';
 import { parseLeadForm } from '@/lib/lead-form';
 import { ctwaCapturedAt, phoneKey } from '@/lib/meta-capi';
 import { computeMessageStats, type Direction } from '@/lib/message-stats';
+import { canSeeChannel } from '@/lib/crm-access';
+import { getAccess } from '@/lib/server/access';
 import { importFormLeads, readBlocklist, type FormImportResult } from '@/lib/server/form-leads';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import { hasApiKey, missingKeyResponse, passthrough, zernioFetch } from '@/lib/server/zernio';
@@ -84,6 +86,10 @@ function sourceOf(conv: Conversation) {
 export async function POST(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
   const supabase = await createClient();
+  // Quem não vê o WhatsApp não cria nem atualiza leads dele (o banco recusaria e a rodada inteira falharia).
+  const access = await getAccess();
+  if (access instanceof Response) return access;
+  const seesWhatsApp = canSeeChannel(access.member, 'whatsapp');
 
   const accountsResult = await fetchMessageAccounts();
   if (accountsResult instanceof Response) return accountsResult;
@@ -214,7 +220,7 @@ export async function POST(req: Request) {
     });
   });
 
-  if (rows.length > 0) {
+  if (seesWhatsApp && rows.length > 0) {
     const { error } = await supabase
       .from('leads')
       .upsert(rows, { onConflict: 'account_id,conversation_id', ignoreDuplicates: true });
@@ -292,7 +298,7 @@ export async function POST(req: Request) {
   // Formulários da Meta que ainda não viraram conversa entram no pipeline como card "só formulário".
   let forms: FormImportResult = { created: 0, linked: 0 };
   const waAccountId = [...selected][0];
-  if (waAccountId) {
+  if (seesWhatsApp && waAccountId) {
     try {
       forms = await importFormLeads(supabase, { accountId: waAccountId, stageId: stage.id, now: new Date() });
     } catch {
@@ -333,7 +339,7 @@ export async function POST(req: Request) {
   });
 
   return Response.json({
-    created: rows.length,
+    created: seesWhatsApp ? rows.length : 0,
     merged,
     forms,
     updated: changed.length + instagramUpdated,

@@ -1,5 +1,6 @@
 import { CRM_PLATFORMS, isCrmPlatform } from '@/lib/capabilities';
-import { guardSend, visibleConversationIds } from '@/lib/server/access';
+import { canSeeChannel, seesAllChannels } from '@/lib/crm-access';
+import { getAccess, guardSend, visibleConversationIds } from '@/lib/server/access';
 import { readBlocklist } from '@/lib/server/form-leads';
 import { phoneKey } from '@/lib/meta-capi';
 import { createClient } from '@/lib/supabase/server';
@@ -25,6 +26,13 @@ export async function GET(req: Request) {
   if (requested && !(CRM_PLATFORMS as string[]).includes(requested)) {
     return Response.json({ data: [], pagination: { hasMore: false } });
   }
+  // Cada pessoa só recebe os canais que o admin liberou para ela.
+  const access = await getAccess();
+  if (access instanceof Response) return access;
+  const { member } = access;
+  if (requested && !canSeeChannel(member, requested)) {
+    return Response.json({ data: [], pagination: { hasMore: false } });
+  }
   const upstream = await zernioFetch(`/v1/inbox/conversations?${params.toString()}`);
   if (!upstream.ok) return passthrough(upstream);
 
@@ -39,6 +47,7 @@ export async function GET(req: Request) {
     rows.filter(
       (c) =>
         isCrmPlatform(c.platform) &&
+        canSeeChannel(member, c.platform) &&
         // A lista de bloqueio é de telefones: vale só para o WhatsApp.
         !(c.platform === 'whatsapp' && blocked.has(phoneKey(c.participantUsername) ?? '-')) &&
         (!visible || (typeof c.id === 'string' && visible.has(c.id))),
@@ -47,7 +56,7 @@ export async function GET(req: Request) {
   // With an explicit accountId the caller already scoped the result; otherwise
   // apply the cookie-selected account set server-side.
   if (new URL(req.url).searchParams.has('accountId')) {
-    if (requested && !visible && blocked.size === 0) return passthrough(upstream);
+    if (requested && !visible && blocked.size === 0 && seesAllChannels(member)) return passthrough(upstream);
     const scoped = (await upstream.json()) as {
       data?: { id?: string; platform?: string; participantUsername?: string | null }[];
     };
@@ -74,7 +83,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
-  const denied = await guardSend();
+  const denied = await guardSend(req);
   if (denied) return denied;
   return proxy({ req, path: '/v1/inbox/conversations', method: 'POST', jsonBody: true });
 }

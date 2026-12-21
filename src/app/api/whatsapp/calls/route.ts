@@ -14,7 +14,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
-  const denied = await guardSend();
+  const denied = await guardSend(req);
   if (denied) return denied;
   return proxy({ req, path: PATH, method: 'POST', jsonBody: true });
 }

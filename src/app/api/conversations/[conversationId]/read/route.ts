@@ -6,7 +6,7 @@ type Ctx = { params: Promise<{ conversationId: string }> };
 export async function POST(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
   const { conversationId } = await ctx.params;
-  const denied = await guardConversation(conversationId, 'read');
+  const denied = await guardConversation(conversationId, 'read', req);
   if (denied) return denied;
   return proxy({
     req,

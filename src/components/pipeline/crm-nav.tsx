@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BarChart3, Inbox, KanbanSquare, LogOut, Plug, SlidersHorizontal, Users } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, Blocks, Funnel, Users } from 'lucide-react';
 import { AppMenu } from '@/components/app-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UsagePill } from '@/components/usage/usage-meter';
@@ -15,7 +15,7 @@ type Page = 'inbox' | 'pipeline' | 'results' | 'funnel' | 'team' | 'settings';
 const TITLES: Record<Page, string> = {
   inbox: 'Conversas',
   pipeline: 'Pipeline',
-  results: 'Resultados',
+  results: 'Dashboard',
   funnel: 'Configurar funil',
   team: 'Equipe',
   settings: 'Integrações',
@@ -35,25 +35,25 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
       <span className="text-sm text-muted-foreground md:hidden">{TITLES[active]}</span>
       <Button variant="ghost" size="sm" asChild className={cn(link('inbox'), 'hidden md:inline-flex')}>
         <Link href="/">
-          <Inbox /> Conversas
+          <MessagesSquare /> Conversas
         </Link>
       </Button>
       <Button variant="ghost" size="sm" asChild className={cn(link('pipeline'), 'hidden md:inline-flex')}>
         <Link href="/pipeline">
-          <KanbanSquare /> Pipeline
+          <SquareKanban /> Pipeline
         </Link>
       </Button>
       {(!me || canViewResults(me)) && (
         <Button variant="ghost" size="sm" asChild className={cn(link('results'), 'hidden md:inline-flex')}>
           <Link href="/resultados">
-            <BarChart3 /> Resultados
+            <LayoutDashboard /> Dashboard
           </Link>
         </Button>
       )}
       {me?.role === 'admin' && (
         <Button variant="ghost" size="sm" asChild className={cn(link('funnel'), 'hidden lg:inline-flex')}>
           <Link href="/settings/funil">
-            <SlidersHorizontal /> Funil
+            <Funnel /> Funil
           </Link>
         </Button>
       )}
@@ -66,7 +66,7 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
       )}
       <Button variant="ghost" size="sm" asChild className={cn(link('settings'), 'hidden lg:inline-flex')}>
         <Link href="/settings">
-          <Plug /> Integrações
+          <Blocks /> Integrações
         </Link>
       </Button>
       <div className="ml-auto flex items-center gap-1">

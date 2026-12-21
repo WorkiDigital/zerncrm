@@ -8,21 +8,21 @@ async function messagePath(ctx: Ctx): Promise<string> {
   return `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`;
 }
 
-async function denyUnlessSender(ctx: Ctx): Promise<Response | null> {
+async function denyUnlessSender(ctx: Ctx, req: Request): Promise<Response | null> {
   const { conversationId } = await ctx.params;
-  return guardConversation(conversationId, 'send');
+  return guardConversation(conversationId, 'send', req);
 }
 
 export async function PATCH(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
-  const denied = await denyUnlessSender(ctx);
+  const denied = await denyUnlessSender(ctx, req);
   if (denied) return denied;
   return proxy({ req, path: await messagePath(ctx), method: 'PATCH', jsonBody: true });
 }
 
 export async function DELETE(req: Request, ctx: Ctx) {
   if (!hasApiKey()) return missingKeyResponse();
-  const denied = await denyUnlessSender(ctx);
+  const denied = await denyUnlessSender(ctx, req);
   if (denied) return denied;
   return proxy({ req, path: await messagePath(ctx), method: 'DELETE', query: ['accountId'] });
 }

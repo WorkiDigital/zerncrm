@@ -9,6 +9,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CRM_PLATFORMS } from "@/lib/capabilities";
+import { canSeeChannel } from "@/lib/crm-access";
+import { useMe } from "@/hooks/useCrm";
 import { cn } from "@/lib/utils";
 import type { InboxFilters } from "@/hooks/useUrlFilters";
 import type { Tag } from "@/lib/crm-types";
@@ -40,9 +42,12 @@ export function FilterRow({
     value: InboxFilters[K],
   ) => void;
 }) {
+  // Só os canais que o admin liberou para esta pessoa (enquanto carrega, todos).
+  const me = useMe();
+  const channels = CRM_PLATFORMS.filter((p) => !me.data || canSeeChannel(me.data, p));
   // filters.platform is a plain string (URL-sourced); narrow before indexing labels.
   const platform: Platform | null = (
-    CRM_PLATFORMS as readonly string[]
+    channels as readonly string[]
   ).includes(filters.platform)
     ? (filters.platform as Platform)
     : null;
@@ -52,7 +57,7 @@ export function FilterRow({
 
   return (
     <div className="flex items-center gap-1.5">
-      {CRM_PLATFORMS.length > 1 && (
+      {channels.length > 1 && (
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="Filtrar por canal"
@@ -71,7 +76,7 @@ export function FilterRow({
               Todos os canais
               <ItemCheck active={!platform} />
             </DropdownMenuItem>
-            {CRM_PLATFORMS.map((p) => (
+            {channels.map((p) => (
               <DropdownMenuItem
                 key={p}
                 onSelect={() => setFilter("platform", p)}
