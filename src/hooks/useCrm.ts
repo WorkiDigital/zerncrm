@@ -17,6 +17,7 @@ import type {
   TeamInvite,
   TeamMember,
 } from '@/lib/crm-types';
+import type { Goal, GoalKind, GoalProgressData } from '@/lib/goals';
 import { instagramLeadRow } from '@/lib/instagram-lead';
 import { createClient } from '@/lib/supabase/client';
 import type { Conversation } from '@/lib/types';
@@ -33,6 +34,8 @@ export const crmKeys = {
   tags: ['crm', 'tags'] as const,
   leadTags: ['crm', 'lead-tags'] as const,
   metrics: (from: string, to: string, bucket: string) => ['crm', 'metrics', from, to, bucket] as const,
+  goals: (month: string) => ['crm', 'goals', month] as const,
+  goalProgress: (from: string, to: string) => ['crm', 'goal-progress', from, to] as const,
   notes: (leadId: string) => ['crm', 'notes', leadId] as const,
   events: (leadId: string) => ['crm', 'events', leadId] as const,
 };
@@ -641,5 +644,61 @@ export function useDeleteInvite() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: crmKeys.invites }),
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Não foi possível apagar'),
+  });
+}
+
+/** Metas do mês (empresa e por pessoa). Quem vê só os próprios leads recebe só a dele. */
+export function useGoals(month: string) {
+  return useQuery({
+    queryKey: crmKeys.goals(month),
+    staleTime: 60_000,
+    queryFn: async (): Promise<Goal[]> => {
+      const { data, error } = await createClient().from('crm_goals').select('id, month, kind, owner_id, target').eq('month', month);
+      fail(error);
+      return ((data ?? []) as Goal[]).map((g) => ({ ...g, target: Number(g.target) }));
+    },
+  });
+}
+
+/** O que já fechou no período e o que está em negociação, para comparar com a meta. */
+export function useGoalProgress(range: { from: string; to: string }) {
+  return useQuery({
+    queryKey: crmKeys.goalProgress(range.from, range.to),
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<GoalProgressData> => {
+      const { data, error } = await createClient().rpc('crm_goal_progress', {
+        p_from: range.from,
+        p_to: range.to,
+      });
+      fail(error);
+      return data as GoalProgressData;
+    },
+  });
+}
+
+export interface GoalChange {
+  kind: GoalKind;
+  ownerId: string | null;
+  /** Vazio ou zero apaga a meta. */
+  target: number | null;
+}
+
+/** Grava as metas do mês (só administrador; o banco recusa os demais). */
+export function useSaveGoals(month: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (changes: GoalChange[]): Promise<void> => {
+      const supabase = createClient();
+      for (const c of changes) {
+        const { error } = await supabase.rpc('crm_set_goal', {
+          p_month: month,
+          p_kind: c.kind,
+          p_owner: c.ownerId,
+          p_target: c.target,
+        });
+        fail(error);
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: crmKeys.goals(month) }),
   });
 }

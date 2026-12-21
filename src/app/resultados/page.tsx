@@ -7,6 +7,7 @@ import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { Empty, HBars, Columns, Panel, StatCard } from '@/components/results/charts';
+import { GoalCard } from '@/components/results/goal-card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UsagePanel } from '@/components/usage/usage-panel';
@@ -396,6 +397,8 @@ export default function ResultsPage() {
               ))}
             </div>
           </div>
+
+          <GoalCard />
 
           {metrics.isLoading ? (
             <div className="space-y-3">
