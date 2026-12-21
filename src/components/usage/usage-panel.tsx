@@ -186,7 +186,7 @@ export function UsagePanel() {
           className={cn(
             'rounded-lg border px-3 py-2 text-sm',
             level === 'warn'
-              ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+              ? 'border-orange-500/50 bg-orange-500/10 text-orange-800 dark:text-orange-300'
               : 'border-red-500/50 bg-red-500/10 text-red-800 dark:text-red-300',
           )}
         >

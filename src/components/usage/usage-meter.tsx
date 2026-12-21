@@ -7,14 +7,14 @@ import { cn } from '@/lib/utils';
 
 export const LEVEL_BAR: Record<UsageLevel, string> = {
   ok: 'bg-emerald-500',
-  warn: 'bg-amber-500',
+  warn: 'bg-orange-500',
   critical: 'bg-red-500',
   over: 'bg-red-600',
 };
 
 export const LEVEL_TEXT: Record<UsageLevel, string> = {
   ok: 'text-muted-foreground',
-  warn: 'text-amber-600 dark:text-amber-400',
+  warn: 'text-orange-600 dark:text-orange-400',
   critical: 'text-red-600 dark:text-red-400',
   over: 'text-red-600 dark:text-red-400',
 };

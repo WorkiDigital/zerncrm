@@ -15,7 +15,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#e75c3a",
+  themeColor: "#0f0e0c",
 };
 
 // Runs before first paint to avoid a light-theme flash for dark-mode users.

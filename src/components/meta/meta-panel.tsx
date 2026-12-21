@@ -76,7 +76,7 @@ function Health({ o, showWhatsApp }: { o: MetaOverview; showWhatsApp: boolean })
               className={cn(
                 'text-right font-medium tabular-nums',
                 r.tone === 'ok' && 'text-emerald-600 dark:text-emerald-400',
-                r.tone === 'warn' && 'text-amber-600 dark:text-amber-400',
+                r.tone === 'warn' && 'text-orange-600 dark:text-orange-400',
                 r.tone === 'bad' && 'text-red-600 dark:text-red-400',
               )}
             >
@@ -86,13 +86,13 @@ function Health({ o, showWhatsApp }: { o: MetaOverview; showWhatsApp: boolean })
         ))}
       </dl>
       {cov.level === 'low' && (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+        <p className="mt-2 text-xs text-orange-700 dark:text-orange-400">
           A Meta pede o Lead ID em pelo menos {MIN_COVERAGE_PCT}% dos leads. Abaixo disso a otimização por qualidade de lead pode
           não funcionar. Só entram leads cujo telefone aparece no formulário do anúncio.
         </p>
       )}
       {o.purchases_without_value > 0 && (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+        <p className="mt-2 text-xs text-orange-700 dark:text-orange-400">
           {o.purchases_without_value} compra(s) foram enviadas sem valor. Preencha o valor ao mover o lead para a etapa de compra.
         </p>
       )}
@@ -151,7 +151,7 @@ export function MetaPanel() {
   const status = !s.enabled
     ? { text: 'Desligado', cls: 'bg-muted text-muted-foreground' }
     : testing
-      ? { text: 'Ligado em modo de teste', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400' }
+      ? { text: 'Ligado em modo de teste', cls: 'bg-orange-500/15 text-orange-700 dark:text-orange-400' }
       : { text: 'Ligado: enviando de verdade', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' };
 
   const waOn = Boolean(s.whatsapp_enabled);
@@ -159,7 +159,7 @@ export function MetaPanel() {
   const waStatus = !waOn
     ? { text: 'WhatsApp desligado', cls: 'bg-muted text-muted-foreground' }
     : waTesting
-      ? { text: 'WhatsApp em modo de teste', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400' }
+      ? { text: 'WhatsApp em modo de teste', cls: 'bg-orange-500/15 text-orange-700 dark:text-orange-400' }
       : { text: 'WhatsApp enviando de verdade', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' };
 
   const openStages = stages.filter((st) => st.kind !== 'lost');

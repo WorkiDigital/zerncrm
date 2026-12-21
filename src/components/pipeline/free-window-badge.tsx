@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 const TONE: Record<WindowTone, string> = {
   green: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  amber: 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+  amber: 'border-orange-500/50 bg-orange-500/10 text-orange-700 dark:text-orange-400',
   muted: 'border-[var(--chat-border)] text-muted-foreground',
 };
 

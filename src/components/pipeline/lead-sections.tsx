@@ -85,7 +85,7 @@ export function Section({
 
 export const dueClass: Record<'overdue' | 'today' | 'later', string> = {
   overdue: 'text-destructive',
-  today: 'text-amber-600 dark:text-amber-400',
+  today: 'text-orange-600 dark:text-orange-400',
   later: 'text-muted-foreground',
 };
 
@@ -156,7 +156,7 @@ export function StageOwnerFields({
       <p
         className={cn(
           'text-xs text-muted-foreground',
-          stale === 'amber' && 'text-amber-600 dark:text-amber-400',
+          stale === 'amber' && 'text-orange-600 dark:text-orange-400',
           stale === 'red' && 'text-destructive',
         )}
       >
@@ -413,7 +413,7 @@ const META_STATUS: Record<LeadMetaEvent['status'], { label: string; tone: string
   sent: { label: 'Enviado', tone: 'text-emerald-600 dark:text-emerald-400' },
   pending: { label: 'Na fila', tone: 'text-muted-foreground' },
   failed: { label: 'Erro', tone: 'text-red-600 dark:text-red-400' },
-  expired: { label: 'Vencido', tone: 'text-amber-600 dark:text-amber-400' },
+  expired: { label: 'Vencido', tone: 'text-orange-600 dark:text-orange-400' },
   skipped: { label: 'Ignorado', tone: 'text-muted-foreground' },
 };
 
@@ -535,7 +535,7 @@ export function HistorySection({ lead, stages }: { lead: Lead; stages: PipelineS
     neutral: 'bg-muted-foreground/50',
     good: 'bg-green-500',
     bad: 'bg-red-500',
-    warn: 'bg-amber-500',
+    warn: 'bg-orange-500',
   };
 
   return (
