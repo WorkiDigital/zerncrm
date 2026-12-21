@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, ExternalLink, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildJourney, type JourneyTone } from '@/lib/lead-journey';
+import { dateFieldLabel, resolveDateType } from '@/lib/date-types';
 import { useLeadMetaEvents, type LeadMetaEvent } from '@/hooks/useMeta';
 import { EVENT_SHORT_LABEL } from '@/lib/meta-capi';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import {
   useAddNote,
+  useDateTypes,
   useDeleteNote,
   useLeadEvents,
   useLeadNotes,
@@ -25,14 +27,17 @@ import {
   formatBRL,
   formatDateTimePt,
   formatDueLabel,
+  fromLocalDate,
   fromLocalInput,
   parseBRL,
   stageAgeLabel,
   staleLevel,
+  toLocalDate,
   toLocalInput,
 } from '@/lib/crm-format';
 import { canViewResults, memberName } from '@/lib/crm-access';
 import type { Lead, PipelineStage } from '@/lib/crm-types';
+import type { DateType } from '@/lib/date-types';
 import { cn } from '@/lib/utils';
 
 export const selectClass =
@@ -137,12 +142,18 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
   const open = !stage || stage.kind === 'open';
 
   const [value, setValue] = useState(lead.deal_value !== null ? formatBRL(lead.deal_value) : '');
-  const [callAt, setCallAt] = useState(toLocalInput(lead.call_at));
+  const dateTypes = useDateTypes();
+  const types = dateTypes.data ?? [];
+  const dateType = resolveDateType(lead, types);
+  const dateOnly = dateType?.date_only ?? false;
+  const toInput = (iso: string | null) => (dateOnly ? toLocalDate(iso) : toLocalInput(iso));
+  const [callAt, setCallAt] = useState(toInput(lead.call_at));
   const [action, setAction] = useState(lead.next_action ?? '');
   const [actionAt, setActionAt] = useState(toLocalInput(lead.next_action_at));
 
   useEffect(() => setValue(lead.deal_value !== null ? formatBRL(lead.deal_value) : ''), [lead.deal_value]);
-  useEffect(() => setCallAt(toLocalInput(lead.call_at)), [lead.call_at]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setCallAt(toInput(lead.call_at)), [lead.call_at, dateOnly]);
   useEffect(() => setAction(lead.next_action ?? ''), [lead.next_action]);
   useEffect(() => setActionAt(toLocalInput(lead.next_action_at)), [lead.next_action_at]);
 
@@ -158,9 +169,24 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
   }
 
   function commitCall() {
-    const iso = fromLocalInput(callAt);
+    const iso = dateOnly ? fromLocalDate(callAt) : fromLocalInput(callAt);
     if (sameInstant(iso, lead.call_at)) return;
-    update.mutate({ id: lead.id, patch: { call_at: iso } });
+    // Grava também o tipo, para a escolha (mesmo a padrão) ficar salva junto com a data.
+    update.mutate({
+      id: lead.id,
+      patch: { call_at: iso, ...(dateType && !lead.date_type_id ? { date_type_id: dateType.id } : {}) },
+    });
+  }
+
+  function pickType(next: DateType) {
+    if (next.id === dateType?.id && lead.date_type_id === next.id) return;
+    // Trocar para "só o dia" mantém o mesmo dia (ao meio-dia); voltar para "dia e hora" mantém o instante.
+    const converted =
+      lead.call_at && next.date_only && !dateOnly ? fromLocalDate(toLocalDate(lead.call_at)) : lead.call_at;
+    update.mutate({
+      id: lead.id,
+      patch: { date_type_id: next.id, ...(converted !== lead.call_at ? { call_at: converted } : {}) },
+    });
   }
 
   const actionIso = fromLocalInput(actionAt);
@@ -187,22 +213,41 @@ export function DealSection({ lead, stage }: { lead: Lead; stage?: PipelineStage
 
         {open && (
           <>
-            <label className="block space-y-1.5 text-sm">
-              <span className="text-muted-foreground">Data e hora da call</span>
-              <Input
-                type="datetime-local"
-                value={callAt}
-                onChange={(e) => setCallAt(e.target.value)}
-                onBlur={commitCall}
-              />
-            </label>
+            <div className="space-y-1.5 text-sm">
+              {types.length > 1 && (
+                <div role="group" aria-label="O que é essa data" className="flex flex-wrap gap-1.5">
+                  {types.map((t) => (
+                    <Button
+                      key={t.id}
+                      type="button"
+                      size="sm"
+                      variant={t.id === dateType?.id ? 'default' : 'outline'}
+                      aria-pressed={t.id === dateType?.id}
+                      disabled={update.isPending}
+                      onClick={() => pickType(t)}
+                    >
+                      {t.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              <label className="block space-y-1.5">
+                <span className="text-muted-foreground">{dateFieldLabel(dateType)}</span>
+                <Input
+                  type={dateOnly ? 'date' : 'datetime-local'}
+                  value={callAt}
+                  onChange={(e) => setCallAt(e.target.value)}
+                  onBlur={commitCall}
+                />
+              </label>
+            </div>
 
             <div className="space-y-1.5 text-sm">
               <span className="text-muted-foreground">Próxima ação</span>
               <Input
                 value={action}
                 onChange={(e) => setAction(e.target.value)}
-                placeholder="Ex.: confirmar a call por WhatsApp"
+                placeholder="Ex.: confirmar presença"
                 maxLength={160}
               />
               <Input
@@ -399,6 +444,7 @@ export function NotesSection({ lead }: { lead: Lead }) {
 export function HistorySection({ lead, stages }: { lead: Lead; stages: PipelineStage[] }) {
   const { data: team = [] } = useTeam();
   const events = useLeadEvents(lead.id);
+  const dateTypes = useDateTypes();
   const items = useMemo(
     () =>
       buildJourney(
@@ -409,8 +455,10 @@ export function HistorySection({ lead, stages }: { lead: Lead; stages: PipelineS
           const m = team.find((x) => x.user_id === id);
           return m ? memberName(m) : 'Equipe';
         },
+        new Date(),
+        resolveDateType(lead, dateTypes.data ?? []),
       ),
-    [lead, events.data, stages, team],
+    [lead, events.data, stages, team, dateTypes.data],
   );
   const dot: Record<JourneyTone, string> = {
     neutral: 'bg-muted-foreground/50',

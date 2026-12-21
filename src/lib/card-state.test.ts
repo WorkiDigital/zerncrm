@@ -101,4 +101,33 @@ describe('cardAlert', () => {
       expect(cardAlert(l, true, NOW).text).toBe('Ligar · atrasada');
     });
   });
+
+  describe('tipo da data', () => {
+    const reuniao = { id: 't2', name: 'Reunião', date_only: false, position: 2 };
+    const evento = { id: 't3', name: 'Evento', date_only: true, position: 3 };
+
+    it('sem tipo, a data continua sendo "Call"', () => {
+      const l = lead({ call_at: new Date(NOW.getTime() + 2 * H).toISOString() });
+      expect(cardAlert(l, true, NOW).text).toMatch(/^Call hoje/);
+    });
+
+    it('usa o nome do tipo no compromisso e no atraso', () => {
+      const futura = lead({ call_at: new Date(NOW.getTime() + 2 * H).toISOString() });
+      expect(cardAlert(futura, true, NOW, reuniao).text).toMatch(/^Reunião hoje/);
+      const atrasada = lead({ call_at: new Date(NOW.getTime() - 2 * H).toISOString() });
+      const a = cardAlert(atrasada, true, NOW, reuniao);
+      expect(a.level).toBe('red');
+      expect(a.text).toMatch(/^Reunião hoje/);
+    });
+
+    it('data sem hora não mostra hora e só atrasa quando o dia passou', () => {
+      const hoje = lead({ call_at: new Date(NOW.getTime() - 3 * H).toISOString() });
+      const a = cardAlert(hoje, true, NOW, evento);
+      expect(a).toEqual({ level: null, text: 'Evento hoje', alert: false });
+      const ontem = lead({ call_at: new Date(NOW.getTime() - 30 * H).toISOString() });
+      const b = cardAlert(ontem, true, NOW, evento);
+      expect(b.level).toBe('red');
+      expect(b.text).toBe('Evento ontem');
+    });
+  });
 });

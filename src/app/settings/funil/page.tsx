@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { AutomationsPanel } from '@/components/funnel/automations-panel';
+import { DateTypesPanel } from '@/components/funnel/date-types-panel';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { selectClass } from '@/components/pipeline/lead-sections';
@@ -322,6 +323,7 @@ export default function FunnelSettingsPage() {
                 </Button>
               </div>
               <TagsAdmin />
+              <DateTypesPanel />
               <AutomationsPanel />
             </>
           )}

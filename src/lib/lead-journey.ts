@@ -1,6 +1,7 @@
 import { formatBRL } from './crm-format';
 import { formatDuration } from './crm-metrics';
 import type { Lead, LeadEvent, PipelineStage } from './crm-types';
+import type { DateType } from './date-types';
 
 export type JourneyTone = 'neutral' | 'good' | 'bad' | 'warn';
 
@@ -22,6 +23,7 @@ export function buildJourney(
   stages: PipelineStage[],
   who: (userId: string | null) => string,
   now: Date = new Date(),
+  dateType?: DateType,
 ): JourneyItem[] {
   const stage = (id: string | null) => stages.find((s) => s.id === id);
   const items: JourneyItem[] = [];
@@ -83,7 +85,7 @@ export function buildJourney(
     items.push({
       id: 'call',
       at: lead.call_at,
-      title: new Date(lead.call_at) > now ? 'Call marcada' : 'Call',
+      title: new Date(lead.call_at) > now ? `Agendado: ${dateType?.name ?? 'Call'}` : (dateType?.name ?? 'Call'),
       tone: 'neutral',
     });
   }

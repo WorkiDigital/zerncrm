@@ -18,6 +18,7 @@ import type {
   TeamMember,
 } from '@/lib/crm-types';
 import type { AutomationOrigin, LeadAutomation } from '@/lib/automations';
+import type { DateType } from '@/lib/date-types';
 import type { Goal, GoalKind, GoalProgressData } from '@/lib/goals';
 import { instagramLeadRow } from '@/lib/instagram-lead';
 import { createClient } from '@/lib/supabase/client';
@@ -33,6 +34,7 @@ export const crmKeys = {
   invites: ['crm', 'invites'] as const,
   me: ['crm', 'me'] as const,
   tags: ['crm', 'tags'] as const,
+  dateTypes: ['crm', 'date-types'] as const,
   leadTags: ['crm', 'lead-tags'] as const,
   metrics: (from: string, to: string, bucket: string) => ['crm', 'metrics', from, to, bucket] as const,
   automations: ['crm', 'automations'] as const,
@@ -217,6 +219,7 @@ export type LeadPatch = Partial<
     | 'deal_value'
     | 'closed_reason'
     | 'call_at'
+    | 'date_type_id'
     | 'next_action'
     | 'next_action_at'
   >
@@ -439,6 +442,66 @@ export function useTags() {
       return (data ?? []) as Tag[];
     },
   });
+}
+
+export function useDateTypes() {
+  return useQuery({
+    queryKey: crmKeys.dateTypes,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<DateType[]> => {
+      const { data, error } = await createClient()
+        .from('lead_date_types')
+        .select('id, name, date_only, position')
+        .order('position')
+        .order('created_at');
+      fail(error);
+      return (data ?? []) as DateType[];
+    },
+  });
+}
+
+/** Criar, renomear e apagar tipos de data (as regras do banco só deixam o administrador). */
+export function useDateTypeActions() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: crmKeys.dateTypes });
+  const onError = (err: unknown) => {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('violates foreign key')) {
+      toast.error('Esse tipo está em uso por algum lead. Mude o tipo desses leads antes de apagar.');
+    } else if (msg.includes('lead_date_types_name_ci_idx') || msg.includes('duplicate key')) {
+      toast.error('Já existe um tipo com esse nome.');
+    } else {
+      toast.error(msg || 'Não foi possível salvar o tipo de data');
+    }
+  };
+
+  const create = useMutation({
+    mutationFn: async (v: { name: string; dateOnly: boolean; position: number }) => {
+      const { error } = await createClient()
+        .from('lead_date_types')
+        .insert({ name: v.name.trim(), date_only: v.dateOnly, position: v.position });
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const update = useMutation({
+    mutationFn: async (v: { id: string; patch: Partial<Pick<DateType, 'name' | 'date_only'>> }) => {
+      const { error } = await createClient().from('lead_date_types').update(v.patch).eq('id', v.id);
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await createClient().from('lead_date_types').delete().eq('id', id);
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  return { create, update, remove };
 }
 
 function useLeadTagRows() {

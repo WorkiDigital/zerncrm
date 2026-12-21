@@ -1,5 +1,6 @@
 import { dueState, formatDueLabel } from '@/lib/crm-format';
 import type { Lead } from '@/lib/crm-types';
+import type { DateType } from '@/lib/date-types';
 import { formatTimeLeft, freeWindow } from '@/lib/free-window';
 import { describeRadar, radarState } from '@/lib/radar';
 
@@ -31,21 +32,28 @@ const NONE: CardAlert = { level: null, text: '', alert: false };
 
 /**
  * Resume o estado do cartão em UMA linha e UMA cor. Ordem: o mais urgente ganha
- * (espera crítica, ação ou call atrasada, janela grátis por fechar, espera em
+ * (espera crítica, ação ou data marcada atrasada, janela grátis por fechar, espera em
  * atenção, ação de hoje). Sem
  * alerta, mostra o próximo compromisso em cinza. Só vale para leads em andamento.
  */
-export function cardAlert(lead: Lead, open: boolean, now: Date = new Date()): CardAlert {
+export function cardAlert(
+  lead: Lead,
+  open: boolean,
+  now: Date = new Date(),
+  dateType?: DateType,
+): CardAlert {
   if (!open) return NONE;
+  const dateName = dateType?.name ?? 'Call';
+  const dateOnly = dateType?.date_only ?? false;
 
   const radar = describeRadar(radarState(lead, now));
   const action = lead.next_action ? dueState(lead.next_action_at, now) : null;
-  const call = lead.call_at ? dueState(lead.call_at, now) : null;
+  const call = lead.call_at ? dueState(lead.call_at, now, dateOnly) : null;
 
   if (radar?.tone === 'red') return { level: 'red', text: radar.text, alert: true };
   if (action === 'overdue') return { level: 'red', text: `${lead.next_action} · atrasada`, alert: true };
   if (call === 'overdue') {
-    return { level: 'red', text: `Call ${formatDueLabel(lead.call_at, now)}`, alert: true };
+    return { level: 'red', text: `${dateName} ${formatDueLabel(lead.call_at, now, dateOnly)}`, alert: true };
   }
   const freeAlert = windowAlert(lead, now);
   if (freeAlert) return { level: 'amber', text: freeAlert, alert: true };
@@ -55,7 +63,7 @@ export function cardAlert(lead: Lead, open: boolean, now: Date = new Date()): Ca
   }
 
   if (lead.call_at && call) {
-    return { level: null, text: `Call ${formatDueLabel(lead.call_at, now)}`, alert: false };
+    return { level: null, text: `${dateName} ${formatDueLabel(lead.call_at, now, dateOnly)}`, alert: false };
   }
   if (lead.next_action) {
     const when = lead.next_action_at ? ` · ${formatDueLabel(lead.next_action_at, now)}` : '';

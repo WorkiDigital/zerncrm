@@ -82,32 +82,40 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 /** "hoje 14:30", "amanhã 09:00", "ontem 10:00", "qui 14:30", "05/01 09:00". */
-export function formatDueLabel(iso: string | null | undefined, now: Date = new Date()): string {
+export function formatDueLabel(
+  iso: string | null | undefined,
+  now: Date = new Date(),
+  dateOnly = false,
+): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const off = dayOffset(d, now);
-  const time = hhmm(d);
-  if (off === 0) return `hoje ${time}`;
-  if (off === 1) return `amanhã ${time}`;
-  if (off === -1) return `ontem ${time}`;
+  const time = dateOnly ? '' : ` ${hhmm(d)}`;
+  if (off === 0) return `hoje${time}`;
+  if (off === 1) return `amanhã${time}`;
+  if (off === -1) return `ontem${time}`;
   if (off > 1 && off < 7) {
     const wd = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-    return `${wd} ${time}`;
+    return `${wd}${time}`;
   }
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${time}`;
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}${time}`;
 }
 
 /** atrasada (já passou), hoje (ainda hoje) ou depois. */
 export function dueState(
   iso: string | null | undefined,
   now: Date = new Date(),
+  dateOnly = false,
 ): 'overdue' | 'today' | 'later' | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
+  const off = dayOffset(d, now);
+  // Data sem hora (evento do dia 16): só atrasa quando o dia já passou.
+  if (dateOnly) return off < 0 ? 'overdue' : off === 0 ? 'today' : 'later';
   if (d.getTime() < now.getTime()) return 'overdue';
-  return dayOffset(d, now) === 0 ? 'today' : 'later';
+  return off === 0 ? 'today' : 'later';
 }
 
 /** ISO -> valor de <input type="datetime-local"> no fuso do navegador. */
@@ -122,5 +130,20 @@ export function toLocalInput(iso: string | null | undefined): string {
 export function fromLocalInput(value: string): string | null {
   if (!value) return null;
   const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** ISO -> valor de <input type="date"> no fuso do navegador. */
+export function toLocalDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Valor de <input type="date"> -> ISO ao meio-dia no fuso do navegador (nunca vira o dia anterior). */
+export function fromLocalDate(value: string): string | null {
+  if (!value) return null;
+  const d = new Date(`${value}T12:00`);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }

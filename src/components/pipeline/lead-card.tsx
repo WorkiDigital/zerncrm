@@ -1,9 +1,11 @@
 'use client';
 
 import { FileText } from 'lucide-react';
+import { useDateTypes } from '@/hooks/useCrm';
 import { cardAlert } from '@/lib/card-state';
 import { daysSince, formatBRL, stageAgeLabel, staleLevel, timeAgoPt } from '@/lib/crm-format';
 import type { Lead, StageKind, Tag } from '@/lib/crm-types';
+import { resolveDateType } from '@/lib/date-types';
 import { isFormCard } from '@/lib/form-leads';
 import { leadContact, leadName } from '@/lib/instagram-lead';
 import { pickFormHighlights } from '@/lib/lead-form';
@@ -56,7 +58,8 @@ export function LeadCard({
   const formOnly = isFormCard(lead.conversation_id);
   const days = daysSince(lead.stage_changed_at);
   const stale = open ? staleLevel(days) : null;
-  const alert = cardAlert(lead, open);
+  const dateTypes = useDateTypes();
+  const alert = cardAlert(lead, open, new Date(), resolveDateType(lead, dateTypes.data ?? []));
   const name = leadName(lead);
   const showMoneyHere = showValue && lead.deal_value !== null;
   const hover = [

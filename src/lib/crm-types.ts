@@ -50,6 +50,8 @@ export interface Lead {
   deal_value: number | null;
   closed_reason: string | null;
   call_at: string | null;
+  /** Tipo da data acima (Call, Reunião, Evento...); nulo = o primeiro tipo da lista. */
+  date_type_id: string | null;
   next_action: string | null;
   next_action_at: string | null;
   first_inbound_at: string | null;
