@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { forgetApproval, isRecentlyApproved, rememberApproved } from '@/lib/approval-cache';
 import { supabaseEnv } from '@/lib/supabase/env';
 
 // /api/webhooks: chamadas da Zernio, sem sessão; a rota confere a assinatura.
@@ -58,12 +59,19 @@ export async function middleware(request: NextRequest) {
     return redirectTo('/login', next === '/' ? '' : `?next=${encodeURIComponent(next)}`);
   }
 
-  const { data: member } = await supabase
-    .from('team_members')
-    .select('approved')
-    .eq('user_id', userId)
-    .maybeSingle();
-  const approved = member?.approved === true;
+  // Aprovado conferido há poucos segundos: não consulta o banco de novo (veja approval-cache.ts).
+  // Quem não está aprovado é sempre conferido no banco, para a aprovação nova valer na hora.
+  let approved = isRecentlyApproved(userId);
+  if (!approved) {
+    const { data: member } = await supabase
+      .from('team_members')
+      .select('approved')
+      .eq('user_id', userId)
+      .maybeSingle();
+    approved = member?.approved === true;
+    if (approved) rememberApproved(userId);
+    else forgetApproval(userId);
+  }
 
   if (path.startsWith('/auth/')) return response;
   if (path === '/login') return approved ? redirectTo('/') : redirectTo('/pending');

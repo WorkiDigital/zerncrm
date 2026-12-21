@@ -28,6 +28,7 @@ vi.mock('@supabase/ssr', () => ({
   }),
 }));
 
+import { APPROVAL_TTL_MS, forgetApproval } from '@/lib/approval-cache';
 import { middleware } from '@/middleware';
 
 const OLD_ENV = { ...process.env };
@@ -47,6 +48,8 @@ beforeEach(() => {
   state.userId = null;
   state.member = null;
   state.memberQueries = 0;
+  forgetApproval();
+  vi.useRealTimers();
 });
 
 describe('middleware: sem sessão', () => {
@@ -159,5 +162,55 @@ describe('middleware: configuração', () => {
     expect(api.status).toBe(500);
     expect(((await api.json()) as { code: string }).code).toBe('missing_supabase_env');
     expect((await call('/pipeline')).status).toBe(500);
+  });
+});
+
+describe('middleware: aprovação guardada por poucos segundos', () => {
+  beforeEach(() => {
+    state.userId = 'u1';
+    state.member = { approved: true };
+  });
+
+  it('a primeira requisição consulta a equipe e as seguintes não', async () => {
+    for (let i = 0; i < 5; i++) expect((await call('/api/conversations')).status).toBe(200);
+    expect(state.memberQueries).toBe(1);
+  });
+
+  it('passado o prazo, consulta de novo e vê a revogação', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+    expect((await call('/api/conversations')).status).toBe(200);
+    state.member = { approved: false };
+    // Dentro do prazo ainda passa (as rotas e o banco conferem de novo).
+    vi.setSystemTime(Date.now() + APPROVAL_TTL_MS - 1000);
+    expect((await call('/api/conversations')).status).toBe(200);
+    expect(state.memberQueries).toBe(1);
+    // Depois do prazo, o banco manda: 403.
+    vi.setSystemTime(Date.now() + 2000);
+    expect((await call('/api/conversations')).status).toBe(403);
+    expect(state.memberQueries).toBe(2);
+  });
+
+  it('quem não está aprovado é conferido toda vez, então a aprovação nova vale na hora', async () => {
+    state.member = { approved: false };
+    expect((await call('/api/conversations')).status).toBe(403);
+    expect((await call('/api/conversations')).status).toBe(403);
+    expect(state.memberQueries).toBe(2);
+    state.member = { approved: true };
+    expect((await call('/api/conversations')).status).toBe(200);
+  });
+
+  it('o prazo de uma pessoa não vale para outra', async () => {
+    expect((await call('/api/conversations')).status).toBe(200);
+    state.userId = 'u2';
+    state.member = { approved: false };
+    expect((await call('/api/conversations')).status).toBe(403);
+    expect(state.memberQueries).toBe(2);
+  });
+
+  it('sem sessão, a aprovação guardada de alguém não abre nada', async () => {
+    expect((await call('/api/conversations')).status).toBe(200);
+    state.userId = null;
+    expect((await call('/api/conversations')).status).toBe(401);
   });
 });
