@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { AutomationsPanel } from '@/components/funnel/automations-panel';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { selectClass } from '@/components/pipeline/lead-sections';
@@ -255,7 +256,7 @@ export default function FunnelSettingsPage() {
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-4 p-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">Configurar funil e etiquetas</h1>
+            <h1 className="text-xl font-semibold tracking-tight">Configurar funil, etiquetas e automações</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Renomeie etapas, troque as cores e mude a ordem. A mudança vale para o pipeline, os
               resultados e o painel do lead.
@@ -321,6 +322,7 @@ export default function FunnelSettingsPage() {
                 </Button>
               </div>
               <TagsAdmin />
+              <AutomationsPanel />
             </>
           )}
         </div>

@@ -17,6 +17,7 @@ import type {
   TeamInvite,
   TeamMember,
 } from '@/lib/crm-types';
+import type { AutomationOrigin, LeadAutomation } from '@/lib/automations';
 import type { Goal, GoalKind, GoalProgressData } from '@/lib/goals';
 import { instagramLeadRow } from '@/lib/instagram-lead';
 import { createClient } from '@/lib/supabase/client';
@@ -34,6 +35,7 @@ export const crmKeys = {
   tags: ['crm', 'tags'] as const,
   leadTags: ['crm', 'lead-tags'] as const,
   metrics: (from: string, to: string, bucket: string) => ['crm', 'metrics', from, to, bucket] as const,
+  automations: ['crm', 'automations'] as const,
   goals: (month: string) => ['crm', 'goals', month] as const,
   goalProgress: (from: string, to: string) => ['crm', 'goal-progress', from, to] as const,
   notes: (leadId: string) => ['crm', 'notes', leadId] as const,
@@ -719,4 +721,89 @@ export function useSaveGoals(month: string) {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: crmKeys.goals(month) }),
   });
+}
+
+/** Automações por origem (só administrador enxerga). */
+export function useAutomations(enabled = true) {
+  return useQuery({
+    queryKey: crmKeys.automations,
+    enabled,
+    staleTime: 30_000,
+    queryFn: async (): Promise<LeadAutomation[]> => {
+      const { data, error } = await createClient()
+        .from('lead_automations')
+        .select('id, name, origin, form_id, tag_ids, owner_id, enabled, created_at')
+        .order('created_at');
+      fail(error);
+      return (data ?? []) as LeadAutomation[];
+    },
+  });
+}
+
+export interface AutomationInput {
+  id: string | null;
+  name: string;
+  origin: AutomationOrigin;
+  formId: string | null;
+  tagIds: string[];
+  ownerId: string | null;
+}
+
+export function useAutomationActions() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: crmKeys.automations });
+  const onError = (err: unknown) =>
+    toast.error(err instanceof Error ? err.message : 'Não foi possível salvar a automação');
+
+  const save = useMutation({
+    mutationFn: async (v: AutomationInput) => {
+      const row = {
+        name: v.name.trim(),
+        origin: v.origin,
+        form_id: v.origin === 'form' ? v.formId : null,
+        tag_ids: v.tagIds,
+        owner_id: v.ownerId,
+        updated_at: new Date().toISOString(),
+      };
+      const q = createClient().from('lead_automations');
+      const { error } = v.id ? await q.update(row).eq('id', v.id) : await q.insert(row);
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const setEnabled = useMutation({
+    mutationFn: async (v: { id: string; enabled: boolean }) => {
+      const { error } = await createClient()
+        .from('lead_automations')
+        .update({ enabled: v.enabled, updated_at: new Date().toISOString() })
+        .eq('id', v.id);
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await createClient().from('lead_automations').delete().eq('id', id);
+      fail(error);
+    },
+    onSuccess: refresh,
+    onError,
+  });
+  /** Aplica a regra aos leads que já existem: etiquetas em todos os que casam, responsável só onde está vazio. */
+  const applyExisting = useMutation({
+    mutationFn: async (id: string): Promise<{ tags_added: number; owners_set: number }> => {
+      const { data, error } = await createClient().rpc('automation_apply_existing', { p_rule: id });
+      fail(error);
+      return data as { tags_added: number; owners_set: number };
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: crmKeys.leadTags }),
+        queryClient.invalidateQueries({ queryKey: crmKeys.leads }),
+      ]),
+    onError,
+  });
+  return { save, setEnabled, remove, applyExisting };
 }
