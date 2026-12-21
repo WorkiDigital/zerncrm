@@ -180,19 +180,55 @@ describe('rota nova não nasce sem proteção', () => {
     }
   });
 
-  it('a rota do MCP fica fora do login por cookie, mas exige token e só registra ferramentas de leitura', () => {
+  it('a rota do MCP fica fora do login por cookie, mas exige token, e cada ferramenta declara o que faz', () => {
     const mcp = files.find((f) => f.rel === 'mcp/route.ts');
     expect(mcp?.text).toContain('withMcpAuth(handler, verifyMcpToken');
     expect(mcp?.text).toMatch(/required:\s*true/);
+
+    // Lista fechada: ferramenta nova (ou que mudou de tipo) obriga a rever este teste.
     const server = readFileSync(join(process.cwd(), 'src/lib/mcp/server.ts'), 'utf8');
-    const tools = server.match(/server\.registerTool\(/g) ?? [];
-    const readOnly = server.match(/annotations: READ_ONLY/g) ?? [];
-    expect(tools.length).toBeGreaterThan(0);
-    expect(readOnly.length).toBe(tools.length);
-    // As ferramentas não importam o cliente da Zernio nem gravam no banco.
-    const impl = readFileSync(join(process.cwd(), 'src/lib/mcp/tools.ts'), 'utf8');
-    expect(impl).not.toMatch(/zernio/i);
-    expect(impl).not.toMatch(/\.(insert|update|upsert|delete)\(/);
+    const registered = [...server.matchAll(/server\.registerTool\(\s*'([a-z_]+)'[\s\S]*?annotations: ([A-Z_]+),/g)].map(
+      (m) => [m[1], m[2]] as const,
+    );
+    expect(Object.fromEntries(registered)).toEqual({
+      visao_geral: 'READ_ONLY',
+      buscar_leads: 'READ_ONLY',
+      ver_lead: 'READ_ONLY',
+      leads_que_precisam_de_atencao: 'READ_ONLY',
+      metas_do_mes: 'READ_ONLY',
+      resultados_do_periodo: 'READ_ONLY',
+      mover_lead: 'WRITE',
+      etiquetar_lead: 'WRITE',
+      configurar_pipeline: 'WRITE',
+      configurar_etapa: 'WRITE',
+      configurar_etiqueta: 'WRITE',
+      enviar_mensagem: 'SEND',
+    });
+    expect((server.match(/server\.registerTool\(/g) ?? []).length).toBe(registered.length);
+    // Quem altera ou envia não se declara "só leitura".
+    expect(server).toMatch(/const WRITE = \{ readOnlyHint: false, destructiveHint: true/);
+    expect(server).toMatch(/const SEND = \{ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true/);
+
+    // As ferramentas de leitura não importam o cliente da Zernio nem gravam no banco.
+    const read = readFileSync(join(process.cwd(), 'src/lib/mcp/tools.ts'), 'utf8');
+    expect(read).not.toMatch(/zernio/i);
+    expect(read).not.toMatch(/\.(insert|update|upsert|delete)\(/);
+
+    // As de alteração conferem a chave do painel antes de tudo, não falam com a Zernio e só apagam
+    // o vínculo etiqueta-lead (nada de excluir lead, etapa, pipeline ou etiqueta).
+    const write = readFileSync(join(process.cwd(), 'src/lib/mcp/write-tools.ts'), 'utf8');
+    expect(write).not.toMatch(/zernio/i);
+    const exported = [...write.matchAll(/export async function (\w+)\(ctx: McpContext[^)]*\) \{\n([^\n]*)\n/g)];
+    expect(exported.map((m) => m[1]).sort()).toEqual(['configurarEtapa', 'configurarEtiqueta', 'configurarPipeline', 'etiquetarLead', 'moverLead']);
+    for (const m of exported) expect(m[2].trim(), m[1]).toBe('await needWrite(ctx);');
+    const deletes = [...write.matchAll(/from\('(\w+)'\)\s*\.delete\(/g)].map((m) => m[1]);
+    expect(deletes).toEqual(['lead_tags']);
+
+    // O envio confere a própria chave e a permissão antes de chamar a Zernio.
+    const send = readFileSync(join(process.cwd(), 'src/lib/server/mcp-send.ts'), 'utf8');
+    const order = ['settings.allow_send', 'canSend(ctx.me)', 'loadLead(', 'canSeeChannel(', 'zernioFetch('].map((needle) => send.indexOf(needle, send.indexOf('export async function enviarMensagem')));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
   it('só o webhook fica fora do middleware, e ele confere a assinatura', () => {

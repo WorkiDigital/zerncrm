@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { MCP_NEVER } from '@/lib/mcp/catalog';
 import { createClient } from '@/lib/supabase/client';
 
 /**
@@ -18,6 +19,8 @@ interface Details {
   clientUri: string | null;
   redirectHost: string | null;
   email: string;
+  /** Chaves do painel agora (o administrador pode mudar depois). Nulo quando não deu para ler. */
+  switches: { enabled: boolean; allow_write: boolean; allow_send: boolean } | null;
 }
 
 function hostOf(url: string | null | undefined): string | null {
@@ -27,6 +30,12 @@ function hostOf(url: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** " Hoje: ligado/desligado." conforme as chaves do painel; vazio quando não deu para ler. */
+function switchNote(switches: Details['switches'], key: 'allow_write' | 'allow_send'): string {
+  if (!switches) return '';
+  return switches.enabled && switches[key] ? ' Hoje: ligado.' : ' Hoje: desligado.';
 }
 
 function ConsentCard() {
@@ -54,7 +63,13 @@ function ConsentCard() {
         window.location.assign(data.redirect_url);
         return;
       }
+      // Mostra o estado atual das chaves do assistente. Se não der para ler, o texto fica genérico.
+      const { data: row } = await createClient().from('mcp_settings').select('enabled, allow_write, allow_send').maybeSingle();
+      if (cancelled) return;
       setDetails({
+        switches: row
+          ? { enabled: row.enabled === true, allow_write: row.allow_write === true, allow_send: row.allow_send === true }
+          : null,
         clientName: data.client.name || 'Aplicativo sem nome',
         clientUri: data.client.uri || null,
         redirectHost: hostOf(data.redirect_uri),
@@ -123,15 +138,26 @@ function ConsentCard() {
             </dl>
 
             <div className="space-y-2 text-sm">
-              <p className="font-medium">O aplicativo vai poder:</p>
+              <p className="font-medium">Com o seu login, o aplicativo vai poder:</p>
               <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                 <li>Ler os leads, o pipeline, as metas e os resultados que você já vê no CRM.</li>
-                <li>Agir com o seu acesso: o que você não vê aqui, ele também não vê.</li>
+                <li>
+                  Mover leads de etapa, etiquetar e criar ou renomear pipelines, etapas e etiquetas, até onde o seu acesso
+                  permite.{switchNote(details.switches, 'allow_write')}
+                </li>
+                <li>
+                  Enviar mensagens aos leads pelo WhatsApp e pelo Instagram, se o administrador deixar ligado.
+                  {switchNote(details.switches, 'allow_send')}
+                </li>
               </ul>
               <p className="font-medium">Não vai poder:</p>
               <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                <li>Enviar mensagens, mover leads ou mudar qualquer dado.</li>
+                <li>{MCP_NEVER}</li>
               </ul>
+              <p className="text-xs text-muted-foreground">
+                O administrador liga e desliga essas permissões em Integrações, e a mudança vale também para aplicativos já
+                conectados.
+              </p>
             </div>
 
             <p className="text-xs text-muted-foreground">

@@ -9,6 +9,7 @@ import {
   SetupScreen,
 } from '@/components/error-screens';
 import { PlatformIcon } from '@/components/platform-icon';
+import { McpPanel } from '@/components/mcp/mcp-panel';
 import { FormsPanel } from '@/components/meta/forms-panel';
 import { MetaPanel } from '@/components/meta/meta-panel';
 import { PushPanel } from '@/components/push-panel';
@@ -130,7 +131,7 @@ export default function SettingsPage() {
       <div className="mx-auto max-w-2xl px-4 pb-12">
         <div className="pt-6">
           <h1 className="text-lg font-semibold tracking-tight">Integrações</h1>
-          <p className="text-sm text-muted-foreground">Conexões do CRM com o WhatsApp, o Direct do Instagram e a Zernio.</p>
+          <p className="text-sm text-muted-foreground">Conexões do CRM com o WhatsApp, o Direct do Instagram, a Zernio e o assistente de IA.</p>
         </div>
 
         <section className="mt-4">
@@ -210,6 +211,7 @@ export default function SettingsPage() {
         <PushPanel />
         <FormsPanel />
         <MetaPanel />
+        <McpPanel />
 
         <section className="mt-8">
           <h2 className="text-sm font-semibold">Tema</h2>

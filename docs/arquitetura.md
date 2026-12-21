@@ -44,13 +44,13 @@ API da Zernio  ->  WhatsApp oficial, Instagram, Meta (conversões e formulários
 | `usage/sync` | Preenche o livro-caixa de mensagens do mês |
 | `push/config`, `subscribe`, `unsubscribe`, `test` | Notificações neste aparelho |
 | `webhooks/zernio` | Recebe "mensagem recebida" da Zernio e dispara o push. Sem sessão: confere a assinatura |
-| `mcp` | Servidor MCP, só de leitura. Sem cookie de sessão: confere o token OAuth do Supabase Auth. Veja [`mcp.md`](mcp.md) |
+| `mcp` | Servidor MCP (consulta, alteração e envio de mensagem, conforme as chaves do painel). Sem cookie de sessão: confere o token OAuth do Supabase Auth. Veja [`mcp.md`](mcp.md) |
 
 As chamadas à Zernio têm tempo limite de 30 s até a resposta começar (120 s em envio de arquivo). Passado o prazo, a rota devolve 504 em JSON (`upstream_timeout`). As três sincronizações têm `maxDuration` de 120 s.
 
 ## Banco de dados
 
-Tudo está em `supabase/migrations/`, em 27 arquivos, para rodar em ordem.
+Tudo está em `supabase/migrations/`, em 30 arquivos, para rodar em ordem.
 
 | Tabela | Para quê |
 |---|---|
@@ -66,6 +66,7 @@ Tudo está em `supabase/migrations/`, em 27 arquivos, para rodar em ordem.
 | `message_ledger`, `usage_settings`, `usage_adjustments` | Consumo de mensagens (só metadados) |
 | `meta_settings`, `meta_events` | Configuração e fila dos eventos de conversão |
 | `push_subscriptions` | Aparelhos com notificação ligada |
+| `mcp_settings` | Chaves do assistente (MCP), em uma linha só: ligado, pode alterar dados, pode enviar mensagens. Leem os aprovados; só o administrador altera |
 
 Funções principais: `crm_metrics` (todos os números do Dashboard em um JSON), `crm_goal_progress` (realizado das metas), `usage_month` (consumo), `meta_overview` (saúde da Meta), `team_create_member` e `team_set_password` (só administrador), `automation_apply_existing`, `create_stage` e `reorder_stages`, e as três `push_webhook_*` usadas pelo webhook.
 

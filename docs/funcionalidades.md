@@ -101,6 +101,17 @@ Quem só preencheu o formulário do anúncio, sem conversar, vira um card em "No
 
 Limites: só mensagem recebida de WhatsApp gera aviso, e todos os aparelhos de quem vê o WhatsApp recebem tudo (sem filtro por responsável).
 
+## Assistente de IA (MCP) (Integrações, `/settings`)
+
+Conecta um assistente, como o Claude, ao CRM com o login de cada pessoa. O painel mostra:
+
+- O **endereço** para colar no aplicativo de IA e o passo a passo para conectar.
+- Três chaves, só do administrador: **Assistente ligado** (desligada, tudo para na hora, inclusive a consulta), **Pode alterar dados** (mover leads, etiquetar, criar e renomear pipelines, etapas e etiquetas) e **Pode enviar mensagens aos leads** (nasce desligada e pede confirmação para ligar).
+- A lista do que o assistente consulta, altera e envia, com o estado de cada grupo.
+- Os **aplicativos conectados** com o login da pessoa, com o botão Desconectar. Cada um vê só os seus.
+
+O assistente nunca exclui nada e nunca passa do que o login da pessoa permite. Detalhes em [`mcp.md`](mcp.md).
+
 ## Excluir leads e lista de bloqueio
 
 O administrador exclui leads na página **Contatos** (marque os contatos e use **Excluir**). Como a conversa continua existindo na Zernio, o telefone de cada lead excluído entra numa **lista de bloqueio**, que:

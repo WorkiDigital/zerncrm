@@ -1,8 +1,8 @@
 # Zerncrm: servidor MCP (conectar o CRM ao Claude e a outros assistentes)
 
-Atualizado em 21/12/2026. Primeira versão, **só de leitura**.
+Atualizado em 21/12/2026. Versão 1.1: consulta, alteração e envio de mensagem, com chaves no painel.
 
-O Zerncrm tem um servidor [MCP](https://modelcontextprotocol.io) embutido. Com ele, um assistente como o Claude consulta o CRM em nome de uma pessoa da equipe: busca leads, olha o pipeline, as metas e os resultados. A pessoa cola um endereço, entra com a conta do CRM e aprova. Não há chave para copiar nem nada para instalar.
+O Zerncrm tem um servidor [MCP](https://modelcontextprotocol.io) embutido. Com ele, um assistente como o Claude trabalha no CRM em nome de uma pessoa da equipe: busca leads, olha o pipeline, as metas e os resultados, move leads de etapa, etiqueta, cria pipelines, etapas e etiquetas e, se o administrador ligar, envia mensagens. A pessoa cola um endereço, entra com a conta do CRM e aprova. Não há chave para copiar nem nada para instalar.
 
 ## Endereço
 
@@ -10,9 +10,25 @@ O Zerncrm tem um servidor [MCP](https://modelcontextprotocol.io) embutido. Com e
 https://SEU-DOMINIO/api/mcp
 ```
 
-Transporte: Streamable HTTP. Login: OAuth 2.1, com o Supabase Auth do projeto como servidor de autorização.
+Transporte: Streamable HTTP. Login: OAuth 2.1, com o Supabase Auth do projeto como servidor de autorização. O endereço também aparece, com botão de copiar, em **Integrações → Assistente de IA (MCP)**.
 
-## O que o assistente consegue fazer
+## O painel (Integrações → Assistente de IA)
+
+| Chave | Nasce | O que faz |
+|---|---|---|
+| Assistente ligado | ligada | Desligada, nenhuma ferramenta responde, nem as de consulta. Vale na hora, para toda a equipe |
+| Pode alterar dados | ligada | Libera as ferramentas de alteração |
+| Pode enviar mensagens aos leads | **desligada** | Libera `enviar_mensagem`. Ligar pede confirmação |
+
+Só o administrador muda as chaves (regra do banco). Elas ficam na tabela `mcp_settings` e são conferidas **a cada chamada**, então valem também para aplicativos já conectados. Se o servidor não conseguir ler as chaves, nada responde.
+
+As chaves não dão poder a ninguém: só limitam o assistente, que continua preso ao que a pessoa logada pode fazer.
+
+O painel também lista os aplicativos que a pessoa conectou com o próprio login e deixa desconectar. Desconectar apaga as sessões daquele aplicativo no Supabase; um acesso já emitido ainda vale até vencer (em geral, até cerca de 1 hora). Para parar na hora, o administrador desliga o assistente.
+
+## Ferramentas
+
+### Consultar
 
 | Ferramenta | O que devolve |
 |---|---|
@@ -23,22 +39,49 @@ Transporte: Streamable HTTP. Login: OAuth 2.1, com o Supabase Auth do projeto co
 | `metas_do_mes` | Metas do mês com realizado, percentual, projeção e quanto precisa por dia |
 | `resultados_do_periodo` | Números do Dashboard para um período: leads, ganhos, conversão, funil, primeira resposta, campanhas, responsáveis e motivos de perda |
 
-Todas são marcadas como só leitura. **Nenhuma envia mensagem, move lead ou altera dado.** O código das ferramentas não importa o cliente da Zernio nem grava no banco, e um teste falha se isso mudar.
+### Alterar (chave "Pode alterar dados")
+
+| Ferramenta | O que faz | Quem pode |
+|---|---|---|
+| `mover_lead` | Move o lead para outra etapa, do mesmo pipeline ou de outro. Ganho e perda exigem motivo; no ganho pode levar o valor | Quem tem a permissão de mover leads |
+| `etiquetar_lead` | Adiciona e remove etiquetas de um lead. Só cria etiqueta nova quando pedido | Qualquer pessoa aprovada, nos leads que vê |
+| `configurar_etiqueta` | Cria etiqueta, renomeia ou troca a cor | Qualquer pessoa aprovada |
+| `configurar_pipeline` | Cria ou renomeia pipeline | Administrador |
+| `configurar_etapa` | Cria etapa, renomeia ou troca a cor | Administrador |
+
+### Enviar (chave "Pode enviar mensagens aos leads")
+
+| Ferramenta | O que faz | Quem pode |
+|---|---|---|
+| `enviar_mensagem` | Envia um texto ao lead, pela conversa que ele já tem no WhatsApp ou no Instagram | Quem tem a permissão de enviar mensagens e acesso ao canal |
+
+O destinatário é sempre um lead do CRM, pelo id: não existe campo para digitar número. Lead que só preencheu formulário não tem conversa e é recusado. Só texto, até 4.096 caracteres; template, mídia e mensagem interativa continuam só no CRM. Fora da janela de 24 horas do WhatsApp a Meta recusa texto livre, e a ferramenta devolve esse erro. Cada envio entra no livro-caixa de consumo, como os do CRM.
+
+### O que não existe
+
+Nenhuma ferramenta exclui lead, etapa, pipeline ou etiqueta, reordena etapas, muda responsável, equipe, metas, automações ou a integração da Meta. A única exclusão no código é o vínculo entre uma etiqueta e um lead.
+
+### O que o servidor diz ao assistente
+
+As ferramentas de consulta são marcadas como só leitura; as de alteração e a de envio, como alteração, e só a de envio como "sai do sistema". As instruções do servidor pedem que o assistente confirme com a pessoa o destinatário e o texto antes de enviar, e que confirme antes de marcar ganho ou perda. **Isso é orientação, não trava:** quem decide se o assistente pergunta antes é o aplicativo de IA. As travas de verdade são as chaves do painel e as permissões da pessoa.
 
 ## Permissões
 
-O assistente enxerga exatamente o que a pessoa enxerga no CRM, nem mais nem menos:
+O assistente faz exatamente o que a pessoa pode fazer no CRM, nem mais nem menos:
 
-- Cada consulta vai ao banco **com o token da própria pessoa**, então valem as regras de acesso por linha (RLS): quem vê só os próprios leads só recebe os dela, e quem não vê um canal não recebe os leads dele.
-- Quem não tem acesso ao Dashboard não recebe valores em R$, e as ferramentas de metas e de resultados recusam.
+- Cada consulta e cada gravação vai ao banco **com o token da própria pessoa**, então valem as regras de acesso por linha (RLS) e os gatilhos: quem vê só os próprios leads só mexe nos dela, quem não vê um canal não recebe os leads dele, quem não pode mover etapa é barrado pelo banco mesmo que o código deixasse passar.
+- Quem não tem acesso ao Dashboard não recebe valores em R$, não informa valor ao mover, e as ferramentas de metas e de resultados recusam.
 - Quem não foi aprovado na equipe não usa nenhuma ferramenta.
+- Depois de gravar, a ferramenta confere se alguma linha mudou. Se o banco não gravou, ela responde com erro em vez de fingir sucesso.
 - O servidor não usa a chave de serviço do Supabase.
+
+**Eventos da Meta:** mover um lead para uma etapa ligada a evento de conversão tem o mesmo efeito de mover pela tela: se o lead veio de anúncio, o evento sai na próxima sincronização do CRM. A ferramenta avisa quando a etapa é dessas.
 
 ## Como o login funciona
 
 1. O cliente chama `/api/mcp` sem token e recebe `401` com o endereço da descoberta (`/.well-known/oauth-protected-resource/api/mcp`).
 2. A descoberta aponta o Supabase Auth do projeto como emissor dos tokens.
-3. O cliente abre o login. A pessoa entra no Zerncrm (se já não estiver logada) e cai em `/oauth/consent`, que mostra qual aplicativo está pedindo acesso, para onde ela volta depois e o que o aplicativo poderá fazer. A tela exige login **e** aprovação na equipe.
+3. O cliente abre o login. A pessoa entra no Zerncrm (se já não estiver logada) e cai em `/oauth/consent`, que mostra qual aplicativo está pedindo acesso, para onde ela volta depois, o que o aplicativo poderá fazer e como as chaves estão hoje. A tela exige login **e** aprovação na equipe.
 4. Ao permitir, o cliente recebe um token e passa a mandá-lo em `Authorization: Bearer ...`.
 5. A rota confere o token (assinatura pelas chaves públicas do projeto, validade, emissor e papel `authenticated`) antes de qualquer ferramenta.
 
@@ -56,13 +99,14 @@ No painel do projeto, em **Authentication**:
 
 O recurso está em beta no Supabase e vale em todos os planos. Enquanto ele estiver desligado, a rota existe mas ninguém consegue entrar: toda chamada responde `401`.
 
-## Conectar no Claude
+## Conectar
 
-Na página de conectores: **Add → Custom → Web**, dê um nome (por exemplo "Zerncrm") e cole o endereço `https://SEU-DOMINIO/api/mcp`. No plano gratuito do Claude cabe um conector personalizado.
+No aplicativo de IA, adicione um conector personalizado (MCP remoto), dê um nome (por exemplo "Zerncrm") e cole o endereço `https://SEU-DOMINIO/api/mcp`. Depois de uma atualização do servidor, pode ser preciso desconectar e conectar de novo para o aplicativo enxergar as ferramentas novas.
 
 ## Cuidados
 
 - **Registro aberto de clientes:** com o registro dinâmico ligado, qualquer aplicativo pode pedir acesso. A proteção é a tela de consentimento: só permita se foi você quem pediu a conexão, e confira o aplicativo e o endereço de volta.
+- **Mensagem não volta:** com o envio ligado, um assistente mal orientado (ou enganado por um texto que leu) pode mandar mensagem a um cliente. Deixe a chave desligada quando não estiver usando.
 - **Dados pessoais:** as respostas trazem nome, telefone e notas dos leads. Elas vão para o assistente que a pessoa conectou.
 - **Revogar:** revogar a pessoa em Equipe corta o acesso dela também por aqui (as ferramentas conferem a aprovação a cada chamada).
 - A busca olha no máximo os 5.000 leads mais recentes.
@@ -70,13 +114,20 @@ Na página de conectores: **Add → Custom → Web**, dê um nome (por exemplo "
 ## Código e testes
 
 - `src/app/api/mcp/route.ts`: a rota.
-- `src/lib/mcp/server.ts`: registro das ferramentas e validação dos argumentos.
-- `src/lib/mcp/tools.ts`: as consultas.
+- `src/lib/mcp/server.ts`: registro das ferramentas, validação dos argumentos e a chave geral.
+- `src/lib/mcp/tools.ts`: as consultas (não grava nem fala com a Zernio).
+- `src/lib/mcp/write-tools.ts`: as alterações.
+- `src/lib/server/mcp-send.ts`: o envio de mensagem.
+- `src/lib/mcp/settings.ts`: leitura das chaves (na dúvida, tudo desligado).
+- `src/lib/mcp/catalog.ts`: a lista em linguagem simples que o painel mostra.
+- `src/components/mcp/mcp-panel.tsx` e `src/hooks/useMcp.ts`: o painel.
 - `src/lib/server/mcp-auth.ts`: verificação do token.
 - `src/app/.well-known/oauth-protected-resource/`: descoberta OAuth.
 - `src/app/oauth/consent/page.tsx`: tela de consentimento.
-- Testes: `mcp-tools.test.ts` (consultas e permissões), `mcp-route.test.ts` (a rota de verdade, com login e protocolo) e os casos de MCP em `middleware.test.ts` e `api-guards.test.ts`.
+- `supabase/migrations/20261221100000_mcp_settings.sql`: a tabela das chaves.
+- Testes: `mcp-tools.test.ts` (consultas e permissões), `mcp-write-tools.test.ts` (alterações, envio e chaves, com banco e Zernio de mentira), `mcp-route.test.ts` (a rota de verdade, com login e protocolo), `mcp-catalog.test.ts` (o painel bate com o servidor) e os casos de MCP em `middleware.test.ts` e `api-guards.test.ts`. Um teste falha se aparecer ferramenta nova sem revisão, se uma alteração não conferir a chave do painel ou se o envio chamar a Zernio antes das travas.
 
-## O que ainda não foi provado
+## O que foi provado e o que não foi
 
-A rota, o protocolo e a tela foram testados localmente com dados fictícios. **O login de ponta a ponta com o Supabase e a conexão a partir do Claude só se provam depois de ligar o servidor OAuth no painel.**
+- **Provado em produção:** o login de ponta a ponta com o Supabase e a consulta a partir do Claude (versão 1.0).
+- **Provado só com dados fictícios:** as ferramentas de alteração e de envio, as chaves e o painel. **Nenhuma mensagem real foi enviada em teste**, então a primeira mensagem de verdade pelo assistente é a prova que falta.
