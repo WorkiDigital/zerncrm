@@ -141,6 +141,36 @@ button,
   touch-action: manipulation;
 }
 
+/* Campos de data e hora no iPhone: o Safari dá a eles largura e altura próprias
+   (passam da borda do cartão e ficam mais altos que os outros campos). Em
+   @layer base, para qualquer classe de tamanho continuar valendo por cima. */
+@layer base {
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  input[type="month"] {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.25rem;
+    text-align: left;
+  }
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.25em;
+    margin: 0;
+  }
+  input[type="date"]::-webkit-datetime-edit,
+  input[type="datetime-local"]::-webkit-datetime-edit {
+    padding: 0;
+  }
+}
+
 /* Janelas e gavetas: rolar até o fim não arrasta a página de trás. */
 [role="dialog"],
 [role="alertdialog"] {
