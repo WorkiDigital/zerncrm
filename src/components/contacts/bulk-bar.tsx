@@ -1,6 +1,7 @@
 'use client';
 
-import { Tag as TagIcon, UserRound, X } from 'lucide-react';
+import { Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { TagDot } from '@/components/contacts/contact-filters';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,14 +12,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useBulkLeadActions } from '@/hooks/useCrm';
+import { useBulkLeadActions, useDeleteLeads } from '@/hooks/useCrm';
 import { memberName } from '@/lib/crm-access';
-import type { Tag, TeamMember } from '@/lib/crm-types';
+import type { Lead, Tag, TeamMember } from '@/lib/crm-types';
 import { toast } from 'sonner';
 
 /** Barra que aparece quando há contatos marcados: etiqueta e responsável de uma vez. */
 export function BulkBar({
   ids,
+  leads,
+  canDelete,
   totalFiltered,
   onSelectAllFiltered,
   onClear,
@@ -26,6 +29,10 @@ export function BulkBar({
   team,
 }: {
   ids: string[];
+  /** Os leads marcados (para o telefone entrar na lista de bloqueio ao excluir). */
+  leads: Pick<Lead, 'id' | 'phone'>[];
+  /** Só o administrador exclui (o banco também exige). */
+  canDelete: boolean;
   totalFiltered: number;
   onSelectAllFiltered: () => void;
   onClear: () => void;
@@ -33,7 +40,9 @@ export function BulkBar({
   team: TeamMember[];
 }) {
   const { tag, owner } = useBulkLeadActions();
-  const busy = tag.isPending || owner.isPending;
+  const del = useDeleteLeads();
+  const { ask, dialog } = useConfirm();
+  const busy = tag.isPending || owner.isPending || del.isPending;
   const n = ids.length;
   const plural = n === 1 ? '1 contato' : `${n} contatos`;
 
@@ -47,6 +56,27 @@ export function BulkBar({
       { leadIds: ids, ownerId },
       { onSuccess: () => toast.success(ownerId ? `${plural} agora com ${label}` : `${plural} sem responsável`) },
     );
+
+  async function remove() {
+    const withPhone = leads.filter((l) => l.phone).length;
+    const noPhone = leads.length - withPhone;
+    const ok = await ask({
+      title: n === 1 ? 'Excluir 1 contato?' : `Excluir ${n} contatos?`,
+      description:
+        'Apaga o lead com as notas, o histórico, as etiquetas e o registro de envios à Meta. Não dá para desfazer. ' +
+        'O telefone vai para a lista de bloqueio, então a sincronização não cria o card de novo; a conversa continua na Zernio, só escondida aqui.' +
+        (noPhone > 0 ? ` ${noPhone === 1 ? '1 contato não tem' : `${noPhone} contatos não têm`} telefone (Instagram) e não entra na lista de bloqueio.` : ''),
+      confirmLabel: 'Excluir',
+      destructive: true,
+    });
+    if (!ok) return;
+    del.mutate(leads, {
+      onSuccess: () => {
+        toast.success(n === 1 ? 'Contato excluído' : `${n} contatos excluídos`);
+        onClear();
+      },
+    });
+  }
 
   return (
     <div className="flex flex-none flex-wrap items-center gap-2 border-b border-[var(--chat-border)] bg-primary/5 px-4 py-2 text-sm">
@@ -96,10 +126,16 @@ export function BulkBar({
             <DropdownMenuItem onSelect={() => applyOwner(null, '')}>Sem responsável</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {canDelete && (
+          <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => void remove()} disabled={busy}>
+            <Trash2 /> Excluir
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={onClear} disabled={busy}>
           <X /> Limpar seleção
         </Button>
       </div>
+      {dialog}
     </div>
   );
 }

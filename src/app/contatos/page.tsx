@@ -206,6 +206,8 @@ export default function ContactsPage() {
       {selectedIds.length > 0 && (
         <BulkBar
           ids={selectedIds}
+          leads={filtered.filter((l) => selected.has(l.id))}
+          canDelete={me?.role === 'admin'}
           totalFiltered={filtered.length}
           onSelectAllFiltered={() => setSelected(new Set(filtered.map((l) => l.id)))}
           onClear={() => setSelected(new Set())}

@@ -21,6 +21,7 @@ import type { AutomationOrigin, LeadAutomation } from '@/lib/automations';
 import type { DateType } from '@/lib/date-types';
 import type { Goal, GoalKind, GoalProgressData } from '@/lib/goals';
 import { instagramLeadRow } from '@/lib/instagram-lead';
+import { phoneKey } from '@/lib/meta-capi';
 import { createClient } from '@/lib/supabase/client';
 import type { Conversation } from '@/lib/types';
 
@@ -655,6 +656,41 @@ export function useBulkLeadActions() {
     onError,
   });
   return { tag, owner };
+}
+
+/**
+ * Exclui leads (só administrador: o banco recusa a quem não for). Antes de apagar, põe o telefone de cada um
+ * na lista de bloqueio, senão a sincronização com a Zernio recriaria o card na próxima rodada.
+ * Apagar também leva as notas, o histórico, as etiquetas e os envios à Meta do lead; não dá para desfazer.
+ */
+export function useDeleteLeads() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (leads: Pick<Lead, 'id' | 'phone'>[]) => {
+      const supabase = createClient();
+      const keys = [...new Set(leads.map((l) => phoneKey(l.phone)).filter((k): k is string => !!k))];
+      if (keys.length > 0) {
+        const { error } = await supabase
+          .from('lead_blocklist')
+          .upsert(
+            keys.map((phone_key) => ({ phone_key, reason: 'Excluído pelo CRM' })),
+            { onConflict: 'phone_key', ignoreDuplicates: true },
+          );
+        fail(error);
+      }
+      const { error } = await inChunks(
+        leads.map((l) => l.id),
+        (ids) => supabase.from('leads').delete().in('id', ids),
+      );
+      fail(error);
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: crmKeys.leads }),
+        queryClient.invalidateQueries({ queryKey: crmKeys.leadTags }),
+      ]),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Não foi possível excluir os contatos'),
+  });
 }
 
 /** Convites ainda não usados (só administrador enxerga). */
