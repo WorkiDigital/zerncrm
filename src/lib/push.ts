@@ -64,6 +64,12 @@ function mediaBody(message: Record<string, unknown>): string {
   return MEDIA_LABEL[type] ?? (type ? '📎 Anexo' : 'Nova mensagem');
 }
 
+/** Telefone (só dígitos) de quem mandou a mensagem, ou '' se o aviso não trouxer. */
+export function senderPhone(event: unknown): string {
+  const sender = obj(obj(obj(event).message).sender);
+  return (str(sender.id) || str(sender.username)).replace(/\D/g, '');
+}
+
 /** Endereço da conversa no CRM (`/?conversation=<conta>:<conversa>`). Sem conta conhecida, abre o início. */
 export function conversationUrl(accountId: string, conversationId: string): string {
   if (!ID_24.test(accountId) || !conversationId) return '/';

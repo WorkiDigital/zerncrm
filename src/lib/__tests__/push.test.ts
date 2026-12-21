@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { buildPushPayload, conversationUrl, senderTitle, truncate, verifyZernioSignature } from '../push';
+import { buildPushPayload, conversationUrl, senderPhone, senderTitle, truncate, verifyZernioSignature } from '../push';
 
 const ACC = '6ae8d0a16a08e5078f3f7ee0';
 const CONV = '6b27266b911b1dc64e4b8172';
@@ -85,3 +85,12 @@ describe('helpers', () => {
     expect(senderTitle({ username: 'maria' })).toBe('maria');
   });
 });
+
+describe('senderPhone', () => {
+  it('lê o telefone do remetente, só dígitos', () => {
+    expect(senderPhone({ message: { sender: { id: '5585992494552' } } })).toBe('5585992494552');
+    expect(senderPhone({ message: { sender: { username: '+55 85 99249-4552' } } })).toBe('5585992494552');
+    expect(senderPhone({})).toBe('');
+  });
+});
+

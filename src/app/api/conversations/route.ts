@@ -1,5 +1,8 @@
 import { CRM_PLATFORMS } from '@/lib/capabilities';
 import { guardSend, visibleConversationIds } from '@/lib/server/access';
+import { readBlocklist } from '@/lib/server/form-leads';
+import { phoneKey } from '@/lib/meta-capi';
+import { createClient } from '@/lib/supabase/server';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import {
   forwardQuery,
@@ -28,14 +31,20 @@ export async function GET(req: Request) {
   // Quem só vê os próprios leads recebe apenas as conversas desses leads.
   const visible = await visibleConversationIds();
   if (visible instanceof Response) return visible;
-  const onlyVisible = <T extends { id?: string }>(rows: T[]): T[] =>
-    visible ? rows.filter((c) => typeof c.id === 'string' && visible.has(c.id)) : rows;
+  // Telefones excluídos de propósito (lista de bloqueio) não aparecem na lista.
+  const blocked = await readBlocklist(await createClient());
+  const onlyVisible = <T extends { id?: string; participantUsername?: string }>(rows: T[]): T[] =>
+    rows.filter(
+      (c) =>
+        !blocked.has(phoneKey(c.participantUsername) ?? '-') &&
+        (!visible || (typeof c.id === 'string' && visible.has(c.id))),
+    );
 
   // With an explicit accountId the caller already scoped the result; otherwise
   // apply the cookie-selected account set server-side.
   if (new URL(req.url).searchParams.has('accountId')) {
-    if (!visible) return passthrough(upstream);
-    const scoped = (await upstream.json()) as { data?: { id?: string }[] };
+    if (!visible && blocked.size === 0) return passthrough(upstream);
+    const scoped = (await upstream.json()) as { data?: { id?: string; participantUsername?: string }[] };
     return jsonWithUpstreamHeaders({ ...scoped, data: onlyVisible(scoped.data ?? []) }, upstream);
   }
 
@@ -47,7 +56,9 @@ export async function GET(req: Request) {
   });
   const selected = new Set(selectedAccountIds);
 
-  const body = (await upstream.json()) as { data?: { id?: string; accountId?: string }[] };
+  const body = (await upstream.json()) as {
+    data?: { id?: string; accountId?: string; participantUsername?: string }[];
+  };
   const data = onlyVisible(
     (body.data ?? []).filter((c) => typeof c.accountId === 'string' && selected.has(c.accountId)),
   );
