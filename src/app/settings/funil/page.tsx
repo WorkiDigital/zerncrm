@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { selectClass } from '@/components/pipeline/lead-sections';
 import { Button } from '@/components/ui/button';
@@ -324,6 +325,7 @@ export default function FunnelSettingsPage() {
           )}
         </div>
       </main>
+      <MobileTabBar />
     </div>
   );
 }

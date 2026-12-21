@@ -1,0 +1,65 @@
+import { dueState, formatDueLabel } from '@/lib/crm-format';
+import type { Lead } from '@/lib/crm-types';
+import { formatTimeLeft, freeWindow } from '@/lib/free-window';
+import { describeRadar, radarState } from '@/lib/radar';
+
+/** A janela grátis só vira alerta no cartão quando falta pouco para responder. */
+export const WINDOW_REPLY_ALERT_MS = 6 * 3_600_000;
+
+/** Texto da linha de alerta quando a janela grátis da Meta está por fechar ou por abrir. */
+function windowAlert(lead: Lead, now: Date): string | null {
+  const w = freeWindow(lead, now);
+  if (w.kind === 'open' && w.closingSoon) return `Janela grátis fecha em ${formatTimeLeft(w.msLeft)}`;
+  if (w.kind === 'awaiting_reply' && w.msLeft <= WINDOW_REPLY_ALERT_MS) {
+    return `Janela grátis: responda em ${formatTimeLeft(w.msLeft)}`;
+  }
+  return null;
+}
+
+export type CardLevel = 'amber' | 'red' | null;
+
+export interface CardAlert {
+  /** Cor da faixa lateral do cartão: nenhuma, atenção ou crítico. */
+  level: CardLevel;
+  /** A única linha de estado do cartão (vazia quando não há nada a dizer). */
+  text: string;
+  /** True quando a linha é um alerta; falso para o próximo compromisso, em cinza. */
+  alert: boolean;
+}
+
+const NONE: CardAlert = { level: null, text: '', alert: false };
+
+/**
+ * Resume o estado do cartão em UMA linha e UMA cor. Ordem: o mais urgente ganha
+ * (espera crítica, ação ou call atrasada, janela grátis por fechar, espera em
+ * atenção, ação de hoje). Sem
+ * alerta, mostra o próximo compromisso em cinza. Só vale para leads em andamento.
+ */
+export function cardAlert(lead: Lead, open: boolean, now: Date = new Date()): CardAlert {
+  if (!open) return NONE;
+
+  const radar = describeRadar(radarState(lead, now));
+  const action = lead.next_action ? dueState(lead.next_action_at, now) : null;
+  const call = lead.call_at ? dueState(lead.call_at, now) : null;
+
+  if (radar?.tone === 'red') return { level: 'red', text: radar.text, alert: true };
+  if (action === 'overdue') return { level: 'red', text: `${lead.next_action} · atrasada`, alert: true };
+  if (call === 'overdue') {
+    return { level: 'red', text: `Call ${formatDueLabel(lead.call_at, now)}`, alert: true };
+  }
+  const freeAlert = windowAlert(lead, now);
+  if (freeAlert) return { level: 'amber', text: freeAlert, alert: true };
+  if (radar) return { level: 'amber', text: radar.text, alert: true };
+  if (action === 'today') {
+    return { level: 'amber', text: `${lead.next_action} · ${formatDueLabel(lead.next_action_at, now)}`, alert: true };
+  }
+
+  if (lead.call_at && call) {
+    return { level: null, text: `Call ${formatDueLabel(lead.call_at, now)}`, alert: false };
+  }
+  if (lead.next_action) {
+    const when = lead.next_action_at ? ` · ${formatDueLabel(lead.next_action_at, now)}` : '';
+    return { level: null, text: `${lead.next_action}${when}`, alert: false };
+  }
+  return NONE;
+}

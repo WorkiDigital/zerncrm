@@ -14,7 +14,6 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppMenu } from '@/components/app-menu';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -357,10 +356,6 @@ export function ConversationListPane({
               onSoundChange={handleSoundChange}
             />
           )}
-          {/* Em telas médias e grandes o menu fica na barra do topo da página. */}
-          <div className="md:hidden">
-            <AppMenu />
-          </div>
           <Tooltip>
             <TooltipTrigger asChild>
               <span

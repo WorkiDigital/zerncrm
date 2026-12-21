@@ -1,31 +1,33 @@
 'use client';
 
-import { CalendarClock, FileText, Megaphone, Phone } from 'lucide-react';
-import {
-  daysSince,
-  dueState,
-  formatBRL,
-  formatDueLabel,
-  stageAgeLabel,
-  staleLevel,
-  timeAgoPt,
-} from '@/lib/crm-format';
+import { FileText } from 'lucide-react';
+import { cardAlert } from '@/lib/card-state';
+import { daysSince, formatBRL, stageAgeLabel, staleLevel, timeAgoPt } from '@/lib/crm-format';
 import type { Lead, StageKind, Tag } from '@/lib/crm-types';
 import { isFormCard } from '@/lib/form-leads';
 import { formatPhonePretty } from '@/lib/format';
 import { pickFormHighlights } from '@/lib/lead-form';
-import { FreeWindowBadge } from '@/components/pipeline/free-window-badge';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
-import { RadarBadge } from '@/components/pipeline/radar-badge';
-import { TagChip } from '@/components/pipeline/lead-tags';
 import { cn } from '@/lib/utils';
 
+const STRIPE = {
+  red: 'bg-destructive',
+  amber: 'bg-amber-500',
+} as const;
+
+/**
+ * Cartão do pipeline: uma faixa lateral com UMA cor de estado e UMA linha de alerta.
+ * Mostra a etiqueta principal pelo nome (+N das outras); a janela grátis aparece na
+ * linha de alerta só quando está por fechar. Campanha e o resto ficam no painel do
+ * lead (e no texto do `title`).
+ */
 export function LeadCard({
   lead,
   stageKind,
   ownerName,
   tags = [],
   dragging,
+  compact = false,
   canDrag = true,
   showValue = true,
   onOpen,
@@ -37,6 +39,8 @@ export function LeadCard({
   ownerName?: string;
   tags?: Tag[];
   dragging: boolean;
+  /** Densidade compacta: uma linha por lead. */
+  compact?: boolean;
   /** Sem permissão de mover, o cartão não arrasta. */
   canDrag?: boolean;
   /** Sem permissão de ver valores, o R$ some do cartão. */
@@ -47,17 +51,33 @@ export function LeadCard({
 }) {
   const h = pickFormHighlights(lead.form_answers);
   const subtitle = [h.formation, h.city].filter(Boolean).join(' · ');
+  const identity = subtitle || (lead.phone ? formatPhonePretty(lead.phone) : '');
   const open = stageKind === 'open';
   const formOnly = isFormCard(lead.conversation_id);
   const days = daysSince(lead.stage_changed_at);
   const stale = open ? staleLevel(days) : null;
-  const actionState = open ? dueState(lead.next_action_at) : null;
+  const alert = cardAlert(lead, open);
+  const name = lead.name || formatPhonePretty(lead.phone ?? '') || 'Sem nome';
+  const showMoneyHere = showValue && lead.deal_value !== null;
+  const hover = [
+    tags.length > 0 ? `Etiquetas: ${tags.map((t) => t.name).join(', ')}` : '',
+    lead.source.campaignName ? `Campanha: ${lead.source.campaignName}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const age = days <= 0 ? 'hoje' : stageAgeLabel(days);
+  const ageClass = cn(
+    'flex-none text-[11px] tabular-nums text-muted-foreground',
+    stale === 'amber' && 'font-medium text-amber-600 dark:text-amber-400',
+    stale === 'red' && 'font-medium text-destructive',
+  );
 
   return (
     <div
       role="button"
       tabIndex={0}
       draggable={canDrag}
+      title={hover || undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -72,105 +92,86 @@ export function LeadCard({
       }}
       onDragEnd={onDragEnd}
       className={cn(
-        'cursor-pointer space-y-1.5 rounded-lg border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 text-left shadow-xs outline-none transition hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'relative cursor-pointer overflow-hidden rounded-lg border border-[var(--chat-border)] bg-[var(--chat-surface)] pr-3 pl-3.5 text-left shadow-xs outline-none transition hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        compact ? 'py-1.5' : 'py-2.5',
         dragging && 'opacity-40',
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <LeadAvatar lead={lead} className="size-7" />
-          <p className="truncate text-sm font-medium">{lead.name || formatPhonePretty(lead.phone ?? '') || 'Sem nome'}</p>
-        </div>
-        <span className="flex-none text-xs text-muted-foreground">{timeAgoPt(lead.last_message_at ?? (formOnly ? lead.created_at : null))}</span>
-      </div>
-      {lead.phone && (
-        <p className="truncate text-xs text-muted-foreground">{formatPhonePretty(lead.phone)}</p>
-      )}
-      {subtitle && <p className="truncate text-xs">{subtitle}</p>}
-      {tags.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {tags.slice(0, 3).map((t) => (
-            <TagChip key={t.id} tag={t} />
-          ))}
-          {tags.length > 3 && (
-            <span className="rounded-full px-1.5 py-0.5 text-xs text-muted-foreground">+{tags.length - 3}</span>
+      <span
+        aria-hidden
+        data-testid="faixa-do-cartao"
+        className={cn('absolute inset-y-0 left-0 w-0.5', alert.level ? STRIPE[alert.level] : 'bg-transparent')}
+      />
+
+      {compact ? (
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">{name}</p>
+          {showMoneyHere && (
+            <span className="flex-none text-xs font-medium tabular-nums">{formatBRL(lead.deal_value!)}</span>
           )}
+          {open && <span className={ageClass} title="Tempo na etapa">{age}</span>}
         </div>
-      )}
-      {h.revenue && (
-        <p className="truncate text-xs text-muted-foreground">Faturamento: {h.revenue}</p>
-      )}
-      {lead.source.campaignName && (
-        <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-          <Megaphone className="size-3 flex-none" />
-          <span className="truncate">{lead.source.campaignName}</span>
-        </p>
-      )}
-      {formOnly && (
-        <p
-          title="O lead preencheu o formulário e ainda não escreveu no WhatsApp."
-          className="flex items-center gap-1 truncate text-xs text-muted-foreground"
-        >
-          <FileText className="size-3 flex-none" />
-          <span className="truncate">Só formulário · sem conversa</span>
-        </p>
-      )}
-      {open && (
-        <div className="flex flex-wrap gap-1">
-          <RadarBadge lead={lead} />
-          <FreeWindowBadge lead={lead} />
-        </div>
-      )}
-      {showValue && lead.deal_value !== null && (
-        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-          {formatBRL(lead.deal_value)}
-        </p>
-      )}
-      {open && lead.call_at && (
-        <p className="flex items-center gap-1 truncate text-xs">
-          <Phone className="size-3 flex-none text-muted-foreground" />
-          <span className={cn(dueState(lead.call_at) === 'overdue' && 'text-destructive')}>
-            Call {formatDueLabel(lead.call_at)}
-          </span>
-        </p>
-      )}
-      {open && lead.next_action && (
-        <p
-          className={cn(
-            'flex items-center gap-1 truncate text-xs',
-            actionState === 'overdue' && 'text-destructive',
-            actionState === 'today' && 'text-amber-600 dark:text-amber-400',
-            (actionState === 'later' || actionState === null) && 'text-muted-foreground',
+      ) : (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <LeadAvatar lead={lead} className="size-7" />
+              <p className="truncate text-sm font-medium">{name}</p>
+            </div>
+            <span className="flex-none text-xs text-muted-foreground">
+              {timeAgoPt(lead.last_message_at ?? (formOnly ? lead.created_at : null))}
+            </span>
+          </div>
+
+          {identity && <p className="truncate text-xs text-muted-foreground">{identity}</p>}
+
+          {showMoneyHere && (
+            <p className="text-sm font-medium tabular-nums">{formatBRL(lead.deal_value!)}</p>
           )}
-          title={lead.next_action}
-        >
-          <CalendarClock className="size-3 flex-none" />
-          <span className="truncate">
-            {lead.next_action}
-            {lead.next_action_at ? ` · ${formatDueLabel(lead.next_action_at)}` : ''}
-          </span>
-        </p>
+
+          {open && alert.text && (
+            <p
+              className={cn(
+                'truncate text-xs',
+                alert.level === 'red' && 'font-medium text-destructive',
+                alert.level === 'amber' && 'font-medium text-amber-700 dark:text-amber-400',
+                !alert.level && 'text-muted-foreground',
+              )}
+            >
+              {alert.text}
+            </p>
+          )}
+          {!open && lead.closed_reason && (
+            <p className="truncate text-xs text-muted-foreground" title={lead.closed_reason}>
+              Motivo: {lead.closed_reason}
+            </p>
+          )}
+
+          <div className="flex min-h-4 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              {ownerName && <span className="truncate">{ownerName}</span>}
+              {tags.length > 0 && (
+                <span
+                  className="flex min-w-0 max-w-[55%] flex-none items-center gap-1"
+                  aria-label={`Etiquetas: ${tags.map((t) => t.name).join(', ')}`}
+                >
+                  <span className="size-2 flex-none rounded-full" style={{ background: tags[0].color }} />
+                  <span className="truncate">{tags[0].name}</span>
+                  {tags.length > 1 && <span className="flex-none tabular-nums">+{tags.length - 1}</span>}
+                </span>
+              )}
+              {formOnly && (
+                <FileText
+                  className="size-3 flex-none"
+                  aria-label="Só formulário, sem conversa"
+                  role="img"
+                />
+              )}
+            </div>
+            {open && <span className={ageClass} title="Tempo na etapa">{age}</span>}
+          </div>
+        </div>
       )}
-      {!open && lead.closed_reason && (
-        <p className="truncate text-xs text-muted-foreground" title={lead.closed_reason}>
-          Motivo: {lead.closed_reason}
-        </p>
-      )}
-      <div className="flex items-center justify-between gap-2">
-        {ownerName ? <p className="truncate text-xs text-muted-foreground">{ownerName}</p> : <span />}
-        {open && (
-          <span
-            className={cn(
-              'flex-none text-[11px] text-muted-foreground',
-              stale === 'amber' && 'font-medium text-amber-600 dark:text-amber-400',
-              stale === 'red' && 'font-medium text-destructive',
-            )}
-            title="Tempo na etapa"
-          >
-            {days <= 0 ? 'na etapa hoje' : `${stageAgeLabel(days)} na etapa`}
-          </span>
-        )}
-      </div>
     </div>
   );
 }

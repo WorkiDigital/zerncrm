@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
 import { Empty, HBars, Columns, Panel, StatCard } from '@/components/results/charts';
@@ -424,6 +425,7 @@ export default function ResultsPage() {
           <UsagePanel />
         </div>
       </main>
+      <MobileTabBar />
     </div>
   );
 }

@@ -13,7 +13,9 @@ import {
   StageOwnerFields,
 } from '@/components/pipeline/lead-sections';
 import { LeadAvatar } from '@/components/pipeline/lead-avatar';
+import { StageBar } from '@/components/pipeline/stage-bar';
 import { TagsSection } from '@/components/pipeline/lead-tags';
+import { daysSince } from '@/lib/crm-format';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -80,7 +82,15 @@ function PanelBody({
         </div>
       </DialogHeader>
 
-      <div className="space-y-5">
+      <div className="min-w-0 space-y-5">
+        {stage?.kind === 'open' && (
+          <StageBar
+            stages={stages}
+            currentId={lead.stage_id}
+            days={daysSince(lead.stage_changed_at)}
+            onMove={(stageId) => requestMove(lead, stageId)}
+          />
+        )}
         <StageOwnerFields lead={lead} stages={stages} onMoveStage={requestMove} />
 
         {formOnly && (

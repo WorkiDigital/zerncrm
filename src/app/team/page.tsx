@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { redirect } from 'next/navigation';
+import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { InviteForm } from '@/components/team/invite-form';
 import { MemberEditor } from '@/components/team/member-editor';
@@ -168,6 +169,7 @@ export default function TeamPage() {
           </>
         )}
       </main>
+      <MobileTabBar />
     </div>
   );
 }

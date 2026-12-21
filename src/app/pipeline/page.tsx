@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Rows3, StretchHorizontal } from 'lucide-react';
+import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { FilterBar } from '@/components/pipeline/filter-bar';
 import { LeadCard } from '@/components/pipeline/lead-card';
@@ -33,6 +34,24 @@ export default function PipelinePage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<string | null>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    try {
+      setCompact(localStorage.getItem('zerncrm.compact') === '1');
+    } catch {
+      /* sem armazenamento: fica no padrão confortável */
+    }
+  }, []);
+  function toggleCompact() {
+    setCompact((c) => {
+      try {
+        localStorage.setItem('zerncrm.compact', c ? '0' : '1');
+      } catch {
+        /* só não lembra da escolha */
+      }
+      return !c;
+    });
+  }
 
   // O Radar depende da hora: reavalia a cada minuto sem precisar de mensagem nova.
   const [now, setNow] = useState(() => new Date());
@@ -76,6 +95,16 @@ export default function PipelinePage() {
         <Button
           variant="ghost"
           size="icon"
+          aria-label={compact ? 'Mostrar cartões completos' : 'Mostrar cartões compactos'}
+          aria-pressed={compact}
+          title={compact ? 'Cartões completos' : 'Cartões compactos'}
+          onClick={toggleCompact}
+        >
+          {compact ? <Rows3 className="size-4" /> : <StretchHorizontal className="size-4" />}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label="Atualizar leads"
           disabled={syncing}
           onClick={() => void sync()}
@@ -103,7 +132,7 @@ export default function PipelinePage() {
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
+      <div className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto p-4 md:snap-none">
         {stages.isLoading || leads.isLoading
           ? Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-64 w-72 flex-none" />)
           : (stages.data ?? []).map((stage) => {
@@ -122,7 +151,7 @@ export default function PipelinePage() {
                     dropOn(stage.id);
                   }}
                   className={cn(
-                    'flex w-72 flex-none flex-col xl:w-auto xl:max-w-[26rem] xl:min-w-72 xl:flex-1 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-hover)]/60',
+                    'flex w-[85vw] max-w-80 flex-none snap-center flex-col md:w-72 md:max-w-none md:snap-align-none xl:w-auto xl:max-w-[26rem] xl:min-w-72 xl:flex-1 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-hover)]/60',
                     overStage === stage.id && 'border-primary bg-accent',
                   )}
                 >
@@ -152,6 +181,7 @@ export default function PipelinePage() {
                         ownerName={ownerName(lead.owner_id)}
                         tags={tagsByLead.get(lead.id)}
                         dragging={draggingId === lead.id}
+                        compact={compact}
                         canDrag={canMove(me)}
                         showValue={showMoney}
                         onOpen={() => setOpenId(lead.id)}
@@ -175,6 +205,7 @@ export default function PipelinePage() {
 
       <LeadPanel lead={openLead} stages={stages.data ?? []} onClose={() => setOpenId(null)} />
       {stageDialog}
+      <MobileTabBar />
     </div>
   );
 }

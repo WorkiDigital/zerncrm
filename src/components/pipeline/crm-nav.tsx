@@ -78,8 +78,8 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
             <LogOut className="size-4" />
           </Button>
         </form>
-        {/* No computador largo tudo já está na barra; o menu fica para telas menores. */}
-        <div className="lg:hidden">
+        {/* No computador largo tudo já está na barra; entre md e lg fica o menu. Abaixo de md vale a barra inferior. */}
+        <div className="hidden md:block lg:hidden">
           <AppMenu />
         </div>
       </div>

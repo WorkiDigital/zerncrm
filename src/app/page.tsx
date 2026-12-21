@@ -11,6 +11,7 @@ import {
   SetupScreen,
 } from '@/components/error-screens';
 import { NewMessageDialog } from '@/components/new-message-dialog';
+import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { LeadPanelButton, LeadSidePanel } from '@/components/thread/lead-side-panel';
 import { ThreadPane } from '@/components/thread/thread-pane';
@@ -149,6 +150,7 @@ export default function Home() {
           setFilter('conversation', `${conversation.accountId}:${conversation.id}`);
         }}
       />
+      {!(hydrated ? selected : null) && <MobileTabBar />}
     </div>
   );
 }
