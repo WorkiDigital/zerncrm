@@ -25,6 +25,7 @@ import { searchMessageIds } from '@/lib/search';
 import { countryCodeFromE164, isBicBlocked } from '@/lib/whatsapp/calling';
 import { cn } from '@/lib/utils';
 import type { Account, Conversation, Message, Selection } from '@/lib/types';
+import { EagleBackdrop } from './eagle-backdrop';
 import { MessageList, type MessageListApi } from './message-list';
 import { ThreadHeader } from './thread-header';
 import { ThreadSearch } from './thread-search';
@@ -275,7 +276,7 @@ export function ThreadPane({
     return (
       <main
         className={cn(
-          'relative h-full flex-1 flex-col items-center justify-center gap-3 bg-[var(--chat-canvas)]',
+          'relative h-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-[var(--chat-canvas)]',
           // Without a selection the list owns the mobile viewport; with a
           // selection but no resolved conversation yet, stay visible.
           selected ? 'flex' : 'hidden md:flex',
@@ -300,8 +301,9 @@ export function ThreadPane({
           </>
         ) : (
           <>
-            <MessageSquare className="size-8 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">Selecione uma conversa</p>
+            <EagleBackdrop />
+            <MessageSquare className="relative size-8 text-muted-foreground/60" />
+            <p className="relative text-sm text-muted-foreground">Selecione uma conversa</p>
           </>
         )}
       </main>
