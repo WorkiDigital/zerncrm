@@ -182,7 +182,7 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
             style={{ left: `${progress * 100}%` }}
           />
         </div>
-        <div className="mt-0.5 text-[11px] tabular-nums text-foreground/55">
+        <div className="mt-0.5 text-xs tabular-nums text-foreground/70">
           {formatClock(playing || time > 0 ? time : duration)}
         </div>
       </div>
@@ -192,7 +192,7 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
           type="button"
           onClick={cycleRate}
           aria-label={`Velocidade ${rate}x`}
-          className="shrink-0 rounded-full bg-foreground/10 px-2 py-1 text-[11px] font-semibold tabular-nums text-foreground/70 hover:bg-foreground/15"
+          className="shrink-0 rounded-full bg-foreground/10 px-2 py-1 text-xs font-semibold tabular-nums text-foreground/70 hover:bg-foreground/15"
         >
           {rate}x
         </button>
@@ -258,7 +258,7 @@ function DocumentCard({ att, href }: { att: Attachment; href: string }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 break-words text-sm leading-snug">{att.name || 'Documento'}</span>
-        <span className="mt-0.5 block text-[11px] text-foreground/55">{label}</span>
+        <span className="mt-0.5 block text-xs text-foreground/70">{label}</span>
       </span>
       <span
         className="flex size-8 shrink-0 items-center justify-center rounded-full border border-foreground/25 text-foreground/60"

@@ -84,7 +84,7 @@ export function TemplateFields({ composer }: { composer: TemplateComposer }) {
       {/* Live preview: the actual template body with variables substituted. */}
       {selected && (
         <div className="rounded-md border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3">
-          <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Prévia da mensagem</p>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">Prévia da mensagem</p>
           <p className="text-sm whitespace-pre-wrap">{previewBody || '(corpo do template vazio)'}</p>
         </div>
       )}

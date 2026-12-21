@@ -20,7 +20,7 @@ export function RadarBadge({ lead, className }: { lead: Lead; className?: string
     <span
       title={label.title}
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] leading-none',
+        'inline-flex max-w-full items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs leading-none',
         TONE[label.tone],
         className,
       )}
@@ -76,7 +76,7 @@ export function RadarStrip({
             {c.label}
             <span
               className={cn(
-                'rounded-full px-1.5 py-px text-[11px] leading-none tabular-nums',
+                'rounded-full px-1.5 py-px text-xs leading-none tabular-nums',
                 n > 0 && c.value === 'late' ? 'bg-destructive/15 text-destructive' : 'bg-muted text-foreground',
               )}
             >

@@ -20,7 +20,7 @@ export function FreeWindowBadge({ lead, className }: { lead: Lead; className?: s
     <span
       title={label.title}
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] leading-none',
+        'inline-flex max-w-full items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs leading-none',
         TONE[label.tone],
         className,
       )}

@@ -90,7 +90,7 @@ export function ConversationRow({
           {isVerifiedType(conversation.participantVerifiedType) && (
             <XVerifiedBadge type={conversation.participantVerifiedType} />
           )}
-          <span className="ml-auto flex-none text-[11px] text-muted-foreground/70">
+          <span className="ml-auto flex-none text-xs text-muted-foreground">
             {formatRelativeTime(conversation.updatedTime)}
           </span>
         </div>
@@ -108,16 +108,16 @@ export function ConversationRow({
         {tags.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
             {tags.slice(0, 3).map((t) => (
-              <TagChip key={t.id} tag={t} className="py-0 text-[10px]" />
+              <TagChip key={t.id} tag={t} className="py-0 text-xs" />
             ))}
-            {tags.length > 3 && <span className="text-[10px] text-muted-foreground">+{tags.length - 3}</span>}
+            {tags.length > 3 && <span className="text-xs text-muted-foreground">+{tags.length - 3}</span>}
           </div>
         )}
         {(contactId || viaAccount) && (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             {contactId && <span className="min-w-0 truncate">{contactId}</span>}
             {viaAccount && (
-              <span className="max-w-44 flex-none truncate rounded-full bg-muted px-1.5 py-px text-[10px]">
+              <span className="max-w-44 flex-none truncate rounded-full bg-muted px-1.5 py-px text-xs">
                 via {viaAccount}
               </span>
             )}

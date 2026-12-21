@@ -77,7 +77,7 @@ export function UsagePill({ className }: { className?: string }) {
       title="Mensagens enviadas no mês contra o limite grátis da Zernio"
       className={cn('flex h-9 w-36 flex-col justify-center gap-1.5 rounded-md px-2 hover:bg-accent', className)}
     >
-      <span className="flex items-baseline justify-between gap-2 text-[11px] leading-none">
+      <span className="flex items-baseline justify-between gap-2 text-xs leading-none">
         <span className="text-muted-foreground">Enviadas</span>
         <span className={cn('font-medium tabular-nums', LEVEL_TEXT[s.level])}>
           {formatCount(s.total)}/{formatCount(s.usage.settings.monthly_allowance)}

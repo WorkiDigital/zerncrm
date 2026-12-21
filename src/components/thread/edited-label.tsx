@@ -26,7 +26,7 @@ function HistoryEntry({
 }) {
   return (
     <div className={`border-l-2 pl-2 ${highlight ? 'border-primary' : 'border-border'}`}>
-      <div className="mb-0.5 text-[10px] text-muted-foreground">{label}</div>
+      <div className="mb-0.5 text-xs text-muted-foreground">{label}</div>
       <div className="whitespace-pre-wrap break-words text-foreground">
         {text || <span className="italic text-muted-foreground">(vazio)</span>}
       </div>

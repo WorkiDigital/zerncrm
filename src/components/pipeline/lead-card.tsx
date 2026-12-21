@@ -70,7 +70,7 @@ export function LeadCard({
     .join('\n');
   const age = days <= 0 ? 'hoje' : stageAgeLabel(days);
   const ageClass = cn(
-    'flex-none text-[11px] tabular-nums text-muted-foreground',
+    'flex-none text-xs tabular-nums text-muted-foreground',
     stale === 'amber' && 'font-medium text-amber-600 dark:text-amber-400',
     stale === 'red' && 'font-medium text-destructive',
   );

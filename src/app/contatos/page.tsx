@@ -74,7 +74,7 @@ function TagChips({ tags, max }: { tags: Tag[] | undefined; max: number }) {
       {tags.slice(0, max).map((t) => (
         <span
           key={t.id}
-          className="max-w-28 truncate rounded-full border px-2 py-0.5 text-[11px] leading-4"
+          className="max-w-28 truncate rounded-full border px-2 py-0.5 text-xs leading-4"
           style={{ borderColor: t.color, color: t.color }}
           title={t.name}
         >
@@ -82,7 +82,7 @@ function TagChips({ tags, max }: { tags: Tag[] | undefined; max: number }) {
         </span>
       ))}
       {extra > 0 && (
-        <span className="text-[11px] text-muted-foreground" title={tags.slice(max).map((t) => t.name).join(', ')}>
+        <span className="text-xs text-muted-foreground" title={tags.slice(max).map((t) => t.name).join(', ')}>
           +{extra}
         </span>
       )}

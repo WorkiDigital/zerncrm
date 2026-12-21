@@ -15,7 +15,7 @@ import { useMe } from '@/hooks/useCrm';
 import { canViewResults } from '@/lib/crm-access';
 import { cn } from '@/lib/utils';
 
-const TAB = 'relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] outline-none focus-visible:bg-accent';
+const TAB = 'relative flex flex-1 flex-col items-center gap-0.5 py-2 text-xs outline-none focus-visible:bg-accent';
 
 /** Barra de abas do celular: as três telas de uso diário e "Mais" para o resto. */
 export function MobileTabBar({ className }: { className?: string }) {

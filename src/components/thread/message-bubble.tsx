@@ -329,7 +329,7 @@ export function MessageBubble({
                 {inlineMeta && (
                   <div
                     className={cn(
-                      'absolute bottom-0 right-0 flex items-center gap-1 text-[11px] leading-none',
+                      'absolute bottom-0 right-0 flex items-center gap-1 text-xs leading-none',
                       metaColor,
                     )}
                   >
@@ -391,7 +391,7 @@ export function MessageBubble({
             {!inlineMeta && (
               <div
                 className={cn(
-                  'flex items-center justify-end gap-1 text-[11px] leading-none',
+                  'flex items-center justify-end gap-1 text-xs leading-none',
                   metaColor,
                   photoOnly
                     ? 'pointer-events-none absolute bottom-2 right-2.5 rounded-full bg-black/45 px-1.5 py-1'

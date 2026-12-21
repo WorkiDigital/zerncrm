@@ -198,7 +198,7 @@ export default function PipelinePage() {
                     </span>
                   </header>
                   {stageMetaSummary(stage) && (
-                    <p className="-mt-1.5 px-3 pb-2 text-[11px] text-muted-foreground" title="Eventos que esta etapa envia à Meta">
+                    <p className="-mt-1.5 px-3 pb-2 text-xs text-muted-foreground" title="Eventos que esta etapa envia à Meta">
                       Meta · {stageMetaSummary(stage)}
                     </p>
                   )}
