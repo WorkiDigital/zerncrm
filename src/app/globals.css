@@ -226,3 +226,85 @@ button,
   right: -8px;
   clip-path: polygon(0 0, 100% 0, 0 100%);
 }
+
+
+/* Inbox-only design tokens: the CRM's other screens retain their existing theme.
+   Warm neutrals + restrained gold, with green reserved for conversation status. */
+.crm-inbox {
+  --chat-canvas: #f6f5f1;
+  --chat-surface: #fff;
+  --chat-border: #e6e8e1;
+  --chat-hover: #f4f5f0;
+  --chat-input: #f5f6f2;
+  --inbox-selected: #f5efdf;
+  --inbox-selected-border: #e6d8b8;
+  --inbox-gold: #b2924d;
+  --inbox-unread: #227b54;
+  --inbox-action-bg: #282a25;
+  --inbox-action-fg: #fff;
+  --wa-bg: #f6f5f1;
+  --wa-in: #fff;
+  --wa-out: #e4f0e6;
+  --wa-meta: #607061;
+  --wa-chip: #fff;
+  --wa-chip-fg: #687067;
+}
+.dark .crm-inbox {
+  --chat-canvas: #171a17;
+  --chat-surface: #202420;
+  --chat-border: #343b34;
+  --chat-hover: #2a302a;
+  --chat-input: #272c27;
+  --inbox-selected: #373124;
+  --inbox-selected-border: #50452d;
+  --inbox-gold: #c5a565;
+  --inbox-unread: #227b54;
+  --inbox-action-bg: #c5a565;
+  --inbox-action-fg: #242823;
+  --wa-bg: #171a17;
+  --wa-in: #252c25;
+  --wa-out: #254433;
+  --wa-meta: #aab8aa;
+  --wa-chip: #252c25;
+  --wa-chip-fg: #aab8aa;
+}
+
+/* Brand tokens are applied once at the root. The palette is orthogonal to
+   light/dark mode; semantic unread/connection/danger colors stay unchanged. */
+:root, .dark {
+  --primary: var(--brand-primary, #856829);
+  --primary-foreground: var(--brand-primary-fg, #fff);
+  --ring: var(--primary);
+  --accent: var(--brand-selected, #f4ecda);
+  --accent-foreground: var(--primary);
+}
+.dark {
+  --primary: var(--brand-primary, #c5a565);
+  --primary-foreground: var(--brand-primary-fg, #111);
+  --accent: var(--brand-selected, #373124);
+}
+.crm-inbox, .dark .crm-inbox, .crm-settings, .dark .crm-settings {
+  --inbox-gold: var(--brand-mark, #b2924d);
+  --inbox-selected: var(--brand-selected, #f4ecda);
+  --inbox-selected-border: var(--brand-selected-border, #e6d8b8);
+  --inbox-action-bg: var(--brand-action, #282a25);
+  --inbox-action-fg: var(--brand-action-fg, #fff);
+}
+.crm-settings {
+  --chat-canvas: #f6f5f1;
+  --chat-surface: #fff;
+  --chat-border: #e2e3dc;
+  --chat-input: #f5f6f2;
+  --chat-hover: #f4f5f0;
+}
+.dark .crm-settings, .dark .crm-inbox {
+  --chat-canvas: #171a17;
+  --chat-surface: #202420;
+  --chat-border: #343b34;
+  --chat-input: #272c27;
+  --chat-hover: #2a302a;
+  --inbox-selected: var(--brand-selected, #373124);
+  --inbox-selected-border: var(--brand-selected-border, #50452d);
+  --inbox-action-bg: var(--brand-action, #c5a565);
+  --inbox-action-fg: var(--brand-action-fg, #111);
+}

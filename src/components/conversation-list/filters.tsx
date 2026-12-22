@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, UserRound, UsersRound } from "lucide-react";
 import { PLATFORM_LABELS, PlatformIcon } from "@/components/platform-icon";
 import {
   DropdownMenu,
@@ -24,7 +24,7 @@ const SORT_OPTIONS: { value: InboxFilters["sort"]; label: string; short: string 
 ];
 
 const PILL_CLASS =
-  "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full border border-[var(--chat-border)] px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground data-[state=open]:bg-[var(--chat-hover)] data-[state=open]:text-foreground";
+  "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-[var(--chat-border)] bg-[var(--chat-surface)] px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-hover)] hover:text-foreground data-[state=open]:bg-[var(--chat-hover)] data-[state=open]:text-foreground";
 
 function ItemCheck({ active }: { active: boolean }) {
   return <Check className={cn("ml-auto size-3.5", !active && "opacity-0")} />;
@@ -110,7 +110,7 @@ export function FilterRow({
             className={cn(PILL_CLASS, selectedAccount && "text-foreground")}
           >
             <span className="truncate">
-              {selectedAccount ? accountLabel(selectedAccount) : "WhatsApp: todas as contas"}
+              {selectedAccount ? accountLabel(selectedAccount) : "Todas as contas"}
             </span>
             <ChevronDown className="size-3 flex-none opacity-60" />
           </DropdownMenuTrigger>
@@ -173,6 +173,73 @@ export function FilterRow({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+    </div>
+  );
+}
+
+/** Status and conversation-kind are independent from channel/account and each other. */
+export function InboxViewFilters({
+  filters,
+  setFilter,
+  unread,
+  meId,
+}: {
+  filters: InboxFilters;
+  setFilter: <K extends keyof InboxFilters>(key: K, value: InboxFilters[K]) => void;
+  unread: number;
+  meId?: string;
+}) {
+  const views: { value: InboxFilters['view']; label: string }[] = [
+    { value: 'all', label: 'Todas' },
+    { value: 'unread', label: 'Não lidas' },
+    { value: 'mine', label: 'Minhas' },
+    { value: 'unassigned', label: 'Sem responsável' },
+  ];
+  const kinds: { value: InboxFilters['kind']; label: string; icon?: typeof UserRound }[] = [
+    { value: 'all', label: 'Todos' },
+    { value: 'individual', label: 'Individuais', icon: UserRound },
+    { value: 'group', label: 'Grupos', icon: UsersRound },
+  ];
+  const tabClass = 'min-w-0 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+  return (
+    <div className="space-y-2.5">
+      <div role="group" aria-label="Filtrar por situação" className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--chat-input)] p-1">
+        {views.map((v) => (
+          <button
+            key={v.value}
+            type="button"
+            aria-pressed={filters.view === v.value}
+            disabled={v.value === 'mine' && !meId}
+            onClick={() => setFilter('view', v.value)}
+            className={cn(tabClass, filters.view === v.value && 'bg-[var(--chat-surface)] text-foreground shadow-xs')}
+          >
+            {v.label}
+            {v.value === 'unread' && unread > 0 && (
+              <span title="Conversas não lidas entre as carregadas" className="ml-1 rounded bg-[var(--inbox-selected)] px-1 py-0.5 text-[10px] text-primary">{unread}</span>
+            )}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Tipo</span>
+        <div role="group" aria-label="Tipo de conversa" className="flex min-w-0 flex-1 gap-0.5 rounded-lg border border-[var(--chat-border)] p-0.5">
+          {kinds.map((k) => {
+            const Icon = k.icon;
+            return (
+              <button
+                key={k.value}
+                type="button"
+                aria-pressed={filters.kind === k.value}
+                onClick={() => setFilter('kind', k.value)}
+                className={cn(tabClass, 'flex flex-1 items-center justify-center gap-1 px-1.5', filters.kind === k.value && 'bg-[var(--inbox-selected)] text-primary')}
+              >
+                {Icon && <Icon className="size-3 flex-none" />}
+                {k.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

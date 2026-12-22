@@ -33,6 +33,7 @@ export function setTheme(theme: Theme): void {
     // Best-effort persistence; still apply for this session.
   }
   applyTheme(theme);
+  window.dispatchEvent(new Event('zerncrm-theme'));
 }
 
 /** Watch OS color-scheme changes. Returns an unsubscribe function. */

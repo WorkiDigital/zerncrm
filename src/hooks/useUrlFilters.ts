@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { CRM_PLATFORMS } from '@/lib/capabilities';
+import { INBOX_KINDS, INBOX_VIEWS, type InboxKind, type InboxView } from '@/lib/inbox-filters';
 
 export interface InboxFilters {
   platform: string;
@@ -10,6 +11,8 @@ export interface InboxFilters {
   conversation: string;
   q: string;
   tag: string;
+  kind: InboxKind;
+  view: InboxView;
 }
 
 const DEFAULTS: InboxFilters = {
@@ -19,6 +22,8 @@ const DEFAULTS: InboxFilters = {
   conversation: '',
   q: '',
   tag: '',
+  kind: 'all',
+  view: 'all',
 };
 
 const FILTER_KEYS = Object.keys(DEFAULTS) as (keyof InboxFilters)[];
@@ -62,6 +67,10 @@ export function useUrlFilters(): {
     if (q !== null) fromUrl.q = q;
     const tag = params.get('tag');
     if (tag !== null) fromUrl.tag = tag;
+    const kind = params.get('kind');
+    if (kind !== null && (INBOX_KINDS as readonly string[]).includes(kind)) fromUrl.kind = kind as InboxKind;
+    const view = params.get('view');
+    if (view !== null && (INBOX_VIEWS as readonly string[]).includes(view)) fromUrl.view = view as InboxView;
 
     if (Object.keys(fromUrl).length > 0) {
       setFilters((prev) => ({ ...prev, ...fromUrl }));

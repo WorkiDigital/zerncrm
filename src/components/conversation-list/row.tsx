@@ -4,6 +4,7 @@ import { PlatformIcon } from '@/components/platform-icon';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   conversationDisplayName,
+  conversationContactLabel,
   formatPhonePretty,
   localizePreview,
   formatRelativeTime,
@@ -11,7 +12,9 @@ import {
   initials,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { Tag } from '@/lib/crm-types';
+import type { PipelineStage, Tag } from '@/lib/crm-types';
+import { isGroupConversation } from '@/lib/inbox-filters';
+import { UsersRound } from 'lucide-react';
 import type { Conversation } from '@/lib/types';
 import { TagChip } from '@/components/pipeline/lead-tags';
 import { isVerifiedType, XVerifiedBadge } from './verified-badge';
@@ -22,6 +25,7 @@ export function ConversationRow({
   allAccountsMode,
   onSelect,
   tags = [],
+  stage,
 }: {
   conversation: Conversation;
   isSelected: boolean;
@@ -29,28 +33,18 @@ export function ConversationRow({
   allAccountsMode: boolean;
   onSelect: (conv: Conversation) => void;
   tags?: Tag[];
+  stage?: PipelineStage;
 }) {
   const name = conversationDisplayName(conversation);
-  const unread = Boolean(conversation.unreadCount);
+  const unread = (conversation.unreadCount ?? 0) > 0;
+  const group = isGroupConversation(conversation);
 
   // Em grupo, a prévia mostra quem mandou: "Fulano: última mensagem" — igual ao WhatsApp.
-  const preview = conversation.isGroup && conversation.lastMessageSenderName
+  const preview = group && conversation.lastMessageSenderName
     ? `${conversation.lastMessageSenderName}: ${localizePreview(conversation.lastMessage)}`
     : localizePreview(conversation.lastMessage);
 
-  // CONTACT id (their phone or handle): useful when names are ambiguous or
-  // are just the verified business name. Hidden when it would repeat the name.
-  // Grupo não tem telefone — o jid (@g.us) nunca é formatado como número.
-  const contactId = conversation.isGroup
-    ? 'Grupo'
-    : conversation.platform === 'whatsapp'
-      ? conversation.participantId && conversation.participantId !== conversation.participantName
-        ? formatPhonePretty(`+${conversation.participantId}`)
-        : null
-      : conversation.participantUsername &&
-          conversation.participantUsername !== conversation.participantName
-        ? `@${conversation.participantUsername}`
-        : null;
+  const contactId = conversationContactLabel(conversation);
 
   // MY account ("via ..."): answers "which of my inboxes is this?" when the
   // list spans all accounts. accountUsername is the display phone number for
@@ -66,15 +60,16 @@ export function ConversationRow({
     <button
       type="button"
       onClick={() => onSelect(conversation)}
+      aria-current={isSelected ? 'true' : undefined}
       className={cn(
-        'flex min-h-[68px] w-full items-center gap-3 border-b border-[var(--chat-border)] px-3 py-2.5 text-left transition-colors',
+        'flex min-h-[76px] w-full items-center gap-3 rounded-lg border border-transparent border-b-[var(--chat-border)] px-2.5 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
         isSelected
-          ? 'bg-[var(--chat-hover)]'
-          : 'hover:bg-[color-mix(in_oklab,var(--chat-hover)_60%,transparent)]',
+          ? 'border-[var(--inbox-selected-border)] bg-[var(--inbox-selected)] shadow-[inset_3px_0_0_var(--inbox-gold)]'
+          : 'hover:bg-[var(--chat-hover)]',
       )}
     >
       <div className="relative flex-none">
-        <Avatar className="size-11">
+        <Avatar className="size-11 md:size-12">
           {conversation.participantPicture && (
             <AvatarImage src={conversation.participantPicture} alt="" referrerPolicy="no-referrer" />
           )}
@@ -82,7 +77,7 @@ export function ConversationRow({
             className="text-sm font-medium"
             style={avatarStyle(conversation.participantId ?? name)}
           >
-            {initials(name)}
+            {group ? <UsersRound className="size-5" /> : initials(name)}
           </AvatarFallback>
         </Avatar>
         {allAccountsMode && (
@@ -93,7 +88,7 @@ export function ConversationRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-sm font-semibold">{name}</span>
+          <span className={cn('truncate text-sm', unread || isSelected ? 'font-semibold' : 'font-medium')}>{name}</span>
           {isVerifiedType(conversation.participantVerifiedType) && (
             <XVerifiedBadge type={conversation.participantVerifiedType} />
           )}
@@ -108,9 +103,9 @@ export function ConversationRow({
               unread ? 'font-medium text-foreground' : 'text-muted-foreground',
             )}
           >
-            {preview}
+            {preview || 'Mensagem sem texto'}
           </span>
-          {unread && <span className="ml-auto size-2 flex-none rounded-full bg-primary" />}
+          {unread && <span aria-label={`${conversation.unreadCount} não lidas`} className="ml-auto flex min-w-5 flex-none items-center justify-center rounded-full bg-[var(--inbox-unread)] px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">{(conversation.unreadCount ?? 0) > 99 ? '99+' : conversation.unreadCount}</span>}
         </div>
         {tags.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
@@ -120,8 +115,9 @@ export function ConversationRow({
             {tags.length > 3 && <span className="text-xs text-muted-foreground">+{tags.length - 3}</span>}
           </div>
         )}
-        {(contactId || viaAccount) && (
+        {(contactId || viaAccount || (stage && !group)) && (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            {stage && !group && <span className="flex min-w-0 items-center gap-1"><span className="size-1.5 flex-none rounded-full" style={{ backgroundColor: stage.color }} /><span className="truncate">{stage.name}</span></span>}
             {contactId && <span className="min-w-0 truncate">{contactId}</span>}
             {viaAccount && (
               <span className="max-w-44 flex-none truncate rounded-full bg-muted px-1.5 py-px text-xs">

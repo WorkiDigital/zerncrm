@@ -69,18 +69,16 @@ export default function Home() {
   const selected = useMemo(() => parseSelection(filters.conversation), [filters.conversation]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [newMessageOpen, setNewMessageOpen] = useState(false);
+  const [leadPanelOpen, setLeadPanelOpen] = useState(true);
   const newMessageMounted = useEverOpened(newMessageOpen);
   useIdlePreload(preloadNewMessageDialog);
   // Conversations-list error that classifies to a full-screen state (the
   // accounts call can succeed while the inbox add-on gate fires on the list).
   const [listError, setListError] = useState<ApiError | null>(null);
 
-  // Deep link / refresh: the list resolves the URL selection to its
-  // Conversation object once loaded; never clobber an already-resolved one.
+  // Resolve deep links and refresh the open header with the latest photo/name.
   const handleResolveSelected = useCallback((conv: Conversation) => {
-    setSelectedConversation((prev) =>
-      prev === null || prev.id !== conv.id || prev.accountId !== conv.accountId ? conv : prev,
-    );
+    setSelectedConversation(conv);
   }, []);
 
   // The conversation list hook lives inside ConversationListPane; it hands its
@@ -109,12 +107,12 @@ export default function Home() {
 
   const account = selected ? (accounts.find((a) => a._id === selected.accountId) ?? null) : null;
   const conversation =
-    selectedConversation && selected && selectedConversation.id === selected.conversationId
+    selectedConversation && selected && selectedConversation.id === selected.conversationId && selectedConversation.accountId === selected.accountId
       ? selectedConversation
       : null;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
+    <div className="crm-inbox flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
       <RateLimitBanner />
       {/* No computador, a mesma barra das outras páginas: todas as áreas à vista, sem abrir o menu. */}
       <div className="hidden md:block">
@@ -144,9 +142,9 @@ export default function Home() {
             account={account}
             onBack={() => setFilter('conversation', '')}
             patchConversation={(id, patch) => listApiRef.current?.patchConversation(id, patch)}
-            headerExtra={<LeadPanelButton selected={hydrated ? selected : null} conversation={conversation} />}
+            headerExtra={<LeadPanelButton selected={hydrated ? selected : null} conversation={conversation} desktopOpen={leadPanelOpen} onToggleDesktop={() => setLeadPanelOpen((open) => !open)} />}
           />
-          <LeadSidePanel selected={hydrated ? selected : null} conversation={conversation} />
+          <LeadSidePanel selected={hydrated ? selected : null} conversation={conversation} open={leadPanelOpen} />
         </div>
       )}
       {newMessageMounted && (

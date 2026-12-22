@@ -45,7 +45,7 @@ export function FormsPanel() {
   };
 
   return (
-    <section className="mt-8" id="formularios">
+    <section className="mt-3" id="formularios">
       <h2 className="text-sm font-semibold">Formulários da Meta</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         Escolha de quais formulários o lead vira card em “Novo lead”, mesmo sem ter escrito no WhatsApp.

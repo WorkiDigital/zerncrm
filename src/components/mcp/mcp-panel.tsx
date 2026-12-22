@@ -5,6 +5,7 @@ import { Check, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
+import { Disclosure } from '@/components/ui/disclosure';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMe } from '@/hooks/useCrm';
 import { useMcpGrants, useMcpSettings, useRevokeMcpGrant, useSaveMcpSettings, type McpGrant } from '@/hooks/useMcp';
@@ -113,8 +114,7 @@ function Switch({
 
 function ToolList({ s }: { s: McpSwitches }) {
   return (
-    <div>
-      <p className="text-sm font-medium">O que o assistente pode fazer</p>
+    <Disclosure title="O que o assistente pode fazer" hint="Consultar, alterar e enviar mensagens conforme as permissões" badge={<span className="rounded bg-muted px-2 py-1 text-xs">{MCP_TOOLS.length} ferramentas</span>}>
       <div className="mt-2 divide-y divide-[var(--chat-border)] rounded-lg border border-[var(--chat-border)]">
         {KINDS.map((kind) => {
           const on = kindEnabled(kind, s);
@@ -144,7 +144,7 @@ function ToolList({ s }: { s: McpSwitches }) {
         })}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">Nunca faz: {MCP_NEVER.charAt(0).toLowerCase() + MCP_NEVER.slice(1)}</p>
-    </div>
+    </Disclosure>
   );
 }
 
@@ -255,7 +255,7 @@ export function McpPanel() {
 
   if (settings.isLoading || (!s && !settings.isError)) {
     return (
-      <section className="mt-8" id="assistente">
+      <section className="mt-3" id="assistente">
         {header}
         <Skeleton className="mt-3 h-40 w-full rounded-xl" />
       </section>
@@ -264,7 +264,7 @@ export function McpPanel() {
 
   if (!s) {
     return (
-      <section className="mt-8" id="assistente">
+      <section className="mt-3" id="assistente">
         {header}
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-4 text-sm">
           <p className="text-muted-foreground">Não foi possível carregar a configuração do assistente.</p>
@@ -280,7 +280,7 @@ export function McpPanel() {
   const busy = save.isPending;
 
   return (
-    <section className="mt-8" id="assistente">
+    <section className="mt-3" id="assistente">
       <div className="flex items-start justify-between gap-3">
         {header}
         <span className={cn('flex-none rounded-full px-2.5 py-1 text-xs font-medium', TONE_CLASS[summary.tone])}>

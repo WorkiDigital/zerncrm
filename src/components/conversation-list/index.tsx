@@ -10,7 +10,7 @@ import {
   RotateCw,
   Search,
   SearchX,
-  SquarePen,
+  Plus,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,8 +27,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { classifyApiError } from '@/components/error-screens';
 import { useConversations } from '@/hooks/useConversations';
-import { useLeads, useTags, useTagsByLead } from '@/hooks/useCrm';
-import type { Tag } from '@/lib/crm-types';
+import { useLeads, useMe, useStages, useTags, useTagsByLead } from '@/hooks/useCrm';
+import type { Lead, Tag } from '@/lib/crm-types';
+import { matchesInboxView } from '@/lib/inbox-filters';
 import type { ApiError } from '@/lib/api-client';
 import { conversationDisplayName, localizePreview } from '@/lib/format';
 import { conversationKey } from '@/lib/merge';
@@ -45,7 +46,7 @@ import {
 import { cn } from '@/lib/utils';
 import type { InboxFilters } from '@/hooks/useUrlFilters';
 import type { Account, Conversation, Selection } from '@/lib/types';
-import { FilterRow } from './filters';
+import { FilterRow, InboxViewFilters } from './filters';
 import { markConversationRead } from './mark-read';
 import { ConversationRow } from './row';
 
@@ -144,7 +145,7 @@ function NotificationBell({
           Desativar notificações
         </DropdownMenuItem>
         <DropdownMenuCheckboxItem checked={soundOn} onCheckedChange={onSoundChange}>
-          Sound
+          Som
         </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -157,7 +158,7 @@ function EmptyState({ searching }: { searching: boolean }) {
     <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
       <Icon className="size-7 text-muted-foreground/50" />
       <p className="text-sm text-muted-foreground">
-        {searching ? 'Nenhuma conversa encontrada na busca' : 'Nenhuma conversa ainda'}
+        {searching ? 'Nenhuma conversa encontrada com esses filtros' : 'Nenhuma conversa ainda'}
       </p>
       {!searching && (
         <p className="text-xs text-muted-foreground/70">
@@ -198,6 +199,14 @@ export function ConversationListPane({
 
   // Tags live on the lead; a conversation and its lead share account + conversation id.
   const { data: leads } = useLeads();
+  const { data: me } = useMe();
+  const { data: stages } = useStages();
+  const leadsByConversation = useMemo(() => {
+    const map = new Map<string, Lead>();
+    for (const lead of leads ?? []) map.set(conversationKey({ id: lead.conversation_id, accountId: lead.account_id }), lead);
+    return map;
+  }, [leads]);
+  const stageById = useMemo(() => new Map((stages ?? []).map((stage) => [stage.id, stage])), [stages]);
   const { data: allTags = [] } = useTags();
   const tagsByLead = useTagsByLead();
   const tagsByConversation = useMemo(() => {
@@ -208,7 +217,7 @@ export function ConversationListPane({
     }
     return map;
   }, [leads, tagsByLead]);
-  const conversations = useMemo(
+  const taggedConversations = useMemo(
     () =>
       filters.tag
         ? listConversations.filter((c) =>
@@ -217,6 +226,14 @@ export function ConversationListPane({
         : listConversations,
     [listConversations, tagsByConversation, filters.tag],
   );
+  const conversations = useMemo(
+    () => taggedConversations.filter((c) => matchesInboxView(
+      c, filters.kind, filters.view, leadsByConversation.get(conversationKey(c))?.owner_id, me?.user_id,
+    )),
+    [taggedConversations, filters.kind, filters.view, leadsByConversation, me?.user_id],
+  );
+  const unread = taggedConversations.filter((c) => (c.unreadCount ?? 0) > 0).length;
+  const isFiltering = filters.q.trim() !== '' || filters.tag !== '' || filters.kind !== 'all' || filters.view !== 'all';
 
   useEffect(() => {
     registerListApi?.({ addConversation, refresh, patchConversation });
@@ -226,13 +243,13 @@ export function ConversationListPane({
   // parent has no Conversation object. Hand the matching row up once loaded.
   useEffect(() => {
     if (!selected || !onResolveSelected) return;
-    const match = conversations.find(
+    const match = listConversations.find(
       (c) =>
         conversationKey(c) ===
         conversationKey({ id: selected.conversationId, accountId: selected.accountId }),
     );
     if (match) onResolveSelected(match);
-  }, [selected, conversations, onResolveSelected]);
+  }, [selected, listConversations, onResolveSelected]);
 
   // A list error that classifies to a full-screen state (addon/setup) must
   // take over the whole app, which only the parent can render.
@@ -284,7 +301,7 @@ export function ConversationListPane({
   // poll": set on mount and whenever the filter scope changes, so cross-filter
   // membership differences never read as a storm of new conversations.
   const snapshotRef = useRef<Map<string, ConversationSnapshot> | null>(null);
-  const notifFilterKey = `${filters.platform}|${filters.account}`;
+  const notifFilterKey = `${filters.platform}|${filters.account}|${filters.q}`;
   useEffect(() => {
     snapshotRef.current = null;
   }, [notifFilterKey]);
@@ -295,13 +312,13 @@ export function ConversationListPane({
     if (isLoading) return;
     const toNotify = diffForNotifications({
       prev: snapshotRef.current,
-      conversations,
+      conversations: listConversations,
       selectedKey: selected
         ? conversationKey({ id: selected.conversationId, accountId: selected.accountId })
         : null,
       pageVisible: document.visibilityState === 'visible',
     });
-    snapshotRef.current = buildSnapshot(conversations);
+    snapshotRef.current = buildSnapshot(listConversations);
     if (notifPref !== 'on') return;
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     let shown = 0;
@@ -325,7 +342,7 @@ export function ConversationListPane({
       }
     }
     if (shown > 0 && getSoundPref()) playChime();
-  }, [conversations, isLoading, selected, notifPref, onSelect]);
+  }, [listConversations, isLoading, selected, notifPref, onSelect]);
 
   const handleSelect = (conv: Conversation) => {
     markConversationRead({ conversation: conv, patchConversation });
@@ -335,16 +352,17 @@ export function ConversationListPane({
   return (
     <aside
       className={cn(
-        'h-full w-full flex-col border-[var(--chat-border)] bg-[var(--chat-surface)] md:flex md:w-[24rem] md:flex-none md:border-r',
+        'h-full w-full flex-col border-[var(--chat-border)] bg-[var(--chat-surface)] md:flex md:w-[19rem] lg:w-[21rem] 2xl:w-[22rem] md:flex-none md:border-r',
         selected ? 'hidden' : 'flex',
       )}
     >
-      <header className="flex h-14 flex-none items-center border-b border-[var(--chat-border)] px-4">
-        <h1 className="text-base font-semibold tracking-tight">Conversas</h1>
-        <div className="ml-auto flex items-center gap-0.5">
+      <header className="flex h-[68px] flex-none items-center px-4 md:px-5">
+        <h1 className="text-xl font-semibold tracking-tight">Conversas</h1>
+        {unread > 0 && <span title="Conversas não lidas entre as carregadas" className="ml-2 rounded-md bg-[var(--inbox-selected)] px-2 py-0.5 text-xs font-semibold text-primary">{unread}</span>}
+        <div className="ml-auto flex items-center gap-1">
           {onNewMessage && (
-            <Button variant="ghost" size="icon" onClick={onNewMessage} aria-label="Nova mensagem">
-              <SquarePen className="size-4" />
+            <Button variant="outline" size="icon" onClick={onNewMessage} aria-label="Nova mensagem" title="Nova mensagem" className="size-9 rounded-lg border-[var(--chat-border)] text-primary">
+              <Plus className="size-4.5" />
             </Button>
           )}
           {notifSupported && (
@@ -377,7 +395,7 @@ export function ConversationListPane({
         </div>
       </header>
 
-      <div className="flex-none space-y-2 border-b border-[var(--chat-border)] p-3">
+      <div className="flex-none space-y-3 border-b border-[var(--chat-border)] px-4 pb-4 md:px-5">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -385,7 +403,7 @@ export function ConversationListPane({
             onChange={(e) => setFilter('q', e.target.value)}
             placeholder="Buscar conversas…"
             aria-label="Buscar conversas"
-            className="h-8 rounded-full border-transparent bg-[var(--chat-input)] pr-8 pl-8 shadow-none dark:bg-[var(--chat-input)]"
+            className="h-10 rounded-lg border-[var(--chat-border)] bg-[var(--chat-input)] pr-8 pl-9 shadow-none dark:bg-[var(--chat-input)]"
           />
           {filters.q !== '' && (
             <button
@@ -398,6 +416,7 @@ export function ConversationListPane({
             </button>
           )}
         </div>
+        <InboxViewFilters filters={filters} setFilter={setFilter} unread={unread} meId={me?.user_id} />
         <FilterRow filters={filters} setFilter={setFilter} tags={allTags} />
       </div>
 
@@ -407,6 +426,10 @@ export function ConversationListPane({
         </div>
       )}
 
+      <div className="flex flex-none items-center justify-between gap-2 px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">
+        <span>{filters.kind === 'group' ? 'Grupos' : filters.kind === 'individual' ? 'Conversas individuais' : 'Caixa de entrada'}</span>
+        <span className="tabular-nums" title="Conversas carregadas que correspondem aos filtros">{conversations.length}</span>
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {isLoading ? (
           <ListSkeleton />
@@ -418,11 +441,12 @@ export function ConversationListPane({
               Tentar de novo
             </Button>
           </div>
-        ) : conversations.length === 0 ? (
-          <EmptyState searching={filters.q.trim() !== '' || filters.tag !== ''} />
         ) : (
           <>
-            <ul>
+            {conversations.length === 0 ? (
+              <div className={hasMore ? 'py-8' : 'h-full'}><EmptyState searching={isFiltering} /></div>
+            ) : (
+            <ul className="space-y-0.5 px-2 pb-1">
               {conversations.map((conv) => (
                 <li key={conversationKey(conv)}>
                   <ConversationRow
@@ -432,11 +456,13 @@ export function ConversationListPane({
                     }
                     allAccountsMode={filters.account === ''}
                     tags={tagsByConversation.get(conversationKey(conv))}
+                    stage={stageById.get(leadsByConversation.get(conversationKey(conv))?.stage_id ?? '')}
                     onSelect={handleSelect}
                   />
                 </li>
               ))}
             </ul>
+            )}
             {hasMore && (
               <div className="flex justify-center py-2">
                 <Button
