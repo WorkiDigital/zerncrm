@@ -110,6 +110,65 @@ export async function openwaListMessages(
   return rows;
 }
 
+export interface OpenwaSessionInfo {
+  status: 'created' | 'initializing' | 'qr_ready' | 'authenticating' | 'ready' | 'disconnected' | 'action_required' | 'failed' | 'not_found';
+  phone: string | null;
+  pushName: string | null;
+  lastError: string | null;
+}
+
+async function openwaSessionRaw(): Promise<Response> {
+  return openwaFetch('');
+}
+
+/** Estado atual da sessão (conectado, aguardando QR, etc.). */
+export async function openwaSessionStatus(): Promise<OpenwaSessionInfo | null> {
+  if (!openwaConfigured()) return null;
+  const res = await openwaSessionRaw();
+  if (res.status === 404) return { status: 'not_found', phone: null, pushName: null, lastError: null };
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    status: OpenwaSessionInfo['status'];
+    phone: string | null;
+    pushName: string | null;
+    lastError: string | null;
+  };
+  return { status: data.status, phone: data.phone, pushName: data.pushName, lastError: data.lastError };
+}
+
+/** QR code (PNG data URL) atual, só quando a sessão está pedindo para escanear. */
+export async function openwaQrCode(): Promise<string | null> {
+  if (!openwaConfigured()) return null;
+  const res = await openwaFetch('/qr');
+  if (!res.ok) return null;
+  const data = (await res.json()) as { qrCode?: string };
+  return data.qrCode ?? null;
+}
+
+/** (Re)inicia a sessão — gera um QR novo quando ela não está conectada. */
+export async function openwaStart(): Promise<{ ok: boolean; error?: string }> {
+  if (!openwaConfigured()) return { ok: false, error: 'Canal não configurado.' };
+  const res = await openwaFetch('/start', { method: 'POST' });
+  if (!res.ok) return { ok: false, error: await res.text() };
+  return { ok: true };
+}
+
+/** Desconecta sem apagar a sessão (dá para reconectar com um QR novo depois). */
+export async function openwaLogout(): Promise<{ ok: boolean; error?: string }> {
+  if (!openwaConfigured()) return { ok: false, error: 'Canal não configurado.' };
+  const res = await openwaFetch('/logout', { method: 'POST' });
+  if (!res.ok) return { ok: false, error: await res.text() };
+  return { ok: true };
+}
+
+/** Apaga a sessão por completo no OpenWA. Depois disso o canal fica inoperante até configurar outra. */
+export async function openwaDeleteSession(): Promise<{ ok: boolean; error?: string }> {
+  if (!openwaConfigured()) return { ok: false, error: 'Canal não configurado.' };
+  const res = await openwaFetch('', { method: 'DELETE' });
+  if (!res.ok && res.status !== 404) return { ok: false, error: await res.text() };
+  return { ok: true };
+}
+
 /** Envia um texto simples pela sessão. Devolve o id da mensagem (como a Zernio faz). */
 export async function openwaSendText(chatId: string, text: string): Promise<
   { ok: true; messageId: string } | { ok: false; status: number; error: string }

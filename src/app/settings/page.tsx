@@ -14,6 +14,7 @@ import { LoginBrandPanel } from '@/components/settings/login-brand-panel';
 import { FormsPanel } from '@/components/meta/forms-panel';
 import { MetaPanel } from '@/components/meta/meta-panel';
 import { PushPanel } from '@/components/push-panel';
+import { WhatsAppBusinessPanel } from '@/components/settings/whatsapp-business-panel';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -210,6 +211,7 @@ export default function SettingsPage() {
         </section>
 
         <PushPanel />
+        <WhatsAppBusinessPanel />
         <FormsPanel />
         <MetaPanel />
         <McpPanel />
