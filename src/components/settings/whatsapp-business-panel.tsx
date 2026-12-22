@@ -176,10 +176,16 @@ function InstanceCard({ instance, onDeleted }: { instance: Instance; onDeleted: 
       )}
 
       <div className="flex flex-wrap gap-2">
-        {!isReady && (
+        {!isReady && !showQr && status !== 'initializing' && status !== 'authenticating' && (
           <Button size="sm" disabled={busy} onClick={() => void action('start')} className="gap-1.5">
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <QrCode className="size-3.5" />}
-            {showQr ? 'Gerar novo QR' : 'Conectar'}
+            Conectar
+          </Button>
+        )}
+        {showQr && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void refresh()} className="gap-1.5">
+            <RefreshCcw className="size-3.5" />
+            Atualizar QR
           </Button>
         )}
         {isReady && (
