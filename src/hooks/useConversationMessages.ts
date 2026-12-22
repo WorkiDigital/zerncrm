@@ -14,7 +14,7 @@ import { queryKeys } from '@/lib/query-keys';
 import type { Message } from '@/lib/types';
 
 // Open-thread poll: one DB-backed read per tick on the server side.
-const MESSAGES_POLL_INTERVAL_MS = 8_000;
+const MESSAGES_POLL_INTERVAL_MS = 5_000;
 const PAGE_LIMIT = 100;
 
 interface MessagesResponse {
