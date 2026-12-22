@@ -63,8 +63,9 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       error?: string;
       code?: string;
       trialAvailable?: boolean;
+      retryAfterSeconds?: number;
     };
-    const retryAfter = parseRetryAfter(res);
+    const retryAfter = parseRetryAfter(res) ?? body.retryAfterSeconds;
     if (res.status === 429) notifyRateLimited(retryAfter ?? 30);
     throw new ApiError({
       message: body.error || res.statusText || 'Falha na requisição',
@@ -133,7 +134,15 @@ export function useRateLimitState(): { pausedUntil: number; paused: boolean } {
   return { pausedUntil: until, paused: until > Date.now() };
 }
 
-/** For refetchInterval callbacks: suspend polling while rate-limit-paused. */
+function isTabHidden(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+}
+
+/**
+ * For refetchInterval callbacks: suspend polling while rate-limit-paused or
+ * while the tab is in the background (no point burning requests on a view
+ * nobody is looking at; React Query refetches on focus/visibility anyway).
+ */
 export function pollInterval(ms: number): number | false {
-  return isRatePaused() ? false : ms;
+  return isRatePaused() || isTabHidden() ? false : ms;
 }

@@ -132,6 +132,8 @@ export async function POST(req: Request) {
       selected.has(c.accountId) &&
       !isBlocked(blocked, c.participantUsername, c.updatedTime) &&
       c.status !== 'archived' &&
+      // Grupo não é um cliente: nunca vira card no pipeline sozinho.
+      !c.isGroup &&
       !SYSTEM_PARTICIPANTS.has(c.participantName ?? ''),
   );
 

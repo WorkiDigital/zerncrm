@@ -31,9 +31,11 @@ export function ThreadHeader({
   const name = conversationDisplayName(conversation);
 
   // CONTACT id: phone for WhatsApp, @handle elsewhere. Hidden when it would
-  // just repeat the name (mirrors the conversation-list row).
-  const contactSub =
-    conversation.platform === 'whatsapp'
+  // just repeat the name (mirrors the conversation-list row). Grupo não tem
+  // telefone — o jid (@g.us) nunca é formatado como número.
+  const contactSub = conversation.isGroup
+    ? 'Grupo'
+    : conversation.platform === 'whatsapp'
       ? conversation.participantId && conversation.participantId !== conversation.participantName
         ? formatPhonePretty(`+${conversation.participantId}`)
         : null

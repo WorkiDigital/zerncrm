@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, pollInterval } from '@/lib/api-client';
 import { crmKeys } from '@/hooks/useCrm';
 import type { MetaChannel, MetaEventName, MetaSettings } from '@/lib/meta-capi';
 import { createClient } from '@/lib/supabase/client';
@@ -76,7 +76,7 @@ export function useMetaOverview(enabled = true) {
   return useQuery({
     queryKey: metaKeys.overview,
     enabled,
-    refetchInterval: 30_000,
+    refetchInterval: () => pollInterval(30_000),
     queryFn: async (): Promise<MetaOverview> => {
       const { data, error } = await createClient().rpc('meta_overview');
       if (error) throw new Error(error.message);

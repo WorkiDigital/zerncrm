@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, pollInterval } from '@/lib/api-client';
 import { canSend, seesAllLeads } from '@/lib/crm-access';
 import type { MetricsData } from '@/lib/crm-metrics';
 import type {
@@ -81,7 +81,7 @@ export function usePipelines() {
 export function useLeads() {
   return useQuery({
     queryKey: crmKeys.leads,
-    refetchInterval: LEADS_REFRESH_MS,
+    refetchInterval: () => pollInterval(LEADS_REFRESH_MS),
     queryFn: async (): Promise<Lead[]> => {
       const supabase = createClient();
       const all: Lead[] = [];
@@ -377,7 +377,7 @@ export function useUpdateMember() {
 export function useMetrics(range: { from: string; to: string; bucket: string }, pipelineId: string | null = null) {
   return useQuery({
     queryKey: crmKeys.metrics(range.from, range.to, range.bucket, pipelineId),
-    refetchInterval: 60_000,
+    refetchInterval: () => pollInterval(60_000),
     queryFn: async (): Promise<MetricsData> => {
       const { data, error } = await createClient().rpc('crm_metrics', {
         p_from: range.from,
@@ -900,7 +900,7 @@ export function useGoals(month: string) {
 export function useGoalProgress(range: { from: string; to: string }) {
   return useQuery({
     queryKey: crmKeys.goalProgress(range.from, range.to),
-    refetchInterval: 60_000,
+    refetchInterval: () => pollInterval(60_000),
     queryFn: async (): Promise<GoalProgressData> => {
       const { data, error } = await createClient().rpc('crm_goal_progress', {
         p_from: range.from,

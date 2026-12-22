@@ -44,7 +44,8 @@ export function LeadPanelButton({
   const send = useSendToPipeline();
   const [open, setOpen] = useState(false);
   if (!lead) {
-    // Direct do Instagram não vira lead sozinho: o atalho aparece aqui nas telas sem a coluna ao lado.
+    // Grupo e Direct do Instagram não viram lead sozinhos: nenhum atalho aqui para grupo.
+    if (conversation?.isGroup) return null;
     if (conversation?.platform !== 'instagram') return null;
     return (
       <Button
@@ -108,6 +109,11 @@ export function LeadSidePanel({
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
+        </div>
+      ) : !lead && conversation?.isGroup ? (
+        <div className="space-y-3 p-4 text-sm">
+          <p className="font-medium">Isto é um grupo</p>
+          <p className="text-muted-foreground">Conversas de grupo não entram no pipeline de leads.</p>
         </div>
       ) : !lead && conversation?.platform === 'instagram' ? (
         <div className="space-y-3 p-4 text-sm">

@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, pollInterval } from '@/lib/api-client';
 import { createClient } from '@/lib/supabase/client';
 import {
   overage,
@@ -23,7 +23,7 @@ const USAGE_REFRESH_MS = 30_000;
 export function useUsage() {
   return useQuery({
     queryKey: usageKey,
-    refetchInterval: USAGE_REFRESH_MS,
+    refetchInterval: () => pollInterval(USAGE_REFRESH_MS),
     queryFn: async (): Promise<UsageMonth> => {
       const { data, error } = await createClient().rpc('usage_month');
       if (error) throw new Error(error.message);

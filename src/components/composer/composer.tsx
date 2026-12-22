@@ -125,6 +125,24 @@ export function Composer({
   const [sendingExtra, setSendingExtra] = useState(false);
   const [sendingTemplate, setSendingTemplate] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // Limite diário de envio do número (SEND_PACING_LIMITED): hora em que libera de novo.
+  const [sendBlockedUntil, setSendBlockedUntil] = useState<number | null>(null);
+  const [sendBlockedMessage, setSendBlockedMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!sendBlockedUntil) return;
+    const ms = sendBlockedUntil - Date.now();
+    if (ms <= 0) {
+      setSendBlockedUntil(null);
+      setSendBlockedMessage(null);
+      return;
+    }
+    const t = setTimeout(() => {
+      setSendBlockedUntil(null);
+      setSendBlockedMessage(null);
+    }, ms);
+    return () => clearTimeout(t);
+  }, [sendBlockedUntil]);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -305,6 +323,10 @@ export function Composer({
     } catch (err) {
       removeOptimistic(stub.id);
       onError?.();
+      if (err instanceof ApiError && err.code === 'SEND_PACING_LIMITED' && err.retryAfter) {
+        setSendBlockedUntil(Date.now() + err.retryAfter * 1000);
+        setSendBlockedMessage(err.message);
+      }
       toast.error(err instanceof ApiError ? err.message : errorMessage);
       return false;
     } finally {
@@ -316,7 +338,7 @@ export function Composer({
   const send = async () => {
     const message = text.trim();
     const staged = attachment;
-    if ((!message && !staged) || sending) return;
+    if ((!message && !staged) || sending || sendBlockedUntil) return;
 
     const replyToId = supportsReply(platform) ? replyingTo?.id : undefined;
     const stub = makeOptimisticMessage({
@@ -686,14 +708,21 @@ export function Composer({
           <Button
             size="icon"
             onClick={() => void send()}
-            disabled={(!text.trim() && !attachment) || sending}
+            disabled={(!text.trim() && !attachment) || sending || !!sendBlockedUntil}
             aria-label="Enviar mensagem"
+            title={sendBlockedMessage ?? undefined}
             className="size-8 shrink-0 rounded-lg"
           >
             {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>
         )}
       </div>
+
+      {sendBlockedMessage && (
+        <p className="border-t border-[var(--chat-border)] bg-[var(--chat-surface)] px-3 py-1.5 text-center text-xs text-destructive">
+          {sendBlockedMessage}
+        </p>
+      )}
 
       {interactiveMounted && (
       <InteractiveDrawer

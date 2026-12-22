@@ -84,7 +84,12 @@ export async function POST(req: Request, ctx: Ctx) {
         );
       }
       const sent = await openwaSendText(openwaSession, conversationId, text);
-      if (!sent.ok) return Response.json({ error: sent.error, code: 'upstream_error' }, { status: sent.status });
+      if (!sent.ok) {
+        return Response.json(
+          { error: sent.error, code: sent.code ?? 'upstream_error', retryAfterSeconds: sent.retryAfterSeconds },
+          { status: sent.status },
+        );
+      }
       await recordSent(await createClient(), {
         messageId: sent.messageId,
         accountId,

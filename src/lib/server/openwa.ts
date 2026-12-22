@@ -150,18 +150,20 @@ interface OpenwaStoredMessage {
 }
 
 function chatToConversation(sessionId: string, c: OpenwaChat): Conversation {
+  const isGroup = Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us');
   return {
     id: c.id,
     accountId: openwaAccountId(sessionId),
     platform: 'whatsapp',
     participantId: c.id,
     participantName: c.name || c.phone || c.id.split('@')[0],
-    participantUsername: c.phone ?? c.id.split('@')[0] ?? null,
+    participantUsername: isGroup ? null : (c.phone ?? c.id.split('@')[0] ?? null),
     participantPicture: cachedPicture(sessionId, c.id) ?? null,
     lastMessage: c.lastMessage ?? '',
     updatedTime: new Date((c.timestamp ?? 0) * 1000).toISOString(),
     status: c.archived ? 'archived' : 'active',
     unreadCount: c.unreadCount,
+    isGroup,
   };
 }
 
@@ -292,12 +294,38 @@ export async function openwaDeleteSession(sessionId: string): Promise<{ ok: bool
   return { ok: true };
 }
 
+function formatReleaseTime(retryAfterSeconds: number): string {
+  const at = new Date(Date.now() + retryAfterSeconds * 1000);
+  return at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+}
+
+/** Erro cru do OpenWA (`{ code, message, retryAfterSeconds }`) traduzido pra algo que dá pra mostrar na tela. */
+function friendlyOpenwaError(rawBody: string): { error: string; code?: string; retryAfterSeconds?: number } {
+  let parsed: { code?: string; message?: string; retryAfterSeconds?: number } | null = null;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch {
+    // Corpo não é JSON (texto cru, página de erro...): segue sem detalhe extra.
+  }
+  if (parsed?.code === 'SEND_PACING_LIMITED' && typeof parsed.retryAfterSeconds === 'number') {
+    return {
+      error: `Limite diário de envio deste número atingido. Libera às ${formatReleaseTime(parsed.retryAfterSeconds)}.`,
+      code: parsed.code,
+      retryAfterSeconds: parsed.retryAfterSeconds,
+    };
+  }
+  return { error: parsed?.message || rawBody || 'Falha ao enviar pelo WhatsApp Business.', code: parsed?.code };
+}
+
 /** Envia um texto simples por uma instância. Devolve o id da mensagem (como a Zernio faz). */
 export async function openwaSendText(
   sessionId: string,
   chatId: string,
   text: string,
-): Promise<{ ok: true; messageId: string } | { ok: false; status: number; error: string }> {
+): Promise<
+  | { ok: true; messageId: string }
+  | { ok: false; status: number; error: string; code?: string; retryAfterSeconds?: number }
+> {
   if (!openwaConfigured()) return { ok: false, status: 503, error: 'Canal WhatsApp Business não configurado.' };
   const res = await sessionFetch(sessionId, '/messages/send-text', {
     method: 'POST',
@@ -305,8 +333,8 @@ export async function openwaSendText(
     body: JSON.stringify({ chatId, text }),
   });
   if (!res.ok) {
-    const body = await res.text();
-    return { ok: false, status: res.status, error: body || 'Falha ao enviar pelo WhatsApp Business.' };
+    const rawBody = await res.text();
+    return { ok: false, status: res.status, ...friendlyOpenwaError(rawBody) };
   }
   const data = (await res.json()) as { messageId: string };
   return { ok: true, messageId: data.messageId };

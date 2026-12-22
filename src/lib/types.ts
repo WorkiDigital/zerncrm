@@ -66,6 +66,8 @@ export interface Conversation {
   url?: string | null;
   contactBlocked?: boolean;
   metadata?: Record<string, unknown>;
+  /** Grupo de WhatsApp (jid "...@g.us") — não tem telefone próprio e não vira lead sozinho. */
+  isGroup?: boolean;
   /** Click-to-WhatsApp ad that started the conversation (when known). */
   adAttribution?: {
     adId?: string;

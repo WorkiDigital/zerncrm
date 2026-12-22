@@ -35,8 +35,10 @@ export function ConversationRow({
 
   // CONTACT id (their phone or handle): useful when names are ambiguous or
   // are just the verified business name. Hidden when it would repeat the name.
-  const contactId =
-    conversation.platform === 'whatsapp'
+  // Grupo não tem telefone — o jid (@g.us) nunca é formatado como número.
+  const contactId = conversation.isGroup
+    ? 'Grupo'
+    : conversation.platform === 'whatsapp'
       ? conversation.participantId && conversation.participantId !== conversation.participantName
         ? formatPhonePretty(`+${conversation.participantId}`)
         : null
