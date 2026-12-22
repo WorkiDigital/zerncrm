@@ -1,6 +1,6 @@
 import { guardConversation } from '@/lib/server/access';
 import { recordSent } from '@/lib/server/ledger';
-import { OPENWA_ACCOUNT_ID, openwaListMessages, openwaSendText } from '@/lib/server/openwa';
+import { openwaListMessages, openwaSendText, openwaSessionIdOf } from '@/lib/server/openwa';
 import {
   forwardMultipart,
   hasApiKey,
@@ -21,10 +21,11 @@ export async function GET(req: Request, ctx: Ctx) {
   if (denied) return denied;
 
   const url = new URL(req.url);
-  if (url.searchParams.get('accountId') === OPENWA_ACCOUNT_ID) {
+  const openwaSession = openwaSessionIdOf(url.searchParams.get('accountId') ?? '');
+  if (openwaSession) {
     const sortOrder = url.searchParams.get('sortOrder') === 'desc' ? 'desc' : 'asc';
     const limit = Number(url.searchParams.get('limit')) || undefined;
-    const messages = await openwaListMessages(conversationId, { limit, sortOrder });
+    const messages = await openwaListMessages(openwaSession, conversationId, { limit, sortOrder });
     return Response.json({ messages });
   }
 
@@ -73,7 +74,8 @@ export async function POST(req: Request, ctx: Ctx) {
     const id = (body as { accountId?: unknown } | null)?.accountId;
     accountId = typeof id === 'string' ? id : null;
 
-    if (accountId === OPENWA_ACCOUNT_ID) {
+    const openwaSession = accountId ? openwaSessionIdOf(accountId) : null;
+    if (openwaSession) {
       const text = (body as { message?: unknown } | null)?.message;
       if (typeof text !== 'string' || !text.trim()) {
         return Response.json(
@@ -81,7 +83,7 @@ export async function POST(req: Request, ctx: Ctx) {
           { status: 400 },
         );
       }
-      const sent = await openwaSendText(conversationId, text);
+      const sent = await openwaSendText(openwaSession, conversationId, text);
       if (!sent.ok) return Response.json({ error: sent.error, code: 'upstream_error' }, { status: sent.status });
       await recordSent(await createClient(), {
         messageId: sent.messageId,

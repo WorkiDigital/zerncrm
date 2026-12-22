@@ -25,6 +25,14 @@ export async function getAccess(): Promise<Access | Response> {
   return { db, member };
 }
 
+/** Mesma checagem de `getAccess`, exigindo também que a pessoa seja administradora. */
+export async function requireAdmin(): Promise<Access | Response> {
+  const access = await getAccess();
+  if (access instanceof Response) return access;
+  if (access.member.role !== 'admin') return deny(403, 'Só administradores podem fazer isso.');
+  return access;
+}
+
 /**
  * Confere o que a pessoa pode fazer com uma conversa. `send` exige a permissão de enviar mensagens;
  * quem só vê os próprios leads só chega nas conversas dos leads em que é o responsável.

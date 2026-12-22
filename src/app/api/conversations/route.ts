@@ -3,7 +3,7 @@ import { canSeeChannel, seesAllChannels } from '@/lib/crm-access';
 import { getAccess, guardSend, visibleConversationIds } from '@/lib/server/access';
 import { readBlocklist } from '@/lib/server/form-leads';
 import { isBlocked } from '@/lib/blocklist';
-import { OPENWA_ACCOUNT_ID, openwaConfigured, openwaListConversations } from '@/lib/server/openwa';
+import { openwaConfigured, openwaListConversations, openwaSessionIdOf } from '@/lib/server/openwa';
 import { createClient } from '@/lib/supabase/server';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import type { Conversation } from '@/lib/types';
@@ -38,12 +38,13 @@ export async function GET(req: Request) {
 
   // Canal WhatsApp Business (OpenWA, não oficial): não passa pela Zernio, é consultado à parte.
   const requestedAccountId = params.get('accountId');
-  if (requestedAccountId === OPENWA_ACCOUNT_ID) {
+  const requestedOpenwaSession = requestedAccountId ? openwaSessionIdOf(requestedAccountId) : null;
+  if (requestedOpenwaSession) {
     if (!canSeeChannel(member, 'whatsapp')) return Response.json({ data: [], pagination: { hasMore: false } });
     const visible = await visibleConversationIds();
     if (visible instanceof Response) return visible;
     const blocked = await readBlocklist(await createClient());
-    const conversations = (await openwaListConversations()).filter(
+    const conversations = (await openwaListConversations(requestedOpenwaSession)).filter(
       (c) =>
         !isBlocked(blocked, c.participantUsername, c.updatedTime) &&
         (!visible || visible.has(c.id)),
@@ -98,9 +99,12 @@ export async function GET(req: Request) {
     (body.data ?? []).filter((c) => typeof c.accountId === 'string' && selected.has(c.accountId)),
   );
 
-  if (selected.has(OPENWA_ACCOUNT_ID) && openwaConfigured() && canSeeChannel(member, 'whatsapp')) {
-    const openwaConversations: Conversation[] = onlyVisible(await openwaListConversations());
-    data = [...data, ...openwaConversations];
+  if (openwaConfigured() && canSeeChannel(member, 'whatsapp')) {
+    const openwaSessions = [...selected].map(openwaSessionIdOf).filter((id): id is string => id !== null);
+    for (const sessionId of openwaSessions) {
+      const openwaConversations: Conversation[] = onlyVisible(await openwaListConversations(sessionId));
+      data = [...data, ...openwaConversations];
+    }
   }
 
   // Spread preserves pagination and meta (incl. meta.failedAccounts) as-is.

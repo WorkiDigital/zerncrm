@@ -7,7 +7,7 @@ import { computeMessageStats, type Direction } from '@/lib/message-stats';
 import { canSeeChannel } from '@/lib/crm-access';
 import { getAccess } from '@/lib/server/access';
 import { importFormLeads, readBlocklist, type FormImportResult } from '@/lib/server/form-leads';
-import { OPENWA_ACCOUNT_ID, openwaConfigured, openwaListConversations } from '@/lib/server/openwa';
+import { openwaConfigured, openwaListConversations, openwaSessionIdOf } from '@/lib/server/openwa';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import { hasApiKey, missingKeyResponse, passthrough, zernioFetch } from '@/lib/server/zernio';
 import { createClient } from '@/lib/supabase/server';
@@ -118,8 +118,12 @@ export async function POST(req: Request) {
   }
 
   // Canal WhatsApp Business (OpenWA, não oficial): mesma esteira de leads, conversas à parte.
-  if (selected.has(OPENWA_ACCOUNT_ID) && openwaConfigured()) {
-    conversations.push(...(await openwaListConversations()));
+  // Pode haver várias instâncias ao mesmo tempo, uma conta (accountId) por instância.
+  if (openwaConfigured()) {
+    const openwaSessions = [...selected].map(openwaSessionIdOf).filter((id): id is string => id !== null);
+    for (const sessionId of openwaSessions) {
+      conversations.push(...(await openwaListConversations(sessionId)));
+    }
   }
 
   const blocked = await readBlocklist(supabase);
