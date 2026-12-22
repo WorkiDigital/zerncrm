@@ -2,6 +2,7 @@
 
 import { Suspense, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -75,90 +76,102 @@ function LoginForm() {
         <EagleBackdrop fit="cover" minWidth={1024} />
       </div>
       <div className="flex items-center justify-center p-6 lg:border-l lg:border-[var(--chat-border)]">
-        <form
-          onSubmit={onSubmit}
-          className="w-full max-w-sm space-y-4 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 shadow-sm"
-        >
-          <div className="text-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/aguia-marca.png"
-              alt=""
-              width={64}
-              height={64}
-              className="mx-auto size-16"
-            />
-            {/* Fica invisível até o texto salvo chegar, para o padrão não piscar antes do texto escolhido. */}
-            <div className={brand ? undefined : 'invisible'}>
-              <h1 className="mt-3 text-lg font-semibold tracking-tight">{(brand ?? DEFAULT_LOGIN_BRAND).title}</h1>
-              {(brand ?? DEFAULT_LOGIN_BRAND).subtitle ? (
-                <p className="mt-1 text-sm text-muted-foreground">{(brand ?? DEFAULT_LOGIN_BRAND).subtitle}</p>
-              ) : null}
+        {signupDone ? (
+          <div className="w-full max-w-sm space-y-5 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 text-center shadow-sm">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-500/10">
+              <MailCheck className="size-8 text-emerald-600" strokeWidth={1.75} />
             </div>
+            <div className="space-y-1.5">
+              <h1 className="text-lg font-semibold tracking-tight">Confirme seu e-mail</h1>
+              <p className="text-sm text-muted-foreground">
+                Enviamos um link de confirmação para{' '}
+                <span className="font-medium text-foreground">{email}</span>. Abra o e-mail e clique no link para
+                ativar a conta.
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">Não encontrou? Olhe também a caixa de spam ou lixo eletrônico.</p>
+            <Button type="button" variant="outline" className="w-full" onClick={() => switchMode('signin')}>
+              Voltar para entrar
+            </Button>
           </div>
-
-          {signupDone ? (
-            <p className="text-center text-sm text-muted-foreground">
-              Cadastro criado. Confirme o e-mail que acabamos de enviar para {email} e depois entre normalmente.
-            </p>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="email">E-mail</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+        ) : (
+          <form
+            onSubmit={onSubmit}
+            className="w-full max-w-sm space-y-4 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-8 shadow-sm"
+          >
+            <div className="text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/aguia-marca.png"
+                alt=""
+                width={64}
+                height={64}
+                className="mx-auto size-16"
+              />
+              {/* Fica invisível até o texto salvo chegar, para o padrão não piscar antes do texto escolhido. */}
+              <div className={brand ? undefined : 'invisible'}>
+                <h1 className="mt-3 text-lg font-semibold tracking-tight">{(brand ?? DEFAULT_LOGIN_BRAND).title}</h1>
+                {(brand ?? DEFAULT_LOGIN_BRAND).subtitle ? (
+                  <p className="mt-1 text-sm text-muted-foreground">{(brand ?? DEFAULT_LOGIN_BRAND).subtitle}</p>
+                ) : null}
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Senha</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  minLength={mode === 'signup' ? 6 : undefined}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
+            </div>
 
-              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <div className="space-y-2">
+              <Label htmlFor="email">E-mail</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Senha</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                minLength={mode === 'signup' ? 6 : undefined}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
 
-              <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? 'Aguarde…' : mode === 'signup' ? 'Criar conta' : 'Entrar'}
-              </Button>
-            </>
-          )}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-          {mode === 'signin' ? (
-            <p className="text-center text-xs text-muted-foreground">
-              Não tem conta?{' '}
-              <button
-                type="button"
-                onClick={() => switchMode('signup')}
-                className="font-medium text-foreground underline underline-offset-2"
-              >
-                Criar conta
-              </button>
-            </p>
-          ) : (
-            <p className="text-center text-xs text-muted-foreground">
-              Já tem conta?{' '}
-              <button
-                type="button"
-                onClick={() => switchMode('signin')}
-                className="font-medium text-foreground underline underline-offset-2"
-              >
-                Entrar
-              </button>
-            </p>
-          )}
-        </form>
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy ? 'Aguarde…' : mode === 'signup' ? 'Criar conta' : 'Entrar'}
+            </Button>
+
+            {mode === 'signin' ? (
+              <p className="text-center text-xs text-muted-foreground">
+                Não tem conta?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('signup')}
+                  className="font-medium text-foreground underline underline-offset-2"
+                >
+                  Criar conta
+                </button>
+              </p>
+            ) : (
+              <p className="text-center text-xs text-muted-foreground">
+                Já tem conta?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('signin')}
+                  className="font-medium text-foreground underline underline-offset-2"
+                >
+                  Entrar
+                </button>
+              </p>
+            )}
+          </form>
+        )}
       </div>
     </div>
   );
