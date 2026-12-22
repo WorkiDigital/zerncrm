@@ -153,6 +153,8 @@ describe('rota nova não nasce sem proteção', () => {
     'guardConversation(',
     'guardSend(',
     'getAccess(',
+    // Mesma checagem de getAccess(), exigindo também administrador (src/lib/server/access.ts).
+    'requireAdmin(',
     'auth.getUser(',
     'verifyZernioSignature(',
   ];
