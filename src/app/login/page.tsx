@@ -26,12 +26,20 @@ function LoginForm() {
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
   const brand = useLoginBrand();
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(
     params.get('error') ? 'Não foi possível confirmar o e-mail. Tente entrar de novo.' : null,
   );
+  const [signupDone, setSignupDone] = useState(false);
+
+  function switchMode(m: 'signin' | 'signup') {
+    setMode(m);
+    setError(null);
+    setSignupDone(false);
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -39,6 +47,16 @@ function LoginForm() {
     setError(null);
     try {
       const supabase = createClient();
+      if (mode === 'signup') {
+        const { error: err } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+        });
+        if (err) throw err;
+        setSignupDone(true);
+        return;
+      }
       const { error: err } = await supabase.auth.signInWithPassword({ email, password });
       if (err) throw err;
       router.replace(next);
@@ -79,37 +97,67 @@ function LoginForm() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="email">E-mail</Label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Senha</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
+          {signupDone ? (
+            <p className="text-center text-sm text-muted-foreground">
+              Cadastro criado. Confirme o e-mail que acabamos de enviar para {email} e depois entre normalmente.
+            </p>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="email">E-mail</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Senha</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  minLength={mode === 'signup' ? 6 : undefined}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
 
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-          <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? 'Aguarde…' : 'Entrar'}
-          </Button>
-          <p className="text-center text-xs text-muted-foreground">
-            Sem acesso? Peça para o administrador criar o seu.
-          </p>
+              <Button type="submit" className="w-full" disabled={busy}>
+                {busy ? 'Aguarde…' : mode === 'signup' ? 'Criar conta' : 'Entrar'}
+              </Button>
+            </>
+          )}
+
+          {mode === 'signin' ? (
+            <p className="text-center text-xs text-muted-foreground">
+              Não tem conta?{' '}
+              <button
+                type="button"
+                onClick={() => switchMode('signup')}
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                Criar conta
+              </button>
+            </p>
+          ) : (
+            <p className="text-center text-xs text-muted-foreground">
+              Já tem conta?{' '}
+              <button
+                type="button"
+                onClick={() => switchMode('signin')}
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                Entrar
+              </button>
+            </p>
+          )}
         </form>
       </div>
     </div>
