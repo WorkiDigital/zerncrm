@@ -24,7 +24,9 @@ import type { Conversation, Selection } from '@/lib/types';
 
 /** URL param format: `${accountId}:${conversationId}` (account ids never contain ':'). */
 function parseSelection(param: string): Selection | null {
-  const sep = param.indexOf(':');
+  // Pelo último ":", não o primeiro: accountId pode ter ":" dentro dele
+  // (o WhatsApp Business usa "openwa:<id da sessão>").
+  const sep = param.lastIndexOf(':');
   if (sep <= 0 || sep === param.length - 1) return null;
   return { accountId: param.slice(0, sep), conversationId: param.slice(sep + 1) };
 }

@@ -70,6 +70,7 @@ export function ThreadPane({
   const {
     messages,
     isLoading,
+    error: messagesError,
     hasMore,
     loadOlder,
     loadingOlder,
@@ -370,6 +371,8 @@ export function ThreadPane({
         conversation={conversation}
         messages={messages}
         isLoading={isLoading}
+        error={messagesError?.message ?? null}
+        onRetry={() => void refreshHead()}
         hasMore={hasMore}
         loadingOlder={loadingOlder}
         loadOlder={loadOlder}

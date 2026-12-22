@@ -28,6 +28,9 @@ export interface MessageListProps {
   /** Chronological, oldest-top. */
   messages: Message[];
   isLoading: boolean;
+  /** Mensagem amigável do erro, quando a busca falhou (null = sem erro). */
+  error?: string | null;
+  onRetry?: () => void;
   hasMore: boolean;
   loadingOlder: boolean;
   loadOlder: () => Promise<boolean>;
@@ -56,6 +59,8 @@ export function MessageList({
   conversation,
   messages,
   isLoading,
+  error,
+  onRetry,
   hasMore,
   loadingOlder,
   loadOlder,
@@ -164,6 +169,16 @@ export function MessageList({
               />
             </div>
           ))
+        ) : messages.length === 0 && error ? (
+          <div className="flex flex-col items-center gap-2 py-8 text-center">
+            <p className="text-sm text-muted-foreground">Não foi possível carregar as mensagens.</p>
+            <p className="text-xs text-muted-foreground/70">{error}</p>
+            {onRetry && (
+              <Button variant="outline" size="sm" onClick={onRetry} className="mt-1">
+                Tentar de novo
+              </Button>
+            )}
+          </div>
         ) : messages.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             Nenhuma mensagem nesta conversa
