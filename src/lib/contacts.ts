@@ -31,6 +31,8 @@ export interface ContactFilters {
   stageId: string;
   /** '' = qualquer canal, 'whatsapp' ou 'instagram'. */
   platform: string;
+  /** '' = qualquer conta; senão o _id da conta (ex.: WhatsApp oficial vs WhatsApp Business). */
+  account: string;
 }
 
 export const EMPTY_CONTACT_FILTERS: ContactFilters = {
@@ -41,6 +43,7 @@ export const EMPTY_CONTACT_FILTERS: ContactFilters = {
   campaign: '',
   stageId: '',
   platform: '',
+  account: '',
 };
 
 export const PAGE_SIZES = [25, 50, 100] as const;
@@ -65,6 +68,7 @@ export function contactMatches(lead: Lead, f: ContactFilters, ctx: Pick<ContactC
   if (f.campaign && (lead.source?.campaignName || NO_CAMPAIGN) !== f.campaign) return false;
   if (f.stageId && lead.stage_id !== f.stageId) return false;
   if (f.platform && lead.platform !== f.platform) return false;
+  if (f.account && lead.account_id !== f.account) return false;
   return true;
 }
 
@@ -75,7 +79,8 @@ export function activeContactFilterCount(f: ContactFilters): number {
     (f.tagIds.length > 0 ? 1 : 0) +
     (f.campaign ? 1 : 0) +
     (f.stageId ? 1 : 0) +
-    (f.platform ? 1 : 0)
+    (f.platform ? 1 : 0) +
+    (f.account ? 1 : 0)
   );
 }
 

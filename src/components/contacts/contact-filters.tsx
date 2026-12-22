@@ -5,6 +5,7 @@ import { selectClass } from '@/components/pipeline/lead-sections';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useAccounts } from '@/hooks/useAccounts';
 import { activeContactFilterCount, EMPTY_CONTACT_FILTERS, type ContactFilters, type TagMode } from '@/lib/contacts';
 import { NO_CAMPAIGN } from '@/lib/crm-filters';
 import { memberName } from '@/lib/crm-access';
@@ -107,6 +108,12 @@ export function ContactFilterBar({
   const dirty = activeContactFilterCount(filters) > 0 || filters.query !== '';
   const select = `${selectClass} h-8 w-auto max-w-44 flex-none`;
 
+  // Mais de uma conta de WhatsApp (ex.: "WhatsApp oficial" + "WhatsApp Business"):
+  // dá pra escolher qual delas ver, igual no inbox.
+  const { accounts } = useAccounts();
+  const whatsappAccounts = accounts.filter((a) => a.platform === 'whatsapp');
+  const accountLabel = (a: (typeof accounts)[number]) => a.displayName || a.username || a._id;
+
   return (
     <div className="flex flex-none items-center gap-2 overflow-x-auto border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-4 py-2">
       <div className="relative flex-none">
@@ -161,6 +168,16 @@ export function ContactFilterBar({
           <option value="">Todos os canais</option>
           <option value="whatsapp">WhatsApp</option>
           <option value="instagram">Instagram</option>
+        </select>
+      )}
+      {showChannel && whatsappAccounts.length > 1 && (
+        <select aria-label="Conta de WhatsApp" className={select} value={filters.account} onChange={(e) => set({ account: e.target.value })}>
+          <option value="">WhatsApp: todas as contas</option>
+          {whatsappAccounts.map((a) => (
+            <option key={a._id} value={a._id}>
+              {accountLabel(a)}
+            </option>
+          ))}
         </select>
       )}
       {dirty && (
