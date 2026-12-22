@@ -108,10 +108,13 @@ export function ContactFilterBar({
   const dirty = activeContactFilterCount(filters) > 0 || filters.query !== '';
   const select = `${selectClass} h-8 w-auto max-w-44 flex-none`;
 
-  // Mais de uma conta de WhatsApp (ex.: "WhatsApp oficial" + "WhatsApp Business"):
-  // dá pra escolher qual delas ver, igual no inbox.
-  const { accounts } = useAccounts();
-  const whatsappAccounts = accounts.filter((a) => a.platform === 'whatsapp');
+  // Só canal/conta com conta marcada em Configurações ("Contas acompanhadas") — sem conta
+  // ativa, nem o canal nem a conta aparecem aqui. Mais de uma conta de WhatsApp (ex.:
+  // "WhatsApp oficial" + "WhatsApp Business"): dá pra escolher qual delas ver, igual no inbox.
+  const { accounts, selectedAccountIds } = useAccounts();
+  const activeAccounts = accounts.filter((a) => selectedAccountIds.includes(a._id));
+  const activePlatforms = new Set(activeAccounts.map((a) => a.platform));
+  const whatsappAccounts = activeAccounts.filter((a) => a.platform === 'whatsapp');
   const accountLabel = (a: (typeof accounts)[number]) => a.displayName || a.username || a._id;
 
   return (
@@ -163,11 +166,11 @@ export function ContactFilterBar({
           </option>
         ))}
       </select>
-      {showChannel && (
+      {showChannel && (activePlatforms.has('whatsapp') || activePlatforms.has('instagram')) && (
         <select aria-label="Canal" className={select} value={filters.platform} onChange={(e) => set({ platform: e.target.value })}>
           <option value="">Todos os canais</option>
-          <option value="whatsapp">WhatsApp</option>
-          <option value="instagram">Instagram</option>
+          {activePlatforms.has('whatsapp') && <option value="whatsapp">WhatsApp</option>}
+          {activePlatforms.has('instagram') && <option value="instagram">Instagram</option>}
         </select>
       )}
       {showChannel && whatsappAccounts.length > 1 && (

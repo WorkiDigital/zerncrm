@@ -43,9 +43,15 @@ export function FilterRow({
     value: InboxFilters[K],
   ) => void;
 }) {
-  // Só os canais que o admin liberou para esta pessoa (enquanto carrega, todos).
+  // Só os canais que o admin liberou para esta pessoa e que têm conta marcada em
+  // Configurações ("Contas acompanhadas") — sem conta ativa, o canal nem aparece aqui.
   const me = useMe();
-  const channels = CRM_PLATFORMS.filter((p) => !me.data || canSeeChannel(me.data, p));
+  const { accounts, selectedAccountIds } = useAccounts();
+  const activeAccounts = accounts.filter((a) => selectedAccountIds.includes(a._id));
+  const activePlatforms = new Set(activeAccounts.map((a) => a.platform));
+  const channels = CRM_PLATFORMS.filter(
+    (p) => (!me.data || canSeeChannel(me.data, p)) && activePlatforms.has(p),
+  );
   // filters.platform is a plain string (URL-sourced); narrow before indexing labels.
   const platform: Platform | null = (
     channels as readonly string[]
@@ -58,8 +64,7 @@ export function FilterRow({
 
   // Mais de uma conta de WhatsApp (ex.: "WhatsApp oficial" + "WhatsApp Business"):
   // dá pra escolher qual delas ver, além do canal.
-  const { accounts } = useAccounts();
-  const whatsappAccounts = accounts.filter((a) => a.platform === "whatsapp");
+  const whatsappAccounts = activeAccounts.filter((a) => a.platform === "whatsapp");
   const accountLabel = (a: (typeof accounts)[number]) => a.displayName || a.username || a._id;
   const selectedAccount = whatsappAccounts.find((a) => a._id === filters.account);
 
