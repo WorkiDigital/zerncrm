@@ -226,3 +226,45 @@ button,
   right: -8px;
   clip-path: polygon(0 0, 100% 0, 0 100%);
 }
+
+
+/* Inbox-only design tokens: the CRM's other screens retain their existing theme.
+   Warm neutrals + restrained gold, with green reserved for conversation status. */
+.crm-inbox {
+  --chat-canvas: #f6f5f1;
+  --chat-surface: #fff;
+  --chat-border: #e6e8e1;
+  --chat-hover: #f4f5f0;
+  --chat-input: #f5f6f2;
+  --inbox-selected: #f5efdf;
+  --inbox-selected-border: #e6d8b8;
+  --inbox-gold: #b2924d;
+  --inbox-unread: #227b54;
+  --inbox-action-bg: #282a25;
+  --inbox-action-fg: #fff;
+  --wa-bg: #f6f5f1;
+  --wa-in: #fff;
+  --wa-out: #e4f0e6;
+  --wa-meta: #607061;
+  --wa-chip: #fff;
+  --wa-chip-fg: #687067;
+}
+.dark .crm-inbox {
+  --chat-canvas: #171a17;
+  --chat-surface: #202420;
+  --chat-border: #343b34;
+  --chat-hover: #2a302a;
+  --chat-input: #272c27;
+  --inbox-selected: #373124;
+  --inbox-selected-border: #50452d;
+  --inbox-gold: #c5a565;
+  --inbox-unread: #227b54;
+  --inbox-action-bg: #c5a565;
+  --inbox-action-fg: #242823;
+  --wa-bg: #171a17;
+  --wa-in: #252c25;
+  --wa-out: #254433;
+  --wa-meta: #aab8aa;
+  --wa-chip: #252c25;
+  --wa-chip-fg: #aab8aa;
+}

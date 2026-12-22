@@ -8,6 +8,8 @@ import {
   Loader2,
   MapPin,
   MousePointerClick,
+  MessageSquare,
+  StickyNote,
   Paperclip,
   Send,
   SmilePlus,
@@ -30,6 +32,9 @@ import { messagePreviewText } from '@/lib/format';
 import { isWhatsAppOutside24h, makeOptimisticMessage } from '@/lib/optimistic';
 import { useEverOpened, useIdlePreload } from '@/hooks/useLazyMount';
 import { useTemplateComposer } from '@/hooks/useTemplateComposer';
+import { useAddNote, useLeads } from '@/hooks/useCrm';
+import { isGroupConversation } from '@/lib/inbox-filters';
+import { cn } from '@/lib/utils';
 import type { Account, Conversation, Message } from '@/lib/types';
 import type { InteractiveSendPayload } from './interactive-drawer';
 import type { ExtraMode, ExtraSendPayload } from './location-contact-drawer';
@@ -111,6 +116,12 @@ export function Composer({
   messagesLoading,
 }: ComposerProps) {
   const [text, setText] = useState('');
+  const [noteMode, setNoteMode] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
+  const { data: leads } = useLeads();
+  const noteLead = isGroupConversation(conversation) ? undefined : leads?.find((lead) => lead.account_id === conversation.accountId && lead.conversation_id === conversation.id);
+  const internalNote = noteMode && !!noteLead;
+  const addNote = useAddNote(noteLead?.id ?? '');
   const [sending, setSending] = useState(false);
   const [attachment, setAttachment] = useState<StagedAttachment | null>(null);
   const [recordingVoice, setRecordingVoice] = useState(false);
@@ -199,7 +210,7 @@ export function Composer({
 
   // Drag-and-drop anywhere over the thread: depth-counted enter/leave so
   // nested elements don't flicker the overlay, drop stages the file.
-  const dropEnabled = canAttach && !outside24h;
+  const dropEnabled = canAttach && !outside24h && !internalNote;
   useEffect(() => {
     if (!dropEnabled) return;
     const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Arquivos');
@@ -485,9 +496,45 @@ export function Composer({
     if (ok) template.reset();
   };
 
+  const busy = sending || recordingVoice || sendingInteractive || sendingExtra || sendingTemplate || addNote.isPending;
+  const modeBar = noteLead ? (
+    <div role="group" aria-label="Modo de composição" className="flex items-center gap-2">
+      <button type="button" disabled={busy} aria-pressed={!internalNote} onClick={() => setNoteMode(false)} className={cn('flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50', !internalNote && 'bg-[var(--chat-input)] text-foreground')}>
+        <MessageSquare className="size-3.5" /> Mensagem
+      </button>
+      <button type="button" disabled={busy} aria-pressed={internalNote} onClick={() => setNoteMode(true)} className={cn('flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50', internalNote && 'bg-[var(--inbox-selected)] text-primary')}>
+        <StickyNote className="size-3.5" /> Nota interna
+      </button>
+      {!outside24h && !internalNote && <span className="ml-auto hidden text-[11px] text-muted-foreground lg:inline">Enter para enviar · Shift + Enter para nova linha</span>}
+    </div>
+  ) : null;
+
+  if (internalNote && noteLead) {
+    return (
+      <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 md:px-5">
+        {modeBar}
+        <form
+          className="space-y-2 rounded-xl border border-[var(--inbox-selected-border)] bg-[var(--inbox-selected)] p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!noteDraft.trim() || addNote.isPending) return;
+            addNote.mutate(noteDraft, { onSuccess: () => { setNoteDraft(''); toast.success('Nota interna salva'); } });
+          }}
+        >
+          <p className="text-xs text-muted-foreground">Visível no CRM para a equipe autorizada. Não é enviada ao contato.</p>
+          <Textarea value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} aria-label="Nota interna" placeholder="Escreva uma nota sobre o atendimento…" rows={2} disabled={addNote.isPending} className="resize-none bg-[var(--chat-surface)]" />
+          <div className="flex justify-end">
+            <Button type="submit" size="sm" disabled={!noteDraft.trim() || addNote.isPending}>{addNote.isPending && <Loader2 className="size-4 animate-spin" />} Salvar nota</Button>
+          </div>
+        </form>
+      </footer>
+    );
+  }
+
   if (outside24h) {
     return (
-      <footer className="flex-none border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3">
+      <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 md:px-5">
+        {modeBar}
         <div className="space-y-3 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-warning-bg)] p-3">
           <p className="text-xs text-[var(--chat-warning-fg)]">
             Já se passaram mais de 24 horas desde a última mensagem deste contato. O WhatsApp só
@@ -510,7 +557,8 @@ export function Composer({
   }
 
   return (
-    <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3">
+    <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 md:px-5">
+      {modeBar}
       {/* Drop overlay: purely visual; the document-level listeners do the work. */}
       {dragging && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/80">
@@ -524,10 +572,10 @@ export function Composer({
         <div className="flex items-center gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-3 py-1.5">
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium">
-              Replying to{' '}
+              Respondendo a{' '}
               {replyingTo.direction === 'outgoing'
-                ? 'yourself'
-                : conversation.participantName || replyingTo.senderName || 'them'}
+                ? 'você mesmo'
+                : conversation.participantName || replyingTo.senderName || 'contato'}
             </div>
             <div className="truncate text-xs text-muted-foreground">
               {messagePreviewText(replyingTo)}
@@ -574,7 +622,7 @@ export function Composer({
         </div>
       )}
 
-      <div className="flex items-end gap-1 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-input)] px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-2 shadow-xs">
         {canAttach && (
           <input
             ref={fileInputRef}
@@ -611,7 +659,7 @@ export function Composer({
             }}
             placeholder="Digite uma mensagem…"
             aria-label="Mensagem"
-            className="max-h-36 min-h-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base shadow-none field-sizing-fixed focus-visible:ring-0 sm:text-sm"
+            className="max-h-36 min-h-10 w-full basis-full resize-none border-0 bg-transparent px-2 py-2 text-base shadow-none field-sizing-fixed focus-visible:ring-0 sm:text-sm"
           />
         )}
 
@@ -706,14 +754,14 @@ export function Composer({
 
         {!recordingVoice && (
           <Button
-            size="icon"
+            size="sm"
             onClick={() => void send()}
             disabled={(!text.trim() && !attachment) || sending || !!sendBlockedUntil}
             aria-label="Enviar mensagem"
             title={sendBlockedMessage ?? undefined}
-            className="size-8 shrink-0 rounded-lg"
+            className="ml-auto h-9 shrink-0 rounded-lg bg-[var(--inbox-action-bg)] px-3 text-[var(--inbox-action-fg)] hover:opacity-90"
           >
-            {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            Enviar {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>
         )}
       </div>

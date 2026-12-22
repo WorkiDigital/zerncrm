@@ -1,4 +1,5 @@
 import type { Conversation, Message } from './types';
+import { isGroupConversation } from './inbox-filters';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -97,14 +98,43 @@ export function dateSeparatorLabel(date: Date, now: Date = new Date()): string {
   });
 }
 
+/** Display a real contact number, never format a WhatsApp privacy JID as a phone. */
+export function conversationContactLabel(conv: Conversation): string | null {
+  if (isGroupConversation(conv)) return 'Grupo';
+  if (conv.platform !== 'whatsapp') {
+    return conv.participantUsername && conv.participantUsername !== conv.participantName
+      ? '@' + conv.participantUsername.replace(/^@/, '')
+      : null;
+  }
+
+  const privacyId = [conv.participantId, conv.id].find((id) => id?.endsWith('@lid'))?.split('@')[0];
+  for (const raw of [conv.participantUsername, conv.participantId]) {
+    if (!raw) continue;
+    const jid = /^(\d+)@(?:s\.whatsapp\.net|c\.us)$/.exec(raw);
+    if (!jid && !/^\+?[\d\s().-]+$/.test(raw)) continue;
+    const digits = (jid?.[1] ?? raw).replace(/\D/g, '');
+    if (digits === privacyId || !/^[1-9]\d{6,14}$/.test(digits)) continue;
+    if (conv.participantName && /^\+?[\d\s().-]+$/.test(conv.participantName) && conv.participantName.replace(/\D/g, '') === digits) return null;
+    return formatPhonePretty('+' + digits);
+  }
+  return null;
+}
+
 /** Best display name for a conversation row / thread header. */
 export function conversationDisplayName(conv: Conversation): string {
-  if (conv.participantName) return conv.participantName;
-  if (conv.participantUsername) return conv.participantUsername;
-  if (conv.platform === 'whatsapp' && conv.participantId) {
-    return formatPhonePretty(`+${conv.participantId}`);
+  const privacyJid = conv.platform === 'whatsapp'
+    ? [conv.participantId, conv.id].find((id) => id?.endsWith('@lid'))
+    : undefined;
+  const privacyId = privacyJid?.split('@')[0];
+  const isPrivacyIdentifier = (value?: string | null) =>
+    Boolean(privacyId && value && (value === privacyJid || value.replace(/^\+/, '') === privacyId));
+  if (conv.participantName && !isPrivacyIdentifier(conv.participantName)) return conv.participantName;
+  if (isGroupConversation(conv)) return 'Grupo';
+  if (conv.participantUsername && !isPrivacyIdentifier(conv.participantUsername)) return conv.participantUsername;
+  if (conv.platform === 'whatsapp' && conv.participantId && !privacyJid) {
+    return conversationContactLabel(conv) ?? 'Conversa';
   }
-  return 'Conversa';
+  return privacyJid ? 'Contato sem nome' : 'Conversa';
 }
 
 export function initials(name?: string): string {
