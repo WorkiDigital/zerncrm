@@ -1,5 +1,6 @@
 import { CRM_PLATFORMS } from '@/lib/capabilities';
 import type { Account, Profile } from '@/lib/types';
+import { OPENWA_ACCOUNT_ID, OPENWA_ACCOUNT_LABEL, ZERNIO_WHATSAPP_LABEL, openwaConfigured } from './openwa';
 import { passthrough, zernioFetch } from './zernio';
 
 export const SETTINGS_COOKIE_NAME = 'unified-inbox-settings';
@@ -38,10 +39,20 @@ export async function fetchMessageAccounts(opts?: {
   const accountsBody = (await accountsRes.json()) as { accounts?: Account[] };
   const profilesBody = (await profilesRes.json()) as { profiles?: Profile[] };
 
-  const accounts = (accountsBody.accounts ?? []).filter(
-    (a) =>
-      CRM_PLATFORMS.includes(a.platform) && a.isActive !== false && a.enabled !== false,
-  );
+  const accounts = (accountsBody.accounts ?? [])
+    .filter((a) => CRM_PLATFORMS.includes(a.platform) && a.isActive !== false && a.enabled !== false)
+    // A conta de WhatsApp da Zernio é a oficial (Meta Cloud API): o rótulo deixa isso claro
+    // ao lado do canal "WhatsApp Business" (não oficial, QR code), quando ele existe.
+    .map((a) => (a.platform === 'whatsapp' ? { ...a, displayName: ZERNIO_WHATSAPP_LABEL } : a));
+  if (openwaConfigured()) {
+    accounts.push({
+      _id: OPENWA_ACCOUNT_ID,
+      platform: 'whatsapp',
+      displayName: OPENWA_ACCOUNT_LABEL,
+      isActive: true,
+      enabled: true,
+    });
+  }
   const data = { accounts, profiles: profilesBody.profiles ?? [] };
   cache = { data, expiresAt: Date.now() + ACCOUNTS_CACHE_TTL_MS };
   return data;

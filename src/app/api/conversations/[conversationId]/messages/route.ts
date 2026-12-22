@@ -1,5 +1,6 @@
 import { guardConversation } from '@/lib/server/access';
 import { recordSent } from '@/lib/server/ledger';
+import { OPENWA_ACCOUNT_ID, openwaListMessages, openwaSendText } from '@/lib/server/openwa';
 import {
   forwardMultipart,
   hasApiKey,
@@ -18,6 +19,15 @@ export async function GET(req: Request, ctx: Ctx) {
   const { conversationId } = await ctx.params;
   const denied = await guardConversation(conversationId, 'read', req);
   if (denied) return denied;
+
+  const url = new URL(req.url);
+  if (url.searchParams.get('accountId') === OPENWA_ACCOUNT_ID) {
+    const sortOrder = url.searchParams.get('sortOrder') === 'desc' ? 'desc' : 'asc';
+    const limit = Number(url.searchParams.get('limit')) || undefined;
+    const messages = await openwaListMessages(conversationId, { limit, sortOrder });
+    return Response.json({ messages });
+  }
+
   return proxy({
     req,
     path: `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`,
@@ -62,6 +72,26 @@ export async function POST(req: Request, ctx: Ctx) {
     kind = kindOfSendBody(body);
     const id = (body as { accountId?: unknown } | null)?.accountId;
     accountId = typeof id === 'string' ? id : null;
+
+    if (accountId === OPENWA_ACCOUNT_ID) {
+      const text = (body as { message?: unknown } | null)?.message;
+      if (typeof text !== 'string' || !text.trim()) {
+        return Response.json(
+          { error: 'Só texto é suportado no WhatsApp Business por enquanto.', code: 'invalid_field_value' },
+          { status: 400 },
+        );
+      }
+      const sent = await openwaSendText(conversationId, text);
+      if (!sent.ok) return Response.json({ error: sent.error, code: 'upstream_error' }, { status: sent.status });
+      await recordSent(await createClient(), {
+        messageId: sent.messageId,
+        accountId,
+        conversationId,
+        kind,
+      });
+      return Response.json({ data: { messageId: sent.messageId } });
+    }
+
     upstream = await zernioFetch(path, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
