@@ -34,6 +34,8 @@ export interface Message {
   createdAt: string;
   senderId?: string;
   senderName?: string;
+  /** Telefone resolvido do remetente (grupo de WhatsApp), só quando não há senderName. */
+  senderPhone?: string | null;
   attachments?: Attachment[];
   metadata?: Record<string, unknown>;
   /** Como a Zernio diz que a mensagem saiu (api, dashboard, automação...). */
@@ -68,6 +70,8 @@ export interface Conversation {
   metadata?: Record<string, unknown>;
   /** Grupo de WhatsApp (jid "...@g.us") — não tem telefone próprio e não vira lead sozinho. */
   isGroup?: boolean;
+  /** Quem mandou a última mensagem (só em grupo), pra prévia "Nome: mensagem" na lista. */
+  lastMessageSenderName?: string | null;
   /** Click-to-WhatsApp ad that started the conversation (when known). */
   adAttribution?: {
     adId?: string;

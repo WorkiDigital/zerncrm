@@ -122,6 +122,115 @@ async function enrichPictures(sessionId: string, chatIds: string[]): Promise<voi
   }
 }
 
+// Resolve o telefone por trás de um @lid (privacy id) de autor de mensagem de grupo.
+// Sem endpoint em lote (ao contrário das fotos): um GET por id, sequencial, com orçamento de tempo.
+const PHONE_TTL_MS = 60 * 60_000;
+const NO_PHONE_TTL_MS = 5 * 60_000;
+const PHONE_FETCH_BUDGET_MS = 6_000;
+const MAX_CACHED_PHONES = 5_000;
+
+const phoneCache = new Map<string, { phone: string | null; expiresAt: number }>();
+const phoneRequests = new Map<string, Promise<void>>();
+
+function phoneKey(sessionId: string, authorId: string): string {
+  return JSON.stringify([sessionId, authorId]);
+}
+
+function cachedPhoneFor(sessionId: string, authorId: string): string | null | undefined {
+  const entry = phoneCache.get(phoneKey(sessionId, authorId));
+  return entry && entry.expiresAt > Date.now() ? entry.phone : undefined;
+}
+
+function rememberPhone(sessionId: string, authorId: string, phone: string | null): void {
+  const key = phoneKey(sessionId, authorId);
+  phoneCache.delete(key);
+  phoneCache.set(key, { phone, expiresAt: Date.now() + (phone === null ? NO_PHONE_TTL_MS : PHONE_TTL_MS) });
+  if (phoneCache.size > MAX_CACHED_PHONES) {
+    const oldest = phoneCache.keys().next().value;
+    if (oldest !== undefined) phoneCache.delete(oldest);
+  }
+}
+
+async function refreshAuthorPhones(sessionId: string, authorIds: string[]): Promise<void> {
+  const missing = [...new Set(authorIds)].filter((id) => cachedPhoneFor(sessionId, id) === undefined);
+  if (!missing.length) return;
+  const signal = AbortSignal.timeout(PHONE_FETCH_BUDGET_MS);
+  try {
+    for (const id of missing) {
+      if (signal.aborted) break;
+      try {
+        const res = await sessionFetch(sessionId, `/contacts/${encodeURIComponent(id)}/phone`, { signal });
+        if (!res.ok) {
+          rememberPhone(sessionId, id, null);
+          continue;
+        }
+        const data = (await res.json()) as { phone?: string | null };
+        rememberPhone(sessionId, id, typeof data.phone === 'string' ? data.phone : null);
+      } catch {
+        // Uma falha pontual não deve travar as demais; tenta de novo no próximo poll.
+      }
+    }
+  } catch {
+    // Orçamento de tempo estourado: o resto fica sem telefone até o próximo poll.
+  }
+}
+
+async function enrichAuthorPhones(sessionId: string, authorIds: string[]): Promise<void> {
+  const pending = phoneRequests.get(sessionId);
+  if (pending) return pending;
+  const request = refreshAuthorPhones(sessionId, authorIds);
+  phoneRequests.set(sessionId, request);
+  try {
+    await request;
+  } finally {
+    if (phoneRequests.get(sessionId) === request) phoneRequests.delete(sessionId);
+  }
+}
+
+/** Telefone do autor de uma mensagem de grupo, só quando dá pra resolver sem mostrar o id cru. */
+function authorPhoneFallback(sessionId: string, author: string | null | undefined): string | null {
+  if (!author) return null;
+  if (author.endsWith('@c.us') || author.endsWith('@s.whatsapp.net')) return author.split('@')[0];
+  if (author.endsWith('@lid')) return cachedPhoneFor(sessionId, author) ?? null;
+  return null;
+}
+
+// Nome/telefone de quem mandou a última mensagem de um grupo, pra prévia "Nome: mensagem" na
+// lista de conversas. A API de chats não devolve isso, então olhamos a última mensagem guardada;
+// a chave inclui o timestamp, então um grupo sem mensagem nova nunca é buscado de novo.
+const LAST_SENDER_TTL_MS = 60 * 60_000;
+const MAX_CACHED_LAST_SENDERS = 2_000;
+const lastSenderCache = new Map<string, { name: string | null; expiresAt: number }>();
+
+function lastSenderKey(sessionId: string, chatId: string, timestamp: number): string {
+  return JSON.stringify([sessionId, chatId, timestamp]);
+}
+
+function rememberLastSender(key: string, name: string | null): void {
+  lastSenderCache.delete(key);
+  lastSenderCache.set(key, { name, expiresAt: Date.now() + LAST_SENDER_TTL_MS });
+  if (lastSenderCache.size > MAX_CACHED_LAST_SENDERS) {
+    const oldest = lastSenderCache.keys().next().value;
+    if (oldest !== undefined) lastSenderCache.delete(oldest);
+  }
+}
+
+async function enrichLastGroupSenders(sessionId: string, groups: OpenwaChat[]): Promise<void> {
+  const pending = groups.filter((c) => !lastSenderCache.has(lastSenderKey(sessionId, c.id, c.timestamp ?? 0)));
+  if (!pending.length) return;
+  const signal = AbortSignal.timeout(PICTURE_FETCH_BUDGET_MS);
+  for (const chat of pending) {
+    if (signal.aborted) break;
+    const key = lastSenderKey(sessionId, chat.id, chat.timestamp ?? 0);
+    try {
+      const last = (await openwaListMessages(sessionId, chat.id, { limit: 1, sortOrder: 'desc' }))[0];
+      rememberLastSender(key, last ? (last.senderName ?? null) : null);
+    } catch {
+      // Sem a última mensagem, a prévia só fica sem o nome do remetente — nada quebra.
+    }
+  }
+}
+
 interface OpenwaChat {
   id: string;
   name?: string;
@@ -140,6 +249,9 @@ interface OpenwaStoredMessage {
   chatId: string;
   from?: string | null;
   to?: string | null;
+  /** JID de quem mandou, em grupo (o `from` é o jid do grupo, não de quem escreveu). */
+  author?: string | null;
+  /** Nome de quem mandou, em grupo; a API não chama isso de "senderName". */
   chatName?: string | null;
   body?: string | null;
   type?: string;
@@ -151,6 +263,7 @@ interface OpenwaStoredMessage {
 
 function chatToConversation(sessionId: string, c: OpenwaChat): Conversation {
   const isGroup = Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us');
+  const lastSender = isGroup ? lastSenderCache.get(lastSenderKey(sessionId, c.id, c.timestamp ?? 0)) : undefined;
   return {
     id: c.id,
     accountId: openwaAccountId(sessionId),
@@ -160,6 +273,7 @@ function chatToConversation(sessionId: string, c: OpenwaChat): Conversation {
     participantUsername: isGroup ? null : (c.phone ?? c.id.split('@')[0] ?? null),
     participantPicture: cachedPicture(sessionId, c.id) ?? null,
     lastMessage: c.lastMessage ?? '',
+    lastMessageSenderName: lastSender?.name ?? null,
     updatedTime: new Date((c.timestamp ?? 0) * 1000).toISOString(),
     status: c.archived ? 'archived' : 'active',
     unreadCount: c.unreadCount,
@@ -176,8 +290,9 @@ function storedToMessage(sessionId: string, m: OpenwaStoredMessage): Message {
     message: m.body ?? '',
     direction: m.direction,
     createdAt: m.timestamp ? new Date(m.timestamp * 1000).toISOString() : m.createdAt,
-    senderId: m.from ?? undefined,
+    senderId: m.author ?? m.from ?? undefined,
     senderName: m.chatName ?? undefined,
+    senderPhone: authorPhoneFallback(sessionId, m.author),
     deliveryStatus: m.status === 'pending' ? undefined : (m.status as Message['deliveryStatus']),
   };
 }
@@ -189,6 +304,8 @@ export async function openwaListConversations(sessionId: string): Promise<Conver
   if (!res.ok) return [];
   const chats = (await res.json()) as OpenwaChat[];
   await enrichPictures(sessionId, chats.map((c) => c.id));
+  const groups = chats.filter((c) => Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us'));
+  await enrichLastGroupSenders(sessionId, groups);
   return chats.map((c) => chatToConversation(sessionId, c));
 }
 
@@ -207,6 +324,10 @@ export async function openwaListMessages(
   const res = await sessionFetch(sessionId, `/messages?${params}`);
   if (!res.ok) return [];
   const body = (await res.json()) as { messages?: OpenwaStoredMessage[] };
+  const lidAuthors = (body.messages ?? [])
+    .map((m) => m.author)
+    .filter((id): id is string => !!id && id.endsWith('@lid'));
+  if (lidAuthors.length) await enrichAuthorPhones(sessionId, lidAuthors);
   const rows = (body.messages ?? []).map((m) => storedToMessage(sessionId, m));
   // A API devolve mais recente primeiro; o CRM, por padrão, quer do mais antigo pro mais novo.
   if (opts?.sortOrder !== 'desc') rows.reverse();

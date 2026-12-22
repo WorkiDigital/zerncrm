@@ -5,7 +5,7 @@ import { Copy, MapPin, Pencil, Reply, Trash2, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { QUICK_REACTIONS, supportsDelete, supportsEdit, supportsReactions, supportsReply } from '@/lib/capabilities';
-import { messagePreviewText } from '@/lib/format';
+import { formatPhonePretty, groupSenderColor, messagePreviewText } from '@/lib/format';
 import {
   getContacts,
   getLocation,
@@ -35,6 +35,8 @@ export interface MessageBubbleProps {
   onDelete: (msg: Message) => void;
   /** First bubble of a same-side run: gets the WhatsApp tail. */
   tail?: boolean;
+  /** Grupo de WhatsApp: mostra o nome de quem mandou acima do balão (1º bolha de cada remetente). */
+  showSender?: boolean;
 }
 
 /** Quick-reaction emoji + contextual action buttons, shared by the hover toolbar (sm+) and the long-press popover (touch). */
@@ -154,8 +156,13 @@ export function MessageBubble({
   onEdit,
   onDelete,
   tail = true,
+  showSender = false,
 }: MessageBubbleProps) {
   const outgoing = msg.direction === 'outgoing';
+  // Nunca mostra o jid cru (ex.: um @lid) — só o nome, ou o telefone quando dá pra resolver.
+  const senderLabel = showSender
+    ? (msg.senderName ?? (msg.senderPhone ? formatPhonePretty(`+${msg.senderPhone}`) : null))
+    : null;
   const platform = conversation.platform;
   const optimistic = isOptimisticId(msg.id);
   const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
@@ -281,6 +288,15 @@ export function MessageBubble({
               highlighted && 'ring-2 ring-primary/70',
             )}
           >
+            {senderLabel && (
+              <p
+                className="mb-0.5 truncate text-[13px] font-medium"
+                style={{ color: groupSenderColor(msg.senderId ?? senderLabel) }}
+              >
+                {senderLabel}
+              </p>
+            )}
+
             {/* Quoted message this one replies to (WhatsApp context / Telegram reply). */}
             {quotedId && (
               <button

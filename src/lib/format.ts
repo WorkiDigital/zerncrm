@@ -123,3 +123,12 @@ export function avatarStyle(seed?: string | null): { backgroundColor: string; co
   const hue = text ? hash % 360 : 220;
   return { backgroundColor: `hsl(${hue} 45% 40%)`, color: '#fff' };
 }
+
+/** Cor fixa por remetente, pro nome acima do balão em grupo de WhatsApp (estilo WhatsApp). */
+export function groupSenderColor(seed?: string | null): string {
+  const text = (seed ?? '').trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+  const hue = text ? hash % 360 : 220;
+  return `hsl(${hue} 65% 38%)`;
+}

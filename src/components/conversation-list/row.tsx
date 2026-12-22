@@ -33,6 +33,11 @@ export function ConversationRow({
   const name = conversationDisplayName(conversation);
   const unread = Boolean(conversation.unreadCount);
 
+  // Em grupo, a prévia mostra quem mandou: "Fulano: última mensagem" — igual ao WhatsApp.
+  const preview = conversation.isGroup && conversation.lastMessageSenderName
+    ? `${conversation.lastMessageSenderName}: ${localizePreview(conversation.lastMessage)}`
+    : localizePreview(conversation.lastMessage);
+
   // CONTACT id (their phone or handle): useful when names are ambiguous or
   // are just the verified business name. Hidden when it would repeat the name.
   // Grupo não tem telefone — o jid (@g.us) nunca é formatado como número.
@@ -103,7 +108,7 @@ export function ConversationRow({
               unread ? 'font-medium text-foreground' : 'text-muted-foreground',
             )}
           >
-            {localizePreview(conversation.lastMessage)}
+            {preview}
           </span>
           {unread && <span className="ml-auto size-2 flex-none rounded-full bg-primary" />}
         </div>

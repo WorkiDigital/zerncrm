@@ -204,8 +204,10 @@ export function MessageList({
               const prev = i > 0 ? messages[i - 1] : null;
               const showDaySeparator =
                 !prev || msgDate.toDateString() !== new Date(prev.createdAt).toDateString();
-              // A run = consecutive bubbles from the same side on the same day.
-              // Only the first one gets the tail and the larger gap above it.
+              // A run = consecutive bubbles from the same side on the same day. In a group, an
+              // incoming run also breaks when the sender changes (WhatsApp shows the name once
+              // per sender run). Only the first one gets the tail and the larger gap above it.
+              const sameSender = !conversation.isGroup || prev?.senderId === msg.senderId;
               const firstInRun =
                 showDaySeparator ||
                 !prev ||
@@ -213,7 +215,9 @@ export function MessageList({
                 prev.isDeleted ||
                 isCallEvent(prev.metadata) ||
                 msg.isDeleted ||
-                isCallEvent(msg.metadata);
+                isCallEvent(msg.metadata) ||
+                !sameSender;
+              const showSender = conversation.isGroup && msg.direction === 'incoming' && firstInRun;
 
               return (
                 <Fragment key={msg.id}>
@@ -234,6 +238,7 @@ export function MessageList({
                     <MessageBubble
                       msg={msg}
                       tail={firstInRun}
+                      showSender={showSender}
                       conversation={conversation}
                       messageById={messageById}
                       highlighted={highlightedMessageId === msg.id}
