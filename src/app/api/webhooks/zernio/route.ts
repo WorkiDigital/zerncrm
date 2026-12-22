@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { agentTriggerConfig, fireAgent, shouldTriggerAgent } from '@/lib/agent-trigger';
 import { buildPushPayload, verifyZernioSignature } from '@/lib/push';
 import { pushConfigured, sendPush, type PushTarget } from '@/lib/server/push';
 import { supabaseEnv } from '@/lib/supabase/env';
@@ -31,6 +32,10 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: 'Corpo inválido.' }, { status: 400 });
   }
+
+  // Teste do atendimento automático (desligado sem as variáveis ROUTINE_*).
+  const agent = agentTriggerConfig(process.env);
+  if (agent && shouldTriggerAgent(event, agent)) await fireAgent(agent);
 
   const payload = buildPushPayload(event);
   if (!payload) return NextResponse.json({ ok: true, ignored: true });
