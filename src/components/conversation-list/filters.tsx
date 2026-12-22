@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CRM_PLATFORMS } from "@/lib/capabilities";
 import { canSeeChannel } from "@/lib/crm-access";
+import { useAccounts } from "@/hooks/useAccounts";
 import { useMe } from "@/hooks/useCrm";
 import { cn } from "@/lib/utils";
 import type { InboxFilters } from "@/hooks/useUrlFilters";
@@ -55,6 +56,13 @@ export function FilterRow({
     SORT_OPTIONS.find((o) => o.value === filters.sort)?.short ??
     SORT_OPTIONS[0].short;
 
+  // Mais de uma conta de WhatsApp (ex.: "WhatsApp oficial" + "WhatsApp Business"):
+  // dá pra escolher qual delas ver, além do canal.
+  const { accounts } = useAccounts();
+  const whatsappAccounts = accounts.filter((a) => a.platform === "whatsapp");
+  const accountLabel = (a: (typeof accounts)[number]) => a.displayName || a.username || a._id;
+  const selectedAccount = whatsappAccounts.find((a) => a._id === filters.account);
+
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {channels.length > 1 && (
@@ -84,6 +92,32 @@ export function FilterRow({
                 <PlatformIcon platform={p} className="size-4" />
                 {PLATFORM_LABELS[p]}
                 <ItemCheck active={platform === p} />
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+
+      {whatsappAccounts.length > 1 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Filtrar por conta de WhatsApp"
+            className={cn(PILL_CLASS, selectedAccount && "text-foreground")}
+          >
+            <span className="truncate">
+              {selectedAccount ? accountLabel(selectedAccount) : "WhatsApp: todas as contas"}
+            </span>
+            <ChevronDown className="size-3 flex-none opacity-60" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-56">
+            <DropdownMenuItem onSelect={() => setFilter("account", "")}>
+              Todas as contas
+              <ItemCheck active={!filters.account} />
+            </DropdownMenuItem>
+            {whatsappAccounts.map((a) => (
+              <DropdownMenuItem key={a._id} onSelect={() => setFilter("account", a._id)}>
+                <span className="truncate">{accountLabel(a)}</span>
+                <ItemCheck active={filters.account === a._id} />
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
