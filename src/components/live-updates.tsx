@@ -101,7 +101,7 @@ export function LiveUpdates() {
     };
   }, [metaOn]);
 
-  // The inbox list polls every 10 s: a change there means a message arrived.
+  // The inbox list polls every 20 s: a change there means a message arrived.
   useEffect(() => {
     if (!enabled) return;
     let previous: string | undefined;

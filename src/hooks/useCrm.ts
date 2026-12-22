@@ -26,7 +26,7 @@ import { phoneKey } from '@/lib/meta-capi';
 import { createClient } from '@/lib/supabase/client';
 import type { Conversation } from '@/lib/types';
 
-export const SYNC_INTERVAL_MS = 30_000;
+export const SYNC_INTERVAL_MS = 45_000;
 const LEADS_REFRESH_MS = 20_000;
 
 export const crmKeys = {

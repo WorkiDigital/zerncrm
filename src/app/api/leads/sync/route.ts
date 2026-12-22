@@ -17,7 +17,7 @@ const MAX_INSTAGRAM_PAGES = 3;
 const MAX_FORM_FETCHES = 25;
 const CONCURRENCY = 5;
 /** Leads whose messages are read per sync, so the first runs fill in the history gradually. */
-const MAX_STATS_PER_SYNC = 30;
+const MAX_STATS_PER_SYNC = 10;
 const MESSAGES_PAGE = 100;
 /** Meta's own service chat, not a customer. */
 const SYSTEM_PARTICIPANTS = new Set(['WhatsApp Business']);
