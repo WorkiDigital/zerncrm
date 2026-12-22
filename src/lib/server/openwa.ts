@@ -10,6 +10,8 @@ const API_KEY = process.env.OPENWA_API_KEY || '';
 
 const ACCOUNT_PREFIX = 'openwa:';
 
+export const ZERNIO_WHATSAPP_LABEL = 'WhatsApp oficial';
+
 export function openwaConfigured(): boolean {
   return Boolean(BASE && API_KEY);
 }
