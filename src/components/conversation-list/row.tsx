@@ -69,7 +69,7 @@ export function ConversationRow({
       <div className="relative flex-none">
         <Avatar className="size-11">
           {conversation.participantPicture && (
-            <AvatarImage src={conversation.participantPicture} alt="" />
+            <AvatarImage src={conversation.participantPicture} alt="" referrerPolicy="no-referrer" />
           )}
           <AvatarFallback
             className="text-sm font-medium"

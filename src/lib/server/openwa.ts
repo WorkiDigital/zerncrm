@@ -36,6 +36,92 @@ function sessionFetch(sessionId: string, path: string, init?: RequestInit): Prom
   return openwaFetch(`/api/sessions/${sessionId}${path}`, init);
 }
 
+// The OpenWA batch endpoint accepts at most 50 ids and can return partial results.
+// Keep photos per session (the same chat can have different visibility in another session).
+// This bounded cache is local to the server process; a cold start simply fetches photos again.
+const PICTURE_BATCH_SIZE = 50;
+const PICTURE_TTL_MS = 15 * 60_000;
+const NO_PICTURE_TTL_MS = 60_000;
+const PICTURE_FETCH_BUDGET_MS = 10_000;
+const MAX_CACHED_PICTURES = 5_000;
+
+const pictureCache = new Map<string, { url: string | null; expiresAt: number }>();
+const pictureRequests = new Map<string, Promise<void>>();
+
+function pictureKey(sessionId: string, chatId: string): string {
+  return JSON.stringify([sessionId, chatId]);
+}
+
+function cachedPicture(sessionId: string, chatId: string): string | null | undefined {
+  const entry = pictureCache.get(pictureKey(sessionId, chatId));
+  return entry && entry.expiresAt > Date.now() ? entry.url : undefined;
+}
+
+function rememberPicture(sessionId: string, chatId: string, url: string | null): void {
+  const key = pictureKey(sessionId, chatId);
+  pictureCache.delete(key);
+  pictureCache.set(key, {
+    url,
+    expiresAt: Date.now() + (url === null ? NO_PICTURE_TTL_MS : PICTURE_TTL_MS),
+  });
+  if (pictureCache.size > MAX_CACHED_PICTURES) {
+    const oldest = pictureCache.keys().next().value;
+    if (oldest !== undefined) pictureCache.delete(oldest);
+  }
+}
+
+async function refreshPictures(sessionId: string, chatIds: string[]): Promise<void> {
+  const missing = [...new Set(chatIds)].filter((id) => id && cachedPicture(sessionId, id) === undefined);
+  if (!missing.length) return;
+
+  // Share one time budget across batches so avatar enrichment cannot stall the inbox indefinitely.
+  // Fetch sequentially: OpenWA already runs multiple engine lookups in each batch.
+  const signal = AbortSignal.timeout(PICTURE_FETCH_BUDGET_MS);
+  try {
+    for (let i = 0; i < missing.length && !signal.aborted; i += PICTURE_BATCH_SIZE) {
+      const batch = missing.slice(i, i + PICTURE_BATCH_SIZE);
+      const params = new URLSearchParams({ ids: batch.join(',') });
+      const res = await sessionFetch(sessionId, `/contacts/profile-pictures?${params}`, { signal });
+      if (!res.ok) return;
+      const body = (await res.json()) as { pictures?: Record<string, unknown> } | null;
+      const pictures = body?.pictures;
+      if (!pictures || typeof pictures !== 'object' || Array.isArray(pictures)) return;
+
+      let partial = false;
+      for (const id of batch) {
+        // Missing keys mean a lookup was skipped, not that the contact has no picture.
+        if (!Object.hasOwn(pictures, id)) {
+          partial = true;
+          continue;
+        }
+        const url = pictures[id];
+        if (url === null) {
+          // The API also returns null on a failed individual lookup. Retry it sooner.
+          rememberPicture(sessionId, id, null);
+        } else if (typeof url === 'string' && url.startsWith('https://')) {
+          rememberPicture(sessionId, id, url);
+        }
+      }
+      // OpenWA stops a partial batch after an engine timeout. Resume on the next poll.
+      if (partial) return;
+    }
+  } catch {
+    // An unavailable/slow avatar endpoint must not prevent listing conversations.
+  }
+}
+
+async function enrichPictures(sessionId: string, chatIds: string[]): Promise<void> {
+  const pending = pictureRequests.get(sessionId);
+  if (pending) return pending;
+  const request = refreshPictures(sessionId, chatIds);
+  pictureRequests.set(sessionId, request);
+  try {
+    await request;
+  } finally {
+    if (pictureRequests.get(sessionId) === request) pictureRequests.delete(sessionId);
+  }
+}
+
 interface OpenwaChat {
   id: string;
   name?: string;
@@ -71,7 +157,7 @@ function chatToConversation(sessionId: string, c: OpenwaChat): Conversation {
     participantId: c.id,
     participantName: c.name || c.phone || c.id.split('@')[0],
     participantUsername: c.phone ?? c.id.split('@')[0] ?? null,
-    participantPicture: null,
+    participantPicture: cachedPicture(sessionId, c.id) ?? null,
     lastMessage: c.lastMessage ?? '',
     updatedTime: new Date((c.timestamp ?? 0) * 1000).toISOString(),
     status: c.archived ? 'archived' : 'active',
@@ -100,6 +186,7 @@ export async function openwaListConversations(sessionId: string): Promise<Conver
   const res = await sessionFetch(sessionId, '/chats?limit=200');
   if (!res.ok) return [];
   const chats = (await res.json()) as OpenwaChat[];
+  await enrichPictures(sessionId, chats.map((c) => c.id));
   return chats.map((c) => chatToConversation(sessionId, c));
 }
 
