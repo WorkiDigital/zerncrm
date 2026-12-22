@@ -37,10 +37,10 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
     );
 
   return (
-    <header className={cn('flex h-14 flex-none items-center gap-1 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-4', active === 'inbox' && 'h-16 lg:gap-1.5 lg:px-5')}>
-      <span className={cn('mr-2 flex flex-none items-center gap-2 text-base font-semibold tracking-tight', active === 'inbox' && 'lg:mr-4 lg:text-lg')}>
-        {active === 'inbox' && <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-[var(--inbox-action-bg)] text-lg font-bold text-[var(--inbox-action-fg)]">Z</span>}
-        {active === 'inbox' ? 'ZernCRM' : 'Zerncrm'}
+    <header className={cn('flex h-14 flex-none items-center gap-1 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-4', (active === 'inbox' || active === 'settings') && 'h-16 lg:gap-1.5 lg:px-5')}>
+      <span className={cn('mr-2 flex flex-none items-center gap-2 text-base font-semibold tracking-tight', (active === 'inbox' || active === 'settings') && 'lg:mr-4 lg:text-lg')}>
+        {(active === 'inbox' || active === 'settings') && <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-[var(--inbox-action-bg)] text-lg font-bold text-[var(--inbox-action-fg)]">Z</span>}
+        {active === 'inbox' || active === 'settings' ? 'ZernCRM' : 'Zerncrm'}
       </span>
       <span className="text-sm text-muted-foreground md:hidden">{TITLES[active]}</span>
       {/* Conversas, Pipeline e Contatos não têm título visível: este é só para leitor de tela. */}

@@ -42,7 +42,7 @@ export function PushPanel() {
   };
 
   return (
-    <section className="mt-8" id="notificacoes">
+    <section className="mt-3" id="notificacoes">
       <h2 className="text-sm font-semibold">Notificações neste aparelho</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         Avisa quando um lead escreve no WhatsApp, mesmo com o CRM fechado. Ligue em cada aparelho que quiser receber.

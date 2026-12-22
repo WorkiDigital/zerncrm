@@ -32,6 +32,24 @@ function openwaFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${BASE}${path}`, { ...init, headers, cache: 'no-store' });
 }
 
+/** Never expose the key or URL credentials/query parameters to the browser. */
+export function openwaConnectionInfo() {
+  let origin: string | null = null;
+  try { origin = new URL(BASE).origin; } catch { /* unconfigured or invalid */ }
+  return { configured: openwaConfigured(), origin, hasKey: Boolean(API_KEY) };
+}
+
+export async function openwaTestConnection(): Promise<boolean> {
+  if (!openwaConfigured()) return false;
+  try {
+    const res = await openwaFetch('/api/sessions', { signal: AbortSignal.timeout(8000), redirect: 'error' });
+    // A successful gateway response must actually be JSON, not an HTML login page.
+    if (!res.ok) return false;
+    const data = await res.json();
+    return Array.isArray(data) || (Boolean(data) && typeof data === 'object' && Array.isArray(data.sessions));
+  } catch { return false; }
+}
+
 function sessionFetch(sessionId: string, path: string, init?: RequestInit): Promise<Response> {
   return openwaFetch(`/api/sessions/${sessionId}${path}`, init);
 }

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import { AppearanceRuntime } from '@/hooks/useAppearance';
 import { LiveUpdates } from '@/components/live-updates';
 import { ApiError } from '@/lib/api-client';
 
@@ -29,6 +30,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <AppearanceRuntime />
       <LiveUpdates />
       {children}
       <Toaster richColors position="top-right" />

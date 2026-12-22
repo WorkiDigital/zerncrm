@@ -5,6 +5,7 @@ import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Disclosure } from '@/components/ui/disclosure';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMe, useStages } from '@/hooks/useCrm';
 import { useMetaActions, useMetaOverview, useMetaSettings, useMetaSync, type MetaOverview } from '@/hooks/useMeta';
@@ -165,7 +166,7 @@ export function MetaPanel() {
   const openStages = stages.filter((st) => st.kind !== 'lost');
 
   return (
-    <section className="mt-8" id="meta">
+    <section className="mt-3" id="meta">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Meta: conversão de leads</h2>
@@ -251,8 +252,7 @@ export function MetaPanel() {
           </div>
         )}
 
-        <div>
-          <h3 className="text-xs font-semibold text-muted-foreground">Qual evento cada etapa envia</h3>
+        <Disclosure title="Eventos por etapa" hint={`${openStages.length} etapas · formulário e WhatsApp`} defaultOpen>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Cada caminho tem a sua coluna e só oferece o que a Meta aceita nele. O evento “Lead” a Zernio já cria sozinha para
             cada formulário preenchido. Cada evento sai uma vez por lead e por caminho.
@@ -303,7 +303,7 @@ export function MetaPanel() {
               A coluna WhatsApp só envia depois de ligar “Enviar também pela conversa do WhatsApp”.
             </p>
           )}
-        </div>
+        </Disclosure>
 
         {isAdmin && (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -337,10 +337,10 @@ export function MetaPanel() {
           </div>
         )}
 
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold text-muted-foreground">Saúde do envio</h3>
-            <div className="flex gap-2">
+        <Disclosure title="Saúde do envio" hint="Consulte eventos enviados, fila e falhas."
+          badge={overview.data && total(overview.data, 'failed', 'lead_form') + total(overview.data, 'failed', 'whatsapp') > 0 ? <span className="rounded-full bg-red-500/15 px-2 py-1 text-xs text-red-700 dark:text-red-400">{total(overview.data, 'failed', 'lead_form') + total(overview.data, 'failed', 'whatsapp')} com erro</span> : null}>
+          <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap gap-2">
               {isAdmin && (overview.data?.events ?? []).some((e) => e.status === 'failed') && (
                 <Button
                   size="sm"
@@ -360,7 +360,7 @@ export function MetaPanel() {
           <div className="mt-2">
             {overview.data ? <Health o={overview.data} showWhatsApp={waOn || overview.data.ctwa > 0} /> : <Skeleton className="h-32 w-full rounded-lg" />}
           </div>
-        </div>
+        </Disclosure>
       </div>
     </section>
   );

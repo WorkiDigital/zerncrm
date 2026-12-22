@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { Check, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,7 +8,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getStoredTheme, setTheme, watchSystemTheme, type Theme } from '@/lib/theme';
+import type { Theme } from '@/lib/theme';
+import { useThemeMode } from '@/hooks/useAppearance';
 
 const OPTIONS: { value: Theme; label: string }[] = [
   { value: 'light', label: 'Claro' },
@@ -18,23 +18,7 @@ const OPTIONS: { value: Theme; label: string }[] = [
 ];
 
 export function ThemeToggle() {
-  // 'system' default matches SSR; real preference loads in the mount effect.
-  const [theme, setThemeState] = useState<Theme>('system');
-
-  useEffect(() => {
-    setThemeState(getStoredTheme());
-  }, []);
-
-  // In system mode, follow live OS changes.
-  useEffect(() => {
-    if (theme !== 'system') return;
-    return watchSystemTheme(() => setTheme('system'));
-  }, [theme]);
-
-  const select = (value: Theme) => {
-    setThemeState(value);
-    setTheme(value);
-  };
+  const { mode: theme, selectMode: select } = useThemeMode();
 
   return (
     <DropdownMenu>
