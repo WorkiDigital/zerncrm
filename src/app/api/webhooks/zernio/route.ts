@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { phoneKey } from '@/lib/meta-capi';
-import { buildPushPayload, senderPhone, verifyZernioSignature } from '@/lib/push';
+import { buildPushPayload, verifyZernioSignature } from '@/lib/push';
 import { pushConfigured, sendPush, type PushTarget } from '@/lib/server/push';
 import { supabaseEnv } from '@/lib/supabase/env';
 
@@ -38,12 +37,7 @@ export async function POST(req: Request) {
 
   // Sem sessão: usa a chave pública do Supabase e as funções que conferem o segredo no banco.
   const db = createClient(env.url, env.key, { auth: { persistSession: false, autoRefreshToken: false } });
-  // Quem está na lista de bloqueio (lead excluído) não gera notificação.
-  const key = phoneKey(senderPhone(event));
-  if (key) {
-    const { data: blocked } = await db.rpc('push_webhook_is_blocked', { p_token: token, p_key: key });
-    if (blocked === true) return NextResponse.json({ ok: true, ignored: true, blocked: true });
-  }
+  // Mensagem recebida é atividade nova: quem foi excluído e escreveu de novo volta ao CRM, então avisa.
 
   const { data, error } = await db.rpc('push_webhook_targets', { p_token: token });
   if (error) return NextResponse.json({ error: 'Não foi possível ler os aparelhos.' }, { status: 500 });

@@ -47,10 +47,10 @@ async function readForms(now: Date): Promise<ZernioFormLead[]> {
   return forms;
 }
 
-/** Telefones de leads excluídos de propósito (tabela lead_blocklist). */
-export async function readBlocklist(db: Db): Promise<Set<string>> {
-  const { data } = await db.from('lead_blocklist').select('phone_key');
-  return new Set((data ?? []).map((r) => r.phone_key as string));
+/** Telefones de leads excluídos de propósito (tabela lead_blocklist) e quando foram excluídos. */
+export async function readBlocklist(db: Db): Promise<Map<string, number>> {
+  const { data } = await db.from('lead_blocklist').select('phone_key, created_at');
+  return new Map((data ?? []).map((r) => [r.phone_key as string, Date.parse(r.created_at as string)]));
 }
 
 interface LeadRow {

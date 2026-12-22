@@ -2,7 +2,7 @@ import { CRM_PLATFORMS, isCrmPlatform } from '@/lib/capabilities';
 import { canSeeChannel, seesAllChannels } from '@/lib/crm-access';
 import { getAccess, guardSend, visibleConversationIds } from '@/lib/server/access';
 import { readBlocklist } from '@/lib/server/form-leads';
-import { phoneKey } from '@/lib/meta-capi';
+import { isBlocked } from '@/lib/blocklist';
 import { createClient } from '@/lib/supabase/server';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import {
@@ -41,15 +41,17 @@ export async function GET(req: Request) {
   if (visible instanceof Response) return visible;
   // Telefones excluídos de propósito (lista de bloqueio) não aparecem na lista.
   const blocked = await readBlocklist(await createClient());
-  const onlyVisible = <T extends { id?: string; platform?: string; participantUsername?: string | null }>(
+  const onlyVisible = <
+    T extends { id?: string; platform?: string; participantUsername?: string | null; updatedTime?: string | null },
+  >(
     rows: T[],
   ): T[] =>
     rows.filter(
       (c) =>
         isCrmPlatform(c.platform) &&
         canSeeChannel(member, c.platform) &&
-        // A lista de bloqueio é de telefones: vale só para o WhatsApp.
-        !(c.platform === 'whatsapp' && blocked.has(phoneKey(c.participantUsername) ?? '-')) &&
+        // A lista de bloqueio é de telefones: vale só para o WhatsApp, e só até a pessoa escrever de novo.
+        !(c.platform === 'whatsapp' && isBlocked(blocked, c.participantUsername, c.updatedTime)) &&
         (!visible || (typeof c.id === 'string' && visible.has(c.id))),
     );
 
@@ -58,7 +60,7 @@ export async function GET(req: Request) {
   if (new URL(req.url).searchParams.has('accountId')) {
     if (requested && !visible && blocked.size === 0 && seesAllChannels(member)) return passthrough(upstream);
     const scoped = (await upstream.json()) as {
-      data?: { id?: string; platform?: string; participantUsername?: string | null }[];
+      data?: { id?: string; platform?: string; participantUsername?: string | null; updatedTime?: string | null }[];
     };
     return jsonWithUpstreamHeaders({ ...scoped, data: onlyVisible(scoped.data ?? []) }, upstream);
   }

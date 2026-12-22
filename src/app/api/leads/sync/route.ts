@@ -1,7 +1,8 @@
+import { isBlocked } from '@/lib/blocklist';
 import { isFormCard, pickFormCard, type FormCardRef } from '@/lib/form-leads';
 import { instagramLeadFresh, instagramRefresh } from '@/lib/instagram-lead';
 import { parseLeadForm } from '@/lib/lead-form';
-import { ctwaCapturedAt, phoneKey } from '@/lib/meta-capi';
+import { ctwaCapturedAt } from '@/lib/meta-capi';
 import { computeMessageStats, type Direction } from '@/lib/message-stats';
 import { canSeeChannel } from '@/lib/crm-access';
 import { getAccess } from '@/lib/server/access';
@@ -119,7 +120,7 @@ export async function POST(req: Request) {
   const customers = conversations.filter(
     (c) =>
       selected.has(c.accountId) &&
-      !blocked.has(phoneKey(c.participantUsername) ?? '-') &&
+      !isBlocked(blocked, c.participantUsername, c.updatedTime) &&
       c.status !== 'archived' &&
       !SYSTEM_PARTICIPANTS.has(c.participantName ?? ''),
   );

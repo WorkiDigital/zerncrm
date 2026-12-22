@@ -114,12 +114,12 @@ describe('webhook da Zernio', () => {
     expect(sendPush.mock.calls[0][1]).toMatchObject({ title: 'Maria', body: 'Oi' });
   });
 
-  it('telefone na lista de bloqueio: não envia push', async () => {
-    rpc.mockImplementation(async (name: string) => (name === 'push_webhook_is_blocked' ? { data: true } : { data: [] }));
+  it('mensagem de quem foi excluído avisa mesmo assim (a pessoa voltou a escrever)', async () => {
     const body = JSON.stringify(event);
     const res = await post(body, sign(body));
-    expect(((await res.json()) as { blocked?: boolean }).blocked).toBe(true);
-    expect(sendPush).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(rpc).not.toHaveBeenCalledWith('push_webhook_is_blocked', expect.anything());
+    expect(sendPush).toHaveBeenCalledTimes(1);
   });
 
   it('aparelho que morreu é apagado pela função que confere o token', async () => {

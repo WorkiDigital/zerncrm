@@ -148,9 +148,17 @@ describe('planFormImport', () => {
 
   it('não recria o card de quem está na lista de bloqueio', () => {
     // +5531996488288 -> chave 31 + 96488288
-    const plan = planFormImport([form()], [], null, new Set(['3196488288']));
+    // O formulário de teste foi preenchido antes da exclusão: continua bloqueado.
+    const after = Date.parse(form().createdTime) + 60_000;
+    const plan = planFormImport([form()], [], null, new Map([['3196488288', after]]));
     expect(plan.create).toEqual([]);
-    expect(planFormImport([form()], [], null, new Set(['1199999999'])).create).toHaveLength(1);
+    expect(planFormImport([form()], [], null, new Map([['1199999999', after]])).create).toHaveLength(1);
+  });
+
+  it('formulário preenchido depois da exclusão traz o card de volta', () => {
+    const before = Date.parse(form().createdTime) - 60_000;
+    const plan = planFormImport([form()], [], null, new Map([['3196488288', before]]));
+    expect(plan.create).toHaveLength(1);
   });
 
   it('liga ao lead da conversa quando o telefone é o mesmo, sem criar card repetido', () => {

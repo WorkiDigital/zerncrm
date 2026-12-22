@@ -10,6 +10,7 @@
  * O card do formulário usa uma conversa provisória (`form:<leadgenId>`), porque todo lead do
  * banco precisa de uma conversa. Quando a pessoa escreve, o card é encaixado na conversa real.
  */
+import { isBlocked, type Blocklist } from './blocklist';
 import type { FormAnswers } from './lead-form';
 import { isMetaLeadId, matchFormLeads, phoneKey, type FormLeadLite } from './meta-capi';
 
@@ -175,7 +176,7 @@ export function isFormAllowed(formId: string | undefined, allowedFormIds: string
  *  2. se a pessoa já tem card (por qualquer formulário ou conversa), não cria outro;
  *  3. senão cria um card só com o formulário. Se a pessoa enviou mais de um, vale o mais recente.
  *
- * `blockedPhoneKeys` (lista de bloqueio) impede recriar o card de quem foi excluído.
+ * `blocked` (lista de bloqueio) impede recriar o card de quem foi excluído, até preencher um formulário novo.
  * `allowedFormIds` limita só a criação de cards (nulo = todos os formulários). Ligar o Lead ID a quem
  * já tem conversa vale para qualquer formulário, porque não traz lead novo.
  */
@@ -183,8 +184,8 @@ export function planFormImport(
   forms: FormLead[],
   leads: ExistingLead[],
   allowedFormIds: string[] | null = null,
-  /** Telefones (phoneKey) de leads excluídos: nunca viram card de novo. */
-  blockedPhoneKeys: ReadonlySet<string> = new Set(),
+  /** Telefones (phoneKey) de leads excluídos e quando: só voltam com um formulário preenchido depois da exclusão. */
+  blocked: Blocklist = new Map(),
 ): FormImportPlan {
   const known = new Set(leads.map((l) => l.meta_lead_id).filter((x): x is string => !!x));
   const fresh = forms.filter((f) => !known.has(f.leadgenId));
@@ -208,7 +209,7 @@ export function planFormImport(
     });
   }
 
-  const taken = new Set<string>(blockedPhoneKeys);
+  const taken = new Set<string>();
   for (const l of leads) {
     const key = phoneKey(l.phone);
     if (key) taken.add(key);
@@ -218,7 +219,7 @@ export function planFormImport(
     if (linked.has(f.leadgenId)) continue;
     if (!isFormAllowed(f.source.formId, allowedFormIds)) continue;
     const key = phoneKey(f.phone);
-    if (!key || taken.has(key)) continue;
+    if (!key || taken.has(key) || isBlocked(blocked, f.phone, f.createdTime)) continue;
     const current = latest.get(key);
     if (!current || Date.parse(f.createdTime) > Date.parse(current.createdTime)) latest.set(key, f);
   }
