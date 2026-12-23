@@ -18,6 +18,13 @@ import {
 } from '@/lib/server/zernio';
 
 export async function GET(req: Request) {
+  const startedAt = Date.now();
+  const res = await listConversations(req);
+  console.info(`tempo api/conversations ${Date.now() - startedAt}ms (${res.status})`);
+  return res;
+}
+
+async function listConversations(req: Request): Promise<Response> {
   if (!hasApiKey()) return missingKeyResponse();
 
   const qs = forwardQuery(req, ['platform', 'accountId', 'status', 'sortOrder', 'limit', 'cursor']);

@@ -341,9 +341,12 @@ export async function openwaListConversations(
   opts?: { background?: boolean },
 ): Promise<Conversation[]> {
   if (!openwaConfigured()) return [];
+  const startedAt = Date.now();
   const res = await sessionFetch(sessionId, '/chats?limit=200');
   if (!res.ok) return [];
   const chats = (await res.json()) as OpenwaChat[];
+  // Só tempo e quantidade: nada das conversas vai para o log.
+  console.info(`tempo openwa/chats ${Date.now() - startedAt}ms (${chats.length})`);
   const groups = chats.filter((c) => Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us'));
   const enrich = Promise.all([
     enrichPictures(sessionId, chats.map((c) => c.id)),

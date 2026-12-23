@@ -66,8 +66,9 @@ export function LiveUpdates() {
     const id = setInterval(() => {
       if (!document.hidden) request.current();
     }, SYNC_INTERVAL_MS);
+    // Só depois da primeira: o iPhone avisa "visível" ao abrir o app, e isso passava na frente da lista.
     const onVisible = () => {
-      if (!document.hidden) request.current();
+      if (!document.hidden && lastRun.current) request.current();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
