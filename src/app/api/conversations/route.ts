@@ -5,7 +5,7 @@ import { readBlocklist } from '@/lib/server/form-leads';
 import { isBlocked } from '@/lib/blocklist';
 import { openwaConfigured, openwaListConversations, openwaSessionIdOf } from '@/lib/server/openwa';
 import { createClient } from '@/lib/supabase/server';
-import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
+import { fetchMessageAccounts, onlyOpenwaStored, readSettings } from '@/lib/server/settings';
 import type { Conversation } from '@/lib/types';
 import {
   forwardQuery,
@@ -52,13 +52,27 @@ export async function GET(req: Request) {
     return Response.json({ data: conversations, pagination: { hasMore: false } });
   }
 
-  // Sem accountId, as contas são precisas para filtrar: busca junto com as conversas.
+  // Sem accountId, as contas dizem o que foi selecionado. Se for só OpenWA, a Zernio nem é consultada.
   const scopedByAccount = new URL(req.url).searchParams.has('accountId');
-  const [upstream, result] = await Promise.all([
-    zernioFetch(`/v1/inbox/conversations?${params.toString()}`),
-    scopedByAccount ? null : fetchMessageAccounts(),
-  ]);
-  if (!upstream.ok) return passthrough(upstream);
+  let result: Awaited<ReturnType<typeof fetchMessageAccounts>> | null = null;
+  let selected = new Set<string>();
+  let needsZernio = true;
+  const askZernio = () => zernioFetch(`/v1/inbox/conversations?${params.toString()}`);
+  let early: ReturnType<typeof askZernio> | null = null;
+  if (!scopedByAccount) {
+    const cookie = req.headers.get('cookie');
+    // Em paralelo com as contas, a não ser que o cookie indique que só há OpenWA marcado.
+    if (!onlyOpenwaStored(cookie)) {
+      early = askZernio();
+      early.catch(() => {});
+    }
+    result = await fetchMessageAccounts();
+    if (result instanceof Response) return result;
+    selected = new Set(readSettings({ accounts: result.accounts, cookieHeader: cookie }).selectedAccountIds);
+    needsZernio = [...selected].some((id) => openwaSessionIdOf(id) === null);
+  }
+  const upstream = needsZernio ? await (early ?? askZernio()) : null;
+  if (upstream && !upstream.ok) return passthrough(upstream);
 
   // Quem só vê os próprios leads recebe apenas as conversas desses leads.
   const visible = await visibleConversationIds();
@@ -81,7 +95,7 @@ export async function GET(req: Request) {
 
   // With an explicit accountId the caller already scoped the result; otherwise
   // apply the cookie-selected account set server-side.
-  if (!result) {
+  if (scopedByAccount && upstream) {
     if (requested && !visible && blocked.size === 0 && seesAllChannels(member)) return passthrough(upstream);
     const scoped = (await upstream.json()) as {
       data?: { id?: string; platform?: string; participantUsername?: string | null; updatedTime?: string | null }[];
@@ -89,16 +103,11 @@ export async function GET(req: Request) {
     return jsonWithUpstreamHeaders({ ...scoped, data: onlyVisible(scoped.data ?? []) }, upstream);
   }
 
-  if (result instanceof Response) return result;
-  const { selectedAccountIds } = readSettings({
-    accounts: result.accounts,
-    cookieHeader: req.headers.get('cookie'),
-  });
-  const selected = new Set(selectedAccountIds);
-
-  const body = (await upstream.json()) as {
-    data?: { id?: string; accountId?: string; platform?: string; participantUsername?: string | null }[];
-  };
+  const body = upstream
+    ? ((await upstream.json()) as {
+        data?: { id?: string; accountId?: string; platform?: string; participantUsername?: string | null }[];
+      })
+    : { data: [], pagination: { hasMore: false } };
   let data: unknown[] = onlyVisible(
     (body.data ?? []).filter((c) => typeof c.accountId === 'string' && selected.has(c.accountId)),
   );
@@ -112,7 +121,7 @@ export async function GET(req: Request) {
   }
 
   // Spread preserves pagination and meta (incl. meta.failedAccounts) as-is.
-  return jsonWithUpstreamHeaders({ ...body, data }, upstream);
+  return upstream ? jsonWithUpstreamHeaders({ ...body, data }, upstream) : Response.json({ ...body, data });
 }
 
 export async function POST(req: Request) {

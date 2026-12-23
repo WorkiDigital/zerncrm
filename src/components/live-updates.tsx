@@ -1,16 +1,20 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { crmKeys, SYNC_INTERVAL_MS, useLeadSync, useMe } from '@/hooks/useCrm';
 import { useMetaSettings, useMetaSync } from '@/hooks/useMeta';
 import { usageKey, useUsageSync } from '@/hooks/useUsage';
+import { clearInbox } from '@/lib/inbox-cache';
 import { conversationsSignature } from '@/lib/live';
 import { syncPush } from '@/lib/push-client';
 import { createClient } from '@/lib/supabase/client';
 import type { Conversation } from '@/lib/types';
 
 const MIN_GAP_MS = 8_000;
+/** Na tela de conversas, a primeira sincronização espera a lista; este é o máximo. */
+const FIRST_SYNC_MAX_WAIT_MS = 10_000;
 /** Leitura do livro-caixa de mensagens (consumo): pouco depois de abrir e a cada 5 min. */
 const USAGE_FIRST_MS = 6_000;
 const USAGE_SYNC_MS = 5 * 60_000;
@@ -43,9 +47,22 @@ export function LiveUpdates() {
     void syncRef.current({ silent: true });
   });
 
+  const pathname = usePathname();
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+  // Quem saiu (ou perdeu a sessão) cai no login: a lista guardada no aparelho vai embora.
+  useEffect(() => {
+    if (pathname === '/login' || pathname === '/pending') clearInbox();
+  }, [pathname]);
+
   useEffect(() => {
     if (!enabled) return;
-    request.current();
+    // A sincronização também lê os gateways: na tela de conversas, a lista vai primeiro.
+    const hasList = queryClient.getQueriesData({ queryKey: ['conversations'] }).some(([, data]) => !!data);
+    if (pathRef.current !== '/' || hasList) request.current();
+    const first = setTimeout(() => {
+      if (!lastRun.current) request.current();
+    }, FIRST_SYNC_MAX_WAIT_MS);
     const id = setInterval(() => {
       if (!document.hidden) request.current();
     }, SYNC_INTERVAL_MS);
@@ -54,10 +71,11 @@ export function LiveUpdates() {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      clearTimeout(first);
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [enabled]);
+  }, [enabled, queryClient]);
 
   // Notificações: aparelho já ligado confirma o registro no servidor a cada abertura (conserta cadastro perdido).
   useEffect(() => {
@@ -118,7 +136,7 @@ export function LiveUpdates() {
         ?.conversations;
       if (!list) return;
       const signature = conversationsSignature(list);
-      if (previous !== undefined && signature !== previous) request.current();
+      if (signature !== previous) request.current();
       previous = signature;
     });
   }, [enabled, queryClient]);

@@ -68,6 +68,12 @@ export function hasSettingsCookie(cookieHeader: string | null): boolean {
   return parseSettingsCookie(cookieHeader) !== null;
 }
 
+/** A seleção salva tem só contas do OpenWA? Palpite para não consultar a Zernio antes da hora. */
+export function onlyOpenwaStored(cookieHeader: string | null): boolean {
+  const stored = parseSettingsCookie(cookieHeader);
+  return !!stored?.length && stored.every((id) => id.startsWith('openwa:'));
+}
+
 const unique = (ids: string[]) => [...new Set(ids)];
 
 export function readSettings(opts: {

@@ -182,6 +182,7 @@ export function ConversationListPane({
   const {
     conversations: listConversations,
     isLoading,
+    isStale,
     error,
     hasMore,
     loadMore,
@@ -309,7 +310,8 @@ export function ConversationListPane({
   useEffect(() => {
     // While the head page for the current filter loads, the merged list is
     // empty; baselining on it would make every conversation look brand new.
-    if (isLoading) return;
+    // A lista guardada no aparelho também não serve de base: tudo que chegou depois dela avisaria de novo.
+    if (isLoading || isStale) return;
     const toNotify = diffForNotifications({
       prev: snapshotRef.current,
       conversations: listConversations,
@@ -342,7 +344,7 @@ export function ConversationListPane({
       }
     }
     if (shown > 0 && getSoundPref()) playChime();
-  }, [listConversations, isLoading, selected, notifPref, onSelect]);
+  }, [listConversations, isLoading, isStale, selected, notifPref, onSelect]);
 
   const handleSelect = (conv: Conversation) => {
     markConversationRead({ conversation: conv, patchConversation });

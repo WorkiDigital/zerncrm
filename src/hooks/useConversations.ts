@@ -16,6 +16,7 @@ import {
   resolveLoadMoreCursor,
   type ConversationSortKey,
 } from '@/lib/merge';
+import { clearInbox, readInbox, writeInbox } from '@/lib/inbox-cache';
 import { queryKeys } from '@/lib/query-keys';
 import type { Conversation } from '@/lib/types';
 
@@ -79,6 +80,8 @@ async function fetchConversationsPage({
 export function useConversations(filters: ConversationFilters): {
   conversations: Conversation[];
   isLoading: boolean;
+  /** Mostrando a lista guardada no aparelho, ainda sem resposta do servidor. */
+  isStale: boolean;
   error: ApiError | null;
   hasMore: boolean;
   loadMore: () => Promise<void>;
@@ -128,6 +131,24 @@ export function useConversations(filters: ConversationFilters): {
     setPending([]);
     setPatches({});
   }, [filterKey]);
+
+  // Última lista deste filtro, lida depois de montar (o servidor não tem localStorage).
+  const [saved, setSaved] = useState<{ key: string; items: Conversation[] } | null>(null);
+  useEffect(() => {
+    const items = readInbox(filterKey);
+    setSaved(items ? { key: filterKey, items } : null);
+  }, [filterKey]);
+  const status = toApiError(headQuery.error)?.status;
+  const denied = status === 401 || status === 403;
+  const cached = !headQuery.data && !denied && saved?.key === filterKey ? saved.items : null;
+  useEffect(() => {
+    if (denied) clearInbox();
+  }, [denied]);
+  useEffect(() => {
+    if (headQuery.data) writeInbox(filterKey, headQuery.data.conversations);
+    // filterKey muda junto com headQuery.data: incluí-lo gravaria a lista do filtro anterior.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headQuery.data]);
 
   // Drop a patch only once a fresh head REFLECTS it (patched fields match);
   // the server is then authoritative for that row. Pending copies drop on
@@ -184,18 +205,19 @@ export function useConversations(filters: ConversationFilters): {
   const conversations = useMemo(
     () =>
       mergeConversations({
-        head: headQuery.data?.conversations ?? [],
+        head: headQuery.data?.conversations ?? cached ?? [],
         older,
         pending,
         patches,
         filters: { search: filters.search, sortKey: filters.sortKey },
       }),
-    [headQuery.data, older, pending, patches, filters.search, filters.sortKey],
+    [headQuery.data, cached, older, pending, patches, filters.search, filters.sortKey],
   );
 
   return {
     conversations,
-    isLoading: headQuery.isLoading,
+    isLoading: headQuery.isLoading && !cached,
+    isStale: !!cached,
     error: toApiError(headQuery.error),
     hasMore: olderInit ? olderHasMore : (headQuery.data?.hasMore ?? false),
     loadMore,
