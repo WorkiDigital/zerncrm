@@ -4,6 +4,8 @@ const chats = [
   { id: '1@g.us', name: 'Grupo', timestamp: 3 },
   { id: '5511000000001@c.us', name: 'Ana', timestamp: 2 },
   { id: '2@g.us', name: 'Outro grupo', isGroup: true, timestamp: 1 },
+  { id: 'status@broadcast', name: 'status', timestamp: 4 },
+  { id: '3@newsletter', name: 'Canal', timestamp: 4 },
 ];
 const asked: string[] = [];
 
@@ -30,7 +32,7 @@ afterEach(() => {
 });
 
 describe('grupos por instância', () => {
-  it('por padrão traz grupos e conversas', async () => {
+  it('por padrão traz grupos e conversas, sem status nem canais', async () => {
     const { openwaListConversations } = await import('@/lib/server/openwa');
     expect(await openwaListConversations('s')).toHaveLength(3);
     expect(asked).toEqual(['200']);

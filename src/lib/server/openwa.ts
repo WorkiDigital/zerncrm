@@ -286,6 +286,11 @@ function isGroupChat(c: OpenwaChat): boolean {
   return Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us');
 }
 
+/** Status (stories), listas de transmissão e canais do WhatsApp: não são conversa com ninguém. */
+function isBroadcastChat(c: OpenwaChat): boolean {
+  return c.id.endsWith('@broadcast') || c.id.endsWith('@newsletter');
+}
+
 function chatToConversation(sessionId: string, c: OpenwaChat): Conversation {
   const isGroup = isGroupChat(c);
   const lastSender = isGroup ? lastSenderCache.get(lastSenderKey(sessionId, c.id, c.timestamp ?? 0)) : undefined;
@@ -351,9 +356,10 @@ export async function openwaListConversations(
   const startedAt = Date.now();
   const res = await sessionFetch(sessionId, `/chats?limit=${opts?.hideGroups ? 1000 : CHAT_LIMIT}`);
   if (!res.ok) return [];
-  const all = (await res.json()) as OpenwaChat[];
+  const received = (await res.json()) as OpenwaChat[];
   // Só tempo e quantidade: nada das conversas vai para o log.
-  console.info(`tempo openwa/chats ${Date.now() - startedAt}ms (${all.length})`);
+  console.info(`tempo openwa/chats ${Date.now() - startedAt}ms (${received.length})`);
+  const all = received.filter((c) => !isBroadcastChat(c));
   const chats = opts?.hideGroups ? all.filter((c) => !isGroupChat(c)).slice(0, CHAT_LIMIT) : all;
   const groups = chats.filter(isGroupChat);
   const enrich = Promise.all([
