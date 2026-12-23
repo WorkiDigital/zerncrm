@@ -274,6 +274,9 @@ interface OpenwaStoredMessage {
   chatName?: string | null;
   body?: string | null;
   type?: string;
+  /** Id da mensagem no WhatsApp: é por ele que o arquivo é baixado. */
+  waMessageId?: string | null;
+  metadata?: { media?: { mimetype?: string; filename?: string | null; omitted?: boolean; sizeBytes?: number } } | null;
   direction: 'incoming' | 'outgoing';
   timestamp?: number | null;
   status?: string;
@@ -311,19 +314,60 @@ function chatToConversation(sessionId: string, c: OpenwaChat): Conversation {
   };
 }
 
+/** Tipo de arquivo do gateway → tipo de anexo que a conversa sabe desenhar. */
+const ATTACHMENT_TYPE: Record<string, string> = {
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+  voice: 'audio',
+  ptt: 'audio',
+  sticker: 'sticker',
+  document: 'file',
+};
+
+/** Sem arquivo e sem texto, ao menos dizer o que era. */
+const EMPTY_LABEL: Record<string, string> = {
+  location: '📍 Localização',
+  contact: '👤 Contato',
+  poll: '📊 Enquete',
+  call: '📞 Ligação',
+};
+
+/** O gateway nunca recebeu o arquivo (comum em mensagens antigas do histórico). */
+function neverStored(m: OpenwaStoredMessage): boolean {
+  const media = m.metadata?.media;
+  return !!media?.omitted && !media.sizeBytes && !media.mimetype;
+}
+
+function attachmentsOf(sessionId: string, m: OpenwaStoredMessage): Message['attachments'] {
+  const type = ATTACHMENT_TYPE[m.type ?? ''];
+  if (!type || !m.waMessageId || neverStored(m)) return undefined;
+  const name = m.metadata?.media?.filename || undefined;
+  const params = new URLSearchParams({ accountId: openwaAccountId(sessionId), ...(name ? { name } : {}) });
+  const path = `/api/conversations/${encodeURIComponent(m.chatId)}/messages/${encodeURIComponent(m.waMessageId)}/media`;
+  return [{ type, url: `${path}?${params}`, name, mimeType: m.metadata?.media?.mimetype || undefined }];
+}
+
+/** Arquivo de uma mensagem, direto do gateway. */
+export function openwaFetchMedia(sessionId: string, chatId: string, messageId: string): Promise<Response> {
+  return sessionFetch(sessionId, `/messages/${encodeURIComponent(chatId)}/${encodeURIComponent(messageId)}/media`);
+}
+
 function storedToMessage(sessionId: string, m: OpenwaStoredMessage): Message {
   return {
     id: m.id,
     conversationId: m.chatId,
     accountId: openwaAccountId(sessionId),
     platform: 'whatsapp',
-    message: m.body ?? '',
+    message: m.body || (neverStored(m) ? '📎 Arquivo não disponível' : EMPTY_LABEL[m.type ?? '']) || '',
+    attachments: attachmentsOf(sessionId, m),
     direction: m.direction,
     createdAt: m.timestamp ? new Date(m.timestamp * 1000).toISOString() : m.createdAt,
     senderId: m.author ?? m.from ?? undefined,
     senderName: m.chatName ?? undefined,
     senderPhone: authorPhoneFallback(sessionId, m.author),
-    deliveryStatus: m.status === 'pending' ? undefined : (m.status as Message['deliveryStatus']),
+    deliveryStatus:
+      m.type === 'revoked' ? 'deleted' : m.status === 'pending' ? undefined : (m.status as Message['deliveryStatus']),
   };
 }
 
@@ -382,6 +426,8 @@ export async function openwaListMessages(
     chatId,
     limit: String(opts?.limit ?? 100),
     orderBy: 'timestamp',
+    // Os arquivos vêm sob demanda, um a um: embutidos, a lista passaria de vários megas.
+    inlineMedia: 'false',
   });
   const res = await sessionFetch(sessionId, `/messages?${params}`);
   if (!res.ok) return [];
