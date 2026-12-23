@@ -164,9 +164,11 @@ export function MetaPanel() {
       : { text: 'WhatsApp enviando de verdade', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' };
 
   const openStages = stages.filter((st) => st.kind !== 'lost');
+  /** Eventos que deram erro de verdade (os de teste não contam); aparece na etiqueta mesmo com o bloco fechado. */
+  const failedEvents = overview.data ? total(overview.data, 'failed', 'lead_form') + total(overview.data, 'failed', 'whatsapp') : 0;
 
   return (
-    <section className="mt-3" id="meta">
+    <section className="mt-8" id="meta">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Meta: conversão de leads</h2>
@@ -252,8 +254,11 @@ export function MetaPanel() {
           </div>
         )}
 
-        <Disclosure title="Eventos por etapa" hint={`${openStages.length} etapas · formulário e WhatsApp`} defaultOpen>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+        <Disclosure
+          title="Qual evento cada etapa envia"
+          hint={`${openStages.length} ${openStages.length === 1 ? 'etapa' : 'etapas'}, uma escolha para formulário e outra para WhatsApp`}
+        >
+          <p className="text-xs text-muted-foreground">
             Cada caminho tem a sua coluna e só oferece o que a Meta aceita nele. O evento “Lead” a Zernio já cria sozinha para
             cada formulário preenchido. Cada evento sai uma vez por lead e por caminho.
           </p>
@@ -337,25 +342,32 @@ export function MetaPanel() {
           </div>
         )}
 
-        <Disclosure title="Saúde do envio" hint="Consulte eventos enviados, fila e falhas."
-          badge={overview.data && total(overview.data, 'failed', 'lead_form') + total(overview.data, 'failed', 'whatsapp') > 0 ? <span className="rounded-full bg-red-500/15 px-2 py-1 text-xs text-red-700 dark:text-red-400">{total(overview.data, 'failed', 'lead_form') + total(overview.data, 'failed', 'whatsapp')} com erro</span> : null}>
-          <div className="flex flex-wrap justify-end gap-2">
-            <div className="flex flex-wrap gap-2">
-              {isAdmin && (overview.data?.events ?? []).some((e) => e.status === 'failed') && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={retryFailed.isPending}
-                  onClick={() => void run(retryFailed.mutateAsync().then(() => sync({ silent: true })), 'Eventos com erro voltaram para a fila')}
-                >
-                  Tentar de novo os erros
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" disabled={syncing || (!s.enabled && !waOn)} onClick={() => void sync()}>
-                <RefreshCw className={cn('size-4', syncing && 'animate-spin')} />
-                Sincronizar agora
+        <Disclosure
+          title="Saúde do envio"
+          hint="Quantos eventos saíram, quais estão na fila e quais deram erro"
+          badge={
+            failedEvents > 0 ? (
+              <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-700 dark:text-red-400">
+                {failedEvents} com erro
+              </span>
+            ) : null
+          }
+        >
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {isAdmin && (overview.data?.events ?? []).some((e) => e.status === 'failed') && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={retryFailed.isPending}
+                onClick={() => void run(retryFailed.mutateAsync().then(() => sync({ silent: true })), 'Eventos com erro voltaram para a fila')}
+              >
+                Tentar de novo os erros
               </Button>
-            </div>
+            )}
+            <Button size="sm" variant="ghost" disabled={syncing || (!s.enabled && !waOn)} onClick={() => void sync()}>
+              <RefreshCw className={cn('size-4', syncing && 'animate-spin')} />
+              Sincronizar agora
+            </Button>
           </div>
           <div className="mt-2">
             {overview.data ? <Health o={overview.data} showWhatsApp={waOn || overview.data.ctwa > 0} /> : <Skeleton className="h-32 w-full rounded-lg" />}

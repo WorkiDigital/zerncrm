@@ -27,7 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { classifyApiError } from '@/components/error-screens';
 import { useConversations } from '@/hooks/useConversations';
-import { useLeads, useMe, useStages, useTags, useTagsByLead } from '@/hooks/useCrm';
+import { useLeads, useMe, useTags, useTagsByLead } from '@/hooks/useCrm';
 import type { Lead, Tag } from '@/lib/crm-types';
 import { matchesInboxView } from '@/lib/inbox-filters';
 import type { ApiError } from '@/lib/api-client';
@@ -201,13 +201,11 @@ export function ConversationListPane({
   // Tags live on the lead; a conversation and its lead share account + conversation id.
   const { data: leads } = useLeads();
   const { data: me } = useMe();
-  const { data: stages } = useStages();
   const leadsByConversation = useMemo(() => {
     const map = new Map<string, Lead>();
     for (const lead of leads ?? []) map.set(conversationKey({ id: lead.conversation_id, accountId: lead.account_id }), lead);
     return map;
   }, [leads]);
-  const stageById = useMemo(() => new Map((stages ?? []).map((stage) => [stage.id, stage])), [stages]);
   const { data: allTags = [] } = useTags();
   const tagsByLead = useTagsByLead();
   const tagsByConversation = useMemo(() => {
@@ -354,7 +352,7 @@ export function ConversationListPane({
   return (
     <aside
       className={cn(
-        'h-full w-full flex-col border-[var(--chat-border)] bg-[var(--chat-surface)] md:flex md:w-[19rem] lg:w-[21rem] 2xl:w-[22rem] md:flex-none md:border-r',
+        'h-full w-full flex-col border-[var(--chat-border)] bg-[var(--chat-surface)] md:flex md:w-[24rem] md:flex-none md:border-r',
         selected ? 'hidden' : 'flex',
       )}
     >
@@ -448,7 +446,7 @@ export function ConversationListPane({
             {conversations.length === 0 ? (
               <div className={hasMore ? 'py-8' : 'h-full'}><EmptyState searching={isFiltering} /></div>
             ) : (
-            <ul className="space-y-0.5 px-2 pb-1">
+            <ul>
               {conversations.map((conv) => (
                 <li key={conversationKey(conv)}>
                   <ConversationRow
@@ -458,7 +456,6 @@ export function ConversationListPane({
                     }
                     allAccountsMode={filters.account === ''}
                     tags={tagsByConversation.get(conversationKey(conv))}
-                    stage={stageById.get(leadsByConversation.get(conversationKey(conv))?.stage_id ?? '')}
                     onSelect={handleSelect}
                   />
                 </li>

@@ -51,7 +51,7 @@ export function AppearancePanel() {
         <span className="rounded-md bg-[var(--chat-input)] px-2 py-1 text-xs text-muted-foreground">Padrão: {paletteLabel(organization)}</span>
       </div>
       {unavailable && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">A configuração sincronizada ainda não está disponível. Você pode aplicar uma paleta neste aparelho; o padrão da organização exige a migração de aparência.</p>}
-      <div className="grid gap-4 xl:grid-cols-[1.3fr_.9fr]">
+      <div className="grid gap-4">
         <div className="min-w-0 space-y-4">
           <section className="rounded-xl border border-[var(--chat-border)] p-4">
             <h3 className="font-semibold">Modo de aparência</h3>

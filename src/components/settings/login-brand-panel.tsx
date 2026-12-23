@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import Image from 'next/image';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,7 +50,7 @@ export function LoginBrandPanel() {
   };
 
   return (
-    <section className="mt-3" id="tela-de-entrada">
+    <section className="mt-8" id="tela-de-entrada">
       <h2 className="text-sm font-semibold">Tela de entrada</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         O título e a frase embaixo dele, na tela de login. Quem abre o endereço do CRM vê isto antes de entrar.
@@ -67,7 +66,6 @@ export function LoginBrandPanel() {
           onSubmit={onSubmit}
           className="mt-3 space-y-4 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-4"
         >
-          <div className="grid gap-5 lg:grid-cols-2"><div className="space-y-4">
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <Label htmlFor="login-title">Título</Label>
@@ -103,15 +101,12 @@ export function LoginBrandPanel() {
             </p>
           </div>
 
-          </div><div className="flex flex-col items-center rounded-xl border border-[var(--chat-border)] bg-[var(--chat-canvas)] px-4 py-6 text-center" aria-label="Prévia">
-            <span className="self-start text-xs text-muted-foreground">Prévia de entrada</span>
-            <Image src="/aguia-marca.png" width={80} height={65} className="my-3 h-16 w-auto object-contain" alt="Águia da marca" />
+          <div className="rounded-lg bg-muted/50 px-4 py-3 text-center" aria-label="Prévia">
             <p className="text-base font-semibold tracking-tight">{patch?.login_title ?? DEFAULT_LOGIN_BRAND.title}</p>
             {patch?.login_subtitle ? (
               <p className="mt-1 text-sm text-muted-foreground">{patch.login_subtitle}</p>
             ) : null}
-            <div className="mt-5 w-full max-w-60 space-y-2 text-left text-xs text-muted-foreground" aria-hidden><div className="rounded-md border bg-background p-2">Seu e-mail</div><div className="rounded-md border bg-background p-2">Sua senha</div><div className="rounded-md bg-[var(--inbox-action-bg)] p-2 text-center text-[var(--inbox-action-fg)]">Entrar</div></div>
-          </div></div>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button
