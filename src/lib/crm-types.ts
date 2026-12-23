@@ -141,3 +141,13 @@ export interface LeadTag {
   lead_id: string;
   tag_id: string;
 }
+
+export interface SavedReply {
+  id: string;
+  title: string;
+  content: string;
+  shortcut: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}

@@ -9,7 +9,7 @@ import {
   InboxAddonScreen,
   SetupScreen,
 } from '@/components/error-screens';
-import { PlatformIcon } from '@/components/platform-icon';
+import { PlatformIcon, PLATFORM_LABELS } from '@/components/platform-icon';
 import { McpPanel } from '@/components/mcp/mcp-panel';
 import { LoginBrandPanel } from '@/components/settings/login-brand-panel';
 import { FormsPanel } from '@/components/meta/forms-panel';
@@ -55,7 +55,7 @@ function groupByProfile({
   return [...groups.values()];
 }
 
-function AccountRow({
+function AccountCard({
   account,
   checked,
   onToggle,
@@ -64,29 +64,68 @@ function AccountRow({
   checked: boolean;
   onToggle: () => void;
 }) {
+  const label = PLATFORM_LABELS[account.platform];
   return (
-    <label
+    <div
       className={cn(
-        'flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--chat-hover)]',
+        'rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-4 transition-shadow hover:shadow-sm',
         !checked && 'opacity-60',
       )}
     >
-      <PlatformIcon platform={account.platform} className="flex-none" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">
-          {account.displayName || account.username || account._id}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="relative flex-none">
+            {account.profilePicture ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={account.profilePicture}
+                alt={account.displayName ?? account.username ?? label}
+                className="size-10 rounded-lg object-cover"
+              />
+            ) : (
+              <div className="flex size-10 items-center justify-center rounded-lg bg-[var(--chat-input)]">
+                <PlatformIcon platform={account.platform} className="size-5" />
+              </div>
+            )}
+            <div className="absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full border-2 border-[var(--chat-surface)] bg-background">
+              <PlatformIcon platform={account.platform} className="size-3" />
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">
+              {account.displayName || account.username || label}
+            </p>
+            {account.username && (
+              <p className="truncate text-xs text-muted-foreground">@{account.username}</p>
+            )}
+            <p className="mt-0.5 text-[10px] text-muted-foreground">{label}</p>
+          </div>
+        </div>
+
+        <label className="flex-none cursor-pointer p-1" title={checked ? 'Parar de acompanhar' : 'Acompanhar'}>
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={onToggle}
+            aria-label={checked ? 'Parar de acompanhar esta conta' : 'Acompanhar esta conta'}
+            className="size-4 accent-primary"
+          />
+        </label>
+      </div>
+
+      <div className="mt-3 flex items-center gap-2">
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium',
+            checked ? 'bg-green-100 text-green-700' : 'bg-[var(--chat-input)] text-muted-foreground',
+          )}
+        >
+          <span className={cn('size-1.5 rounded-full', checked ? 'bg-green-500' : 'bg-muted-foreground')} />
+          {checked ? 'Acompanhada' : 'Não acompanhada'}
         </span>
-        {account.username && account.displayName && (
-          <span className="block truncate text-xs text-muted-foreground">@{account.username}</span>
-        )}
-      </span>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={onToggle}
-        className="size-4 flex-none accent-primary"
-      />
-    </label>
+      </div>
+    </div>
   );
 }
 
@@ -202,18 +241,15 @@ function SettingsContent() {
             </Button>
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)]">
+          <div className="mt-3">
             {isLoading ? (
-              <div className="space-y-3 p-4">
-                {Array.from({ length: 4 }, (_, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <Skeleton className="size-4 rounded" />
-                    <Skeleton className="h-3.5 w-1/2" />
-                  </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 3 }, (_, i) => (
+                  <Skeleton key={i} className="h-24 w-full rounded-xl" />
                 ))}
               </div>
             ) : accounts.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">
+              <p className="rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-4 text-sm text-muted-foreground">
                 Nenhuma conta conectada. Conecte o número no{' '}
                 <a
                   href="https://zernio.com"
@@ -226,23 +262,25 @@ function SettingsContent() {
                 primeiro.
               </p>
             ) : (
-              groups.map((group) => (
-                <div key={group.id}>
-                  <div className="border-b border-[var(--chat-border)] bg-[var(--chat-input)] px-4 py-1.5 text-xs font-medium text-muted-foreground">
-                    {group.name}
+              <div className="space-y-4">
+                {groups.map((group) => (
+                  <div key={group.id}>
+                    {groups.length > 1 && (
+                      <h3 className="mb-2 text-xs font-medium text-muted-foreground">{group.name}</h3>
+                    )}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {group.accounts.map((account) => (
+                        <AccountCard
+                          key={account._id}
+                          account={account}
+                          checked={selectedIds.includes(account._id)}
+                          onToggle={() => toggle(account._id)}
+                        />
+                      ))}
+                    </div>
                   </div>
-                  <div className="divide-y divide-[var(--chat-border)]">
-                    {group.accounts.map((account) => (
-                      <AccountRow
-                        key={account._id}
-                        account={account}
-                        checked={selectedIds.includes(account._id)}
-                        onToggle={() => toggle(account._id)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
 

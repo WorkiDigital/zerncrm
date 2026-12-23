@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  FileText,
   FileUp,
   ImageIcon,
   Loader2,
@@ -31,10 +32,12 @@ import { isWhatsApp, supportsAttachments, supportsReply, supportsTyping } from '
 import { messagePreviewText } from '@/lib/format';
 import { isWhatsAppOutside24h, makeOptimisticMessage } from '@/lib/optimistic';
 import { useEverOpened, useIdlePreload } from '@/hooks/useLazyMount';
+import { useSavedReplies } from '@/hooks/useSavedReplies';
 import { useTemplateComposer } from '@/hooks/useTemplateComposer';
 import { useAddNote, useLeads } from '@/hooks/useCrm';
 import { isGroupConversation } from '@/lib/inbox-filters';
 import { cn } from '@/lib/utils';
+import type { SavedReply } from '@/lib/crm-types';
 import type { Account, Conversation, Message } from '@/lib/types';
 import type { InteractiveSendPayload } from './interactive-drawer';
 import type { ExtraMode, ExtraSendPayload } from './location-contact-drawer';
@@ -139,6 +142,12 @@ export function Composer({
   // Limite diário de envio do número (SEND_PACING_LIMITED): hora em que libera de novo.
   const [sendBlockedUntil, setSendBlockedUntil] = useState<number | null>(null);
   const [sendBlockedMessage, setSendBlockedMessage] = useState<string | null>(null);
+
+  // Respostas salvas: atalho "/" no texto abre a lista, filtrada pelo que vem depois da barra.
+  const [showReplies, setShowReplies] = useState(false);
+  const [slashFilter, setSlashFilter] = useState<string | null>(null);
+  const { data: savedReplies = [] } = useSavedReplies();
+  const repliesDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!sendBlockedUntil) return;
@@ -250,6 +259,34 @@ export function Composer({
       setDragging(false);
     };
   }, [dropEnabled, stageAttachment]);
+
+  // Fecha a lista de respostas salvas ao clicar fora dela.
+  useEffect(() => {
+    if (!showReplies) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (repliesDropdownRef.current && !repliesDropdownRef.current.contains(e.target as Node)) {
+        setShowReplies(false);
+        setSlashFilter(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showReplies]);
+
+  const filteredReplies = (): SavedReply[] => {
+    if (slashFilter === null || slashFilter === '') return savedReplies;
+    const query = slashFilter.toLowerCase();
+    return savedReplies.filter(
+      (r) => r.shortcut?.toLowerCase().startsWith(query) || r.title.toLowerCase().includes(query),
+    );
+  };
+
+  const insertSavedReply = (reply: SavedReply) => {
+    setText(slashFilter !== null ? reply.content : text ? `${text}${reply.content}` : reply.content);
+    setShowReplies(false);
+    setSlashFilter(null);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
 
   const resetHeight = () => {
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -569,7 +606,7 @@ export function Composer({
       )}
 
       {replyingTo && !recordingVoice && (
-        <div className="flex items-center gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-3 py-1.5">
+        <div className="mx-auto flex max-w-2xl items-center gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-3 py-1.5">
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium">
               Respondendo a{' '}
@@ -595,72 +632,127 @@ export function Composer({
 
       {/* Staged attachment preview chip */}
       {attachment && !recordingVoice && (
-        <div className="relative inline-block">
-          {attachment.file.type.startsWith('video/') ? (
-            <video
-              src={attachment.previewUrl}
-              className="max-h-24 rounded-lg border border-[var(--chat-border)]"
-              controls
-            />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={attachment.previewUrl}
-              alt="Prévia do anexo"
-              className="max-h-24 rounded-lg border border-[var(--chat-border)]"
-            />
-          )}
-          <button
-            type="button"
-            onClick={clearAttachment}
-            title="Remover anexo"
-            aria-label="Remover anexo"
-            className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-destructive text-white hover:bg-destructive/90"
-          >
-            <X className="size-3.5" />
-          </button>
+        <div className="mx-auto max-w-2xl">
+          <div className="relative inline-block">
+            {attachment.file.type.startsWith('video/') ? (
+              <video
+                src={attachment.previewUrl}
+                className="max-h-24 rounded-lg border border-[var(--chat-border)]"
+                controls
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={attachment.previewUrl}
+                alt="Prévia do anexo"
+                className="max-h-24 rounded-lg border border-[var(--chat-border)]"
+              />
+            )}
+            <button
+              type="button"
+              onClick={clearAttachment}
+              title="Remover anexo"
+              aria-label="Remover anexo"
+              className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-destructive text-white hover:bg-destructive/90"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-2 shadow-xs">
-        {canAttach && (
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={ATTACHMENT_ACCEPT}
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) stageAttachment(file);
-            }}
-          />
-        )}
+      {canAttach && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ATTACHMENT_ACCEPT}
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) stageAttachment(file);
+          }}
+        />
+      )}
 
+      <div className="mx-auto flex max-w-2xl items-end gap-2">
         {/* While recording a voice note, the recorder takes over the whole
             bar; the text input + other controls collapse. */}
         {!recordingVoice && (
-          <Textarea
-            ref={textareaRef}
-            value={text}
-            rows={1}
-            onChange={(e) => {
-              setText(e.target.value);
-              // Auto-grow up to the cap, then scroll.
-              e.target.style.height = 'auto';
-              e.target.style.height = `${Math.min(e.target.scrollHeight, MAX_TEXTAREA_HEIGHT_PX)}px`;
-              if (e.target.value.trim()) notifyTyping();
-            }}
-            onKeyDown={(e) => {
-              // Enter sends; Shift+Enter inserts a newline (textarea default).
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-            placeholder="Digite uma mensagem…"
-            aria-label="Mensagem"
-            className="max-h-36 min-h-10 w-full basis-full resize-none border-0 bg-transparent px-2 py-2 text-base shadow-none field-sizing-fixed focus-visible:ring-0 sm:text-sm"
-          />
+          <div className="relative flex-1">
+            <Textarea
+              ref={textareaRef}
+              value={text}
+              rows={1}
+              onChange={(e) => {
+                const value = e.target.value;
+                setText(value);
+                // Auto-grow up to the cap, then scroll.
+                e.target.style.height = 'auto';
+                e.target.style.height = `${Math.min(e.target.scrollHeight, MAX_TEXTAREA_HEIGHT_PX)}px`;
+                if (value.trim()) notifyTyping();
+
+                // "/" no começo e sem espaço ainda: filtra as respostas salvas por esse texto.
+                if (value.startsWith('/') && !value.includes(' ')) {
+                  setSlashFilter(value.slice(1));
+                  setShowReplies(true);
+                } else if (slashFilter !== null) {
+                  setSlashFilter(null);
+                  setShowReplies(false);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && showReplies) {
+                  e.preventDefault();
+                  setShowReplies(false);
+                  setSlashFilter(null);
+                  return;
+                }
+                // Enter sends; Shift+Enter inserts a newline (textarea default).
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (showReplies) {
+                    const filtered = filteredReplies();
+                    if (filtered.length === 1) {
+                      insertSavedReply(filtered[0]);
+                      return;
+                    }
+                  }
+                  void send();
+                }
+              }}
+              placeholder="Digite uma mensagem…"
+              aria-label="Mensagem"
+              className="max-h-36 min-h-0 w-full resize-none rounded-lg border border-input bg-background px-4 py-2.5 text-base shadow-none field-sizing-fixed focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+            />
+
+            {showReplies && (
+              <div
+                ref={repliesDropdownRef}
+                className="absolute bottom-full left-0 z-50 mb-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-popover shadow-lg"
+              >
+                {filteredReplies().length === 0 ? (
+                  <div className="px-3 py-2 text-xs text-muted-foreground">Nenhuma resposta salva</div>
+                ) : (
+                  filteredReplies().map((reply) => (
+                    <button
+                      key={reply.id}
+                      type="button"
+                      onClick={() => insertSavedReply(reply)}
+                      className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-accent transition-colors"
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="text-sm font-medium">{reply.title}</span>
+                        {reply.shortcut && (
+                          <span className="text-[10px] text-muted-foreground font-mono">/{reply.shortcut}</span>
+                        )}
+                      </div>
+                      <span className="text-xs text-muted-foreground line-clamp-1">{reply.content}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {!recordingVoice && (
@@ -671,7 +763,7 @@ export function Composer({
                 size="icon"
                 title="Inserir emoji"
                 aria-label="Inserir emoji"
-                className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
+                className="size-10 shrink-0 rounded-lg bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <SmilePlus className="size-4" />
               </Button>
@@ -707,7 +799,7 @@ export function Composer({
                   disabled={sending}
                   title="Anexar"
                   aria-label="Anexar"
-                  className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
+                  className="size-10 shrink-0 rounded-lg bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <Paperclip className="size-4" />
                 </Button>
@@ -738,7 +830,7 @@ export function Composer({
               disabled={sending}
               title="Anexar"
               aria-label="Anexar"
-              className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
+              className="size-10 shrink-0 rounded-lg bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <Paperclip className="size-4" />
             </Button>
@@ -752,16 +844,38 @@ export function Composer({
           />
         )}
 
+        {/* Respostas salvas: mesmo atalho do "/", só que por clique. */}
         {!recordingVoice && (
           <Button
-            size="sm"
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setShowReplies((prev) => !prev);
+              if (showReplies) setSlashFilter(null);
+            }}
+            title="Respostas salvas"
+            aria-label="Respostas salvas"
+            className={cn(
+              'size-10 shrink-0 rounded-lg transition-colors',
+              showReplies
+                ? 'bg-accent text-foreground'
+                : 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground',
+            )}
+          >
+            <FileText className="size-4" />
+          </Button>
+        )}
+
+        {!recordingVoice && (
+          <Button
+            size="icon"
             onClick={() => void send()}
             disabled={(!text.trim() && !attachment) || sending || !!sendBlockedUntil}
             aria-label="Enviar mensagem"
             title={sendBlockedMessage ?? undefined}
-            className="ml-auto h-9 shrink-0 rounded-lg bg-[var(--inbox-action-bg)] px-3 text-[var(--inbox-action-fg)] hover:opacity-90"
+            className="size-10 shrink-0 rounded-lg bg-[var(--inbox-action-bg)] text-[var(--inbox-action-fg)] hover:opacity-90"
           >
-            Enviar {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>
         )}
       </div>
