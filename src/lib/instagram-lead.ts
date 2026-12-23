@@ -49,6 +49,23 @@ export function instagramLeadRow(
   };
 }
 
+/** Linha da tabela `leads` para qualquer conversa enviada à mão. No WhatsApp, `manual` libera a entrada. */
+export function manualLeadRow(
+  conv: Conversation,
+  opts: { stageId: string; ownerId: string | null },
+): Record<string, unknown> {
+  if (conv.platform === 'instagram') return instagramLeadRow(conv, opts);
+  const phone = conv.participantUsername?.trim() || null;
+  return {
+    ...instagramLeadRow(conv, opts),
+    platform: 'whatsapp',
+    name: conv.participantName?.trim() || null,
+    phone,
+    username: phone,
+    source: { manual: true },
+  };
+}
+
 /** O que muda num lead do Instagram quando a conversa anda: última mensagem, nome e foto. */
 export function instagramRefresh(conv: Conversation): Record<string, unknown> {
   const name = instagramName(conv);

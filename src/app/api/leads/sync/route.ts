@@ -7,7 +7,7 @@ import { computeMessageStats, type Direction } from '@/lib/message-stats';
 import { canSeeChannel, seesAllLeads } from '@/lib/crm-access';
 import { getAccess } from '@/lib/server/access';
 import { importFormLeads, readBlocklist, type FormImportResult } from '@/lib/server/form-leads';
-import { openwaConfigured, openwaListConversations, openwaSessionIdOf } from '@/lib/server/openwa';
+import { openwaConfigured, openwaListConversations, openwaListMessages, openwaSessionIdOf } from '@/lib/server/openwa';
 import { saveLeads, sessionlessDb } from '@/lib/server/server-leads';
 import { fetchMessageAccounts, readSettings } from '@/lib/server/settings';
 import { hasApiKey, missingKeyResponse, passthrough, zernioFetch } from '@/lib/server/zernio';
@@ -34,15 +34,45 @@ async function inChunks<T>(items: T[], size: number, fn: (item: T) => Promise<vo
   }
 }
 
-async function findFormAnswers(conv: Conversation) {
+/** Conversas cujo histórico já foi lido sem achar formulário: não vale reler a cada sincronização. */
+const formChecked = new Set<string>();
+const formKey = (c: Conversation) => `${c.accountId}:${c.id}`;
+
+/** Respostas de formulário na última mensagem ou no começo da conversa. */
+async function formAnswersFor(conv: Conversation, budget: { fetches: number }) {
   const fromLast = parseLeadForm(conv.lastMessage);
   if (fromLast) return fromLast;
+  if (formChecked.has(formKey(conv)) || budget.fetches >= MAX_FORM_FETCHES) return null;
+  budget.fetches++;
+  const found = await findFormAnswers(conv);
+  if (found === undefined) return null;
+  if (!found) {
+    if (formChecked.size > 5000) formChecked.clear();
+    formChecked.add(formKey(conv));
+  }
+  return found;
+}
+
+/** `undefined` quando a leitura falhou (tenta de novo depois); `null` quando não há formulário. */
+async function findFormAnswers(conv: Conversation) {
+  const session = openwaSessionIdOf(conv.accountId);
+  if (session) {
+    try {
+      for (const m of await openwaListMessages(session, conv.id, { limit: 30 })) {
+        const parsed = m.direction === 'incoming' ? parseLeadForm(m.message) : null;
+        if (parsed) return parsed;
+      }
+    } catch {
+      return undefined;
+    }
+    return null;
+  }
   const params = new URLSearchParams({ accountId: conv.accountId, sortOrder: 'asc', limit: '30' });
   try {
     const res = await zernioFetch(
       `/v1/inbox/conversations/${encodeURIComponent(conv.id)}/messages?${params}`,
     );
-    if (!res.ok) return null;
+    if (!res.ok) return undefined;
     const body = (await res.json()) as { messages?: Message[] };
     for (const m of body.messages ?? []) {
       if (m.direction !== 'incoming') continue;
@@ -50,7 +80,7 @@ async function findFormAnswers(conv: Conversation) {
       if (parsed) return parsed;
     }
   } catch {
-    // Best effort: the lead is still created, answers can be read in the chat.
+    return undefined;
   }
   return null;
 }
@@ -112,11 +142,9 @@ async function createAsServer(conversations: Conversation[]): Promise<number> {
     const known = await saveLeads(db, token, conversations.map((c) => toServerLead(c)), { touchOnly: true });
     const missing = conversations.filter((c) => known.get(c.id) === 'missing');
     const leads: ServerLead[] = [];
-    let formFetches = 0;
+    const budget = { fetches: 0 };
     await inChunks(missing, CONCURRENCY, async (conv) => {
-      const answers =
-        parseLeadForm(conv.lastMessage) ?? (formFetches++ < MAX_FORM_FETCHES ? await findFormAnswers(conv) : null);
-      leads.push(toServerLead(conv, answers));
+      leads.push(toServerLead(conv, await formAnswersFor(conv, budget)));
     });
     const saved = await saveLeads(db, token, leads);
     return [...saved.values()].filter((r) => r === 'created' || r === 'merged').length;
@@ -260,11 +288,9 @@ export async function POST(req: Request) {
   }
 
   const rows: Record<string, unknown>[] = [];
-  let formFetches = 0;
+  const budget = { fetches: 0 };
   await inChunks(fresh, CONCURRENCY, async (conv) => {
-    const answers =
-      parseLeadForm(conv.lastMessage) ??
-      (formFetches++ < MAX_FORM_FETCHES ? await findFormAnswers(conv) : null);
+    const answers = await formAnswersFor(conv, budget);
     rows.push({
       account_id: conv.accountId,
       conversation_id: conv.id,

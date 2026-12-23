@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAutomationActions, useAutomations, useTags, useTeam } from '@/hooks/useCrm';
+import { useAutomationActions, useAutomations, usePipelines, useStages, useTags, useTeam } from '@/hooks/useCrm';
 import { useMetaForms } from '@/hooks/useMeta';
 import {
   ORIGIN_HINT,
@@ -50,6 +50,9 @@ function AutomationDialog({
   const [tagIds, setTagIds] = useState<string[]>(rule?.tag_ids ?? []);
   const [ownerId, setOwnerId] = useState(rule?.owner_id ?? '');
   const forms = useMetaForms(origin === 'form');
+  const [stageId, setStageId] = useState(rule?.stage_id ?? '');
+  const pipelines = usePipelines();
+  const stages = useStages();
 
   const toggleTag = (id: string) =>
     setTagIds((list) => (list.includes(id) ? list.filter((t) => t !== id) : [...list, id]));
@@ -57,8 +60,8 @@ function AutomationDialog({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return toast.error('Dê um nome para a automação.');
-    if (!automationHasAction({ tag_ids: tagIds, owner_id: ownerId || null })) {
-      return toast.error('Escolha pelo menos uma etiqueta ou um responsável.');
+    if (!automationHasAction({ tag_ids: tagIds, owner_id: ownerId || null, stage_id: stageId || null })) {
+      return toast.error('Escolha um pipeline, uma etiqueta ou um responsável.');
     }
     try {
       await save.mutateAsync({
@@ -68,6 +71,7 @@ function AutomationDialog({
         formId: origin === 'form' && formId ? formId : null,
         tagIds,
         ownerId: ownerId || null,
+        stageId: stageId || null,
       });
       toast.success('Automação salva');
       onClose();
@@ -83,7 +87,7 @@ function AutomationDialog({
           <DialogHeader>
             <DialogTitle>{rule ? 'Editar automação' : 'Nova automação'}</DialogTitle>
             <DialogDescription>
-              Todo lead novo que chegar por essa origem recebe as etiquetas e o responsável escolhidos.
+              Todo lead novo que chegar por essa origem vai para a etapa, as etiquetas e o responsável escolhidos.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
@@ -134,6 +138,23 @@ function AutomationDialog({
                   setNameTouched(true);
                 }}
               />
+            </label>
+            <label className="block space-y-1 text-xs text-muted-foreground">
+              Mover para o pipeline
+              <select className={selectClass} value={stageId} onChange={(e) => setStageId(e.target.value)}>
+                <option value="">Não mover (fica em Novo lead)</option>
+                {(pipelines.data ?? []).map((p) => (
+                  <optgroup key={p.id} label={p.name}>
+                    {(stages.data ?? [])
+                      .filter((st) => st.pipeline_id === p.id)
+                      .map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {p.name} · {st.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
             </label>
             <fieldset className="space-y-1.5">
               <legend className="text-xs text-muted-foreground">Aplicar as etiquetas</legend>
@@ -208,7 +229,7 @@ function AutomationRow({
     const ok = await askConfirm({
       title: `Aplicar “${rule.name}” aos leads que já existem?`,
       description:
-        'As etiquetas entram em todos os leads dessa origem. O responsável só é definido onde está vazio.',
+        'As etiquetas entram em todos os leads dessa origem. O responsável só é definido onde está vazio. Só muda de etapa quem ainda está em Novo lead.',
       confirmLabel: 'Aplicar',
     });
     if (!ok) return;
@@ -216,7 +237,8 @@ function AutomationRow({
     if (res) {
       toast.success(
         `${res.tags_added} ${res.tags_added === 1 ? 'etiqueta aplicada' : 'etiquetas aplicadas'}` +
-          (rule.owner_id ? ` e ${res.owners_set} ${res.owners_set === 1 ? 'responsável definido' : 'responsáveis definidos'}` : ''),
+          (rule.owner_id ? ` e ${res.owners_set} ${res.owners_set === 1 ? 'responsável definido' : 'responsáveis definidos'}` : '') +
+          (rule.stage_id ? ` · ${res.moved ?? 0} ${res.moved === 1 ? 'lead movido' : 'leads movidos'}` : ''),
       );
     }
   }
@@ -269,6 +291,8 @@ export function AutomationsPanel() {
   const tags = useTags();
   const team = useTeam();
   const forms = useMetaForms(true);
+  const pipelines = usePipelines();
+  const stages = useStages();
   const [editing, setEditing] = useState<LeadAutomation | 'new' | null>(null);
 
   const members = (team.data ?? []).filter((m) => m.approved);
@@ -279,6 +303,12 @@ export function AutomationsPanel() {
       return m ? memberName(m) : null;
     },
     formName: (id: string) => (forms.data ?? []).find((f) => f.id === id)?.name ?? null,
+    stageName: (id: string) => {
+      const st = (stages.data ?? []).find((x) => x.id === id);
+      if (!st) return null;
+      const p = (pipelines.data ?? []).find((x) => x.id === st.pipeline_id);
+      return p ? `${p.name} · ${st.name}` : st.name;
+    },
   };
 
   return (
@@ -289,8 +319,8 @@ export function AutomationsPanel() {
             <Zap className="size-4" aria-hidden /> Automações
           </h2>
           <p className="text-xs text-muted-foreground">
-            Todo lead novo que chegar por uma origem recebe as etiquetas e o responsável que você escolher. Vale
-            para os leads criados daqui para frente e só roda quando o lead entra no pipeline, com o CRM aberto.
+            Lead de anúncio ou formulário entra sozinho; conversa comum, só se você enviar. Para cada origem,
+            escolha o pipeline, as etiquetas e o responsável.
           </p>
         </div>
         <Button size="sm" onClick={() => setEditing('new')}>

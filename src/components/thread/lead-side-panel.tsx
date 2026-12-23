@@ -83,7 +83,7 @@ export function LeadPanelButton({
           </Button>
           <LeadPanel lead={open ? lead : null} stages={stages.data ?? []} onClose={() => setOpen(false)} hideConversationLink />
         </>
-      ) : !group && conversation.platform === 'instagram' ? (
+      ) : !group ? (
         <Button variant="ghost" size="icon" className="text-muted-foreground xl:hidden" disabled={send.isPending} onClick={() => send.mutate(conversation)} title="Enviar para o pipeline" aria-label="Enviar para o pipeline">
           <UserPlus className="size-4" />
         </Button>
@@ -127,11 +127,14 @@ export function LeadSidePanel({
           <div className="flex items-center gap-3 border-b border-[var(--chat-border)] pb-4"><span className="grid size-11 flex-none place-items-center rounded-xl bg-[var(--inbox-selected)] text-primary"><UsersRound className="size-6" /></span><div className="min-w-0"><h2 className="truncate text-base font-semibold">{conversationDisplayName(conversation)}</h2><p className="text-xs text-muted-foreground">Grupo do WhatsApp</p></div></div>
           <p className="text-muted-foreground">Conversas de grupo não entram no pipeline de leads.</p>
         </div>
-      ) : !lead && conversation?.platform === 'instagram' ? (
+      ) : !lead && conversation ? (
         <div className="space-y-3 p-4 text-sm">
-          <p className="font-medium">Esta conversa do Instagram não está no pipeline</p>
+          <p className="font-medium">Esta conversa não está no pipeline</p>
           <p className="text-muted-foreground">
-            O Direct não vira lead sozinho. Envie quando a pessoa merecer acompanhamento.
+            {conversation.platform === 'instagram'
+              ? 'O Direct não vira lead sozinho.'
+              : 'Só entra sozinho quem vem de anúncio ou formulário.'}{' '}
+            Envie quando a pessoa merecer acompanhamento.
           </p>
           <Button size="sm" disabled={send.isPending} onClick={() => send.mutate(conversation)}>
             <UserPlus className={send.isPending ? 'animate-pulse' : undefined} /> Enviar para o pipeline
@@ -140,9 +143,6 @@ export function LeadSidePanel({
       ) : !lead ? (
         <div className="space-y-3 p-4 text-sm">
           <p className="font-medium">Esta conversa ainda não é um lead</p>
-          <p className="text-muted-foreground">
-            Ela entra no pipeline na próxima sincronização, em até 1 minuto.
-          </p>
           <Button size="sm" variant="outline" disabled={syncing} onClick={() => void sync()}>
             <RefreshCw className={syncing ? 'animate-spin' : undefined} /> Sincronizar agora
           </Button>
