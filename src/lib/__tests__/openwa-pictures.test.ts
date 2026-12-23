@@ -42,6 +42,23 @@ afterEach(() => {
 });
 
 describe('OpenWA conversation profile pictures', () => {
+  it('in background mode answers without waiting for slow pictures, which show up next time', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const chatIds = ids(2);
+    mockGateway(chatIds, async ({ ids: batch }) => {
+      await gate;
+      return result(Object.fromEntries(batch.map((id) => [id, PHOTO])));
+    });
+    const { openwaListConversations } = await import('@/lib/server/openwa');
+
+    const first = await openwaListConversations('one', { background: true });
+    expect(first.map((c) => c.participantPicture)).toEqual([null, null]);
+    release();
+    const second = await openwaListConversations('one');
+    expect(second.every((c) => c.participantPicture === PHOTO)).toBe(true);
+  });
+
   it('enriches contacts and groups in batches of 50 and reuses cached pictures', async () => {
     const chatIds = [...ids(50), '123@g.us', '456@lid'];
     const requests = mockGateway(chatIds, ({ ids: batch }) =>

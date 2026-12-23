@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import type { Conversation, Message } from '@/lib/types';
 
 /**
@@ -315,15 +316,41 @@ function storedToMessage(sessionId: string, m: OpenwaStoredMessage): Message {
   };
 }
 
-/** Lista de chats (conversas) de uma instância, já no formato que o resto do CRM espera. */
-export async function openwaListConversations(sessionId: string): Promise<Conversation[]> {
+/** Quanto a lista espera por fotos e nomes antes de responder sem eles. */
+const ENRICH_GRACE_MS = 800;
+
+/** Espera só um pouco; o que faltar termina depois da resposta e aparece na próxima atualização. */
+async function finishInBackground(work: Promise<unknown>): Promise<void> {
+  const safe = work.catch(() => {});
+  try {
+    after(() => safe);
+  } catch {
+    // Fora de uma requisição (testes): a promessa segue sozinha.
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([safe, new Promise((resolve) => (timer = setTimeout(resolve, ENRICH_GRACE_MS)))]);
+  clearTimeout(timer);
+}
+
+/**
+ * Lista de chats (conversas) de uma instância, já no formato que o resto do CRM espera.
+ * Com `background`, não segura a resposta esperando fotos e remetentes.
+ */
+export async function openwaListConversations(
+  sessionId: string,
+  opts?: { background?: boolean },
+): Promise<Conversation[]> {
   if (!openwaConfigured()) return [];
   const res = await sessionFetch(sessionId, '/chats?limit=200');
   if (!res.ok) return [];
   const chats = (await res.json()) as OpenwaChat[];
-  await enrichPictures(sessionId, chats.map((c) => c.id));
   const groups = chats.filter((c) => Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us'));
-  await enrichLastGroupSenders(sessionId, groups);
+  const enrich = Promise.all([
+    enrichPictures(sessionId, chats.map((c) => c.id)),
+    enrichLastGroupSenders(sessionId, groups),
+  ]);
+  if (opts?.background) await finishInBackground(enrich);
+  else await enrich;
   return chats.map((c) => chatToConversation(sessionId, c));
 }
 

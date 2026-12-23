@@ -44,7 +44,7 @@ export async function GET(req: Request) {
     const visible = await visibleConversationIds();
     if (visible instanceof Response) return visible;
     const blocked = await readBlocklist(await createClient());
-    const conversations = (await openwaListConversations(requestedOpenwaSession)).filter(
+    const conversations = (await openwaListConversations(requestedOpenwaSession, { background: true })).filter(
       (c) =>
         !isBlocked(blocked, c.participantUsername, c.updatedTime) &&
         (!visible || visible.has(c.id)),
@@ -52,7 +52,12 @@ export async function GET(req: Request) {
     return Response.json({ data: conversations, pagination: { hasMore: false } });
   }
 
-  const upstream = await zernioFetch(`/v1/inbox/conversations?${params.toString()}`);
+  // Sem accountId, as contas são precisas para filtrar: busca junto com as conversas.
+  const scopedByAccount = new URL(req.url).searchParams.has('accountId');
+  const [upstream, result] = await Promise.all([
+    zernioFetch(`/v1/inbox/conversations?${params.toString()}`),
+    scopedByAccount ? null : fetchMessageAccounts(),
+  ]);
   if (!upstream.ok) return passthrough(upstream);
 
   // Quem só vê os próprios leads recebe apenas as conversas desses leads.
@@ -76,7 +81,7 @@ export async function GET(req: Request) {
 
   // With an explicit accountId the caller already scoped the result; otherwise
   // apply the cookie-selected account set server-side.
-  if (new URL(req.url).searchParams.has('accountId')) {
+  if (!result) {
     if (requested && !visible && blocked.size === 0 && seesAllChannels(member)) return passthrough(upstream);
     const scoped = (await upstream.json()) as {
       data?: { id?: string; platform?: string; participantUsername?: string | null; updatedTime?: string | null }[];
@@ -84,7 +89,6 @@ export async function GET(req: Request) {
     return jsonWithUpstreamHeaders({ ...scoped, data: onlyVisible(scoped.data ?? []) }, upstream);
   }
 
-  const result = await fetchMessageAccounts();
   if (result instanceof Response) return result;
   const { selectedAccountIds } = readSettings({
     accounts: result.accounts,
@@ -101,10 +105,10 @@ export async function GET(req: Request) {
 
   if (openwaConfigured() && canSeeChannel(member, 'whatsapp')) {
     const openwaSessions = [...selected].map(openwaSessionIdOf).filter((id): id is string => id !== null);
-    for (const sessionId of openwaSessions) {
-      const openwaConversations: Conversation[] = onlyVisible(await openwaListConversations(sessionId));
-      data = [...data, ...openwaConversations];
-    }
+    const lists: Conversation[][] = await Promise.all(
+      openwaSessions.map((id) => openwaListConversations(id, { background: true })),
+    );
+    for (const list of lists) data = [...data, ...onlyVisible(list)];
   }
 
   // Spread preserves pagination and meta (incl. meta.failedAccounts) as-is.
