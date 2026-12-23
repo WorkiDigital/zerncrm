@@ -30,3 +30,10 @@ export const isWhatsApp = (p: Platform) => p === 'whatsapp';
 /** Canal que este CRM mostra (WhatsApp e Instagram). */
 export const isCrmPlatform = (p: string | undefined | null): p is Platform =>
   !!p && (CRM_PLATFORMS as string[]).includes(p);
+
+/**
+ * WhatsApp da API não oficial (OpenWA, conta "openwa:<sessão>"). Lá não existem
+ * janela de 24 horas nem templates, e o CRM por enquanto só envia texto.
+ */
+export const isUnofficialAccount = (accountId: string | undefined): boolean =>
+  !!accountId?.startsWith('openwa:');

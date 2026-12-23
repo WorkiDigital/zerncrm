@@ -1,5 +1,6 @@
 'use client';
 
+import { isUnofficialAccount } from '@/lib/capabilities';
 import type { ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -315,7 +316,11 @@ export function ThreadPane({
   // calling dial pad when the feature flag is on and the BUSINESS number's
   // country supports business-initiated calling (Meta blocks US/CA/EG/VN/NG;
   // the business number is the WhatsApp account's username digits).
-  const isWhatsAppThread = conversation.platform === 'whatsapp' && !!conversation.participantId;
+  // Bloquear e ligar são da API oficial.
+  const isWhatsAppThread =
+    conversation.platform === 'whatsapp' &&
+    !!conversation.participantId &&
+    !isUnofficialAccount(conversation.accountId);
   const canCall =
     process.env.NEXT_PUBLIC_WHATSAPP_CALLING_ENABLED === 'true' &&
     isWhatsAppThread &&
