@@ -58,6 +58,33 @@ export async function POST(req: Request, ctx: Ctx) {
   return Response.json({ error: 'Ação desconhecida.', code: 'invalid_field_value' }, { status: 400 });
 }
 
+/** Preferências da instância: mostrar ou não os grupos nas conversas. */
+export async function PATCH(req: Request, ctx: Ctx) {
+  const access = await requireAdmin();
+  if (access instanceof Response) return access;
+  const { sessionId } = await ctx.params;
+
+  let showGroups: unknown;
+  try {
+    showGroups = ((await req.json()) as { showGroups?: unknown })?.showGroups;
+  } catch {
+    return Response.json({ error: 'Corpo JSON inválido.' }, { status: 400 });
+  }
+  if (typeof showGroups !== 'boolean') {
+    return Response.json({ error: 'Informe se os grupos aparecem.', code: 'invalid_field_value' }, { status: 400 });
+  }
+
+  const { data, error } = await access.db
+    .from('openwa_instances')
+    .update({ show_groups: showGroups })
+    .eq('session_id', sessionId)
+    .select('session_id');
+  if (error) return Response.json({ error: error.message, code: 'db_error' }, { status: 500 });
+  if (!data?.length) return Response.json({ error: 'Instância não encontrada.' }, { status: 404 });
+
+  return Response.json({ ok: true, showGroups });
+}
+
 /** Apaga a instância: no OpenWA e no banco. */
 export async function DELETE(_req: Request, ctx: Ctx) {
   const access = await requireAdmin();

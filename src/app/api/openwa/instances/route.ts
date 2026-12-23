@@ -10,11 +10,17 @@ export async function GET() {
 
   const { data, error } = await access.db
     .from('openwa_instances')
-    .select('session_id, name, created_at')
+    .select('*')
     .order('created_at', { ascending: true });
   if (error) return Response.json({ error: error.message, code: 'db_error' }, { status: 500 });
 
-  return Response.json({ configured: true, instances: data ?? [] });
+  const instances = (data ?? []).map((row) => ({
+    session_id: row.session_id,
+    name: row.name,
+    created_at: row.created_at,
+    show_groups: row.show_groups !== false,
+  }));
+  return Response.json({ configured: true, instances });
 }
 
 /** Cria uma instância nova: abre a sessão no OpenWA e guarda a referência no banco. */

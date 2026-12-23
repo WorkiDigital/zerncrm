@@ -4,6 +4,7 @@ import { getAccess, guardSend, visibleConversationIds } from '@/lib/server/acces
 import { readBlocklist } from '@/lib/server/form-leads';
 import { isBlocked } from '@/lib/blocklist';
 import { openwaConfigured, openwaListConversations, openwaSessionIdOf } from '@/lib/server/openwa';
+import { hiddenGroupSessions } from '@/lib/server/openwa-prefs';
 import { createClient } from '@/lib/supabase/server';
 import { fetchMessageAccounts, onlyOpenwaStored, readSettings } from '@/lib/server/settings';
 import type { Conversation } from '@/lib/types';
@@ -50,8 +51,10 @@ async function listConversations(req: Request): Promise<Response> {
     if (!canSeeChannel(member, 'whatsapp')) return Response.json({ data: [], pagination: { hasMore: false } });
     const visible = await visibleConversationIds();
     if (visible instanceof Response) return visible;
-    const blocked = await readBlocklist(await createClient());
-    const conversations = (await openwaListConversations(requestedOpenwaSession, { background: true })).filter(
+    const db = await createClient();
+    const [blocked, hidden] = await Promise.all([readBlocklist(db), hiddenGroupSessions(db)]);
+    const hideGroups = hidden.has(requestedOpenwaSession);
+    const conversations = (await openwaListConversations(requestedOpenwaSession, { background: true, hideGroups })).filter(
       (c) =>
         !isBlocked(blocked, c.participantUsername, c.updatedTime) &&
         (!visible || visible.has(c.id)),
@@ -121,8 +124,9 @@ async function listConversations(req: Request): Promise<Response> {
 
   if (openwaConfigured() && canSeeChannel(member, 'whatsapp')) {
     const openwaSessions = [...selected].map(openwaSessionIdOf).filter((id): id is string => id !== null);
+    const hidden = openwaSessions.length ? await hiddenGroupSessions(await createClient()) : new Set<string>();
     const lists: Conversation[][] = await Promise.all(
-      openwaSessions.map((id) => openwaListConversations(id, { background: true })),
+      openwaSessions.map((id) => openwaListConversations(id, { background: true, hideGroups: hidden.has(id) })),
     );
     for (const list of lists) data = [...data, ...onlyVisible(list)];
   }

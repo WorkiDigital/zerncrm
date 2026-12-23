@@ -280,8 +280,14 @@ interface OpenwaStoredMessage {
   createdAt: string;
 }
 
+const CHAT_LIMIT = 200;
+
+function isGroupChat(c: OpenwaChat): boolean {
+  return Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us');
+}
+
 function chatToConversation(sessionId: string, c: OpenwaChat): Conversation {
-  const isGroup = Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us');
+  const isGroup = isGroupChat(c);
   const lastSender = isGroup ? lastSenderCache.get(lastSenderKey(sessionId, c.id, c.timestamp ?? 0)) : undefined;
   return {
     id: c.id,
@@ -335,19 +341,21 @@ async function finishInBackground(work: Promise<unknown>): Promise<void> {
 /**
  * Lista de chats (conversas) de uma instância, já no formato que o resto do CRM espera.
  * Com `background`, não segura a resposta esperando fotos e remetentes.
+ * Com `hideGroups`, pede mais chats ao servidor para os grupos não ocuparem o lugar das conversas.
  */
 export async function openwaListConversations(
   sessionId: string,
-  opts?: { background?: boolean },
+  opts?: { background?: boolean; hideGroups?: boolean },
 ): Promise<Conversation[]> {
   if (!openwaConfigured()) return [];
   const startedAt = Date.now();
-  const res = await sessionFetch(sessionId, '/chats?limit=200');
+  const res = await sessionFetch(sessionId, `/chats?limit=${opts?.hideGroups ? 1000 : CHAT_LIMIT}`);
   if (!res.ok) return [];
-  const chats = (await res.json()) as OpenwaChat[];
+  const all = (await res.json()) as OpenwaChat[];
   // Só tempo e quantidade: nada das conversas vai para o log.
-  console.info(`tempo openwa/chats ${Date.now() - startedAt}ms (${chats.length})`);
-  const groups = chats.filter((c) => Boolean(c.isGroup) || c.kind === 'group' || c.id.endsWith('@g.us'));
+  console.info(`tempo openwa/chats ${Date.now() - startedAt}ms (${all.length})`);
+  const chats = opts?.hideGroups ? all.filter((c) => !isGroupChat(c)).slice(0, CHAT_LIMIT) : all;
+  const groups = chats.filter(isGroupChat);
   const enrich = Promise.all([
     enrichPictures(sessionId, chats.map((c) => c.id)),
     enrichLastGroupSenders(sessionId, groups),

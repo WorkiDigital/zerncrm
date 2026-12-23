@@ -34,6 +34,7 @@ interface Instance {
   session_id: string;
   name: string;
   created_at: string;
+  show_groups?: boolean;
 }
 
 interface InstanceLive {
@@ -60,12 +61,35 @@ const STATUS_LABEL: Record<SessionStatus, string> = {
 const POLL_FAST_MS = 3000;
 const POLL_SLOW_MS = 15000;
 
-function InstanceCard({ instance, onDeleted, active }: { instance: Instance; onDeleted: () => void; active: boolean }) {
+function InstanceCard({ instance, onDeleted, onGroupsChanged, active }: { instance: Instance; onDeleted: () => void; onGroupsChanged: () => void; active: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [live, setLive] = useState<InstanceLive | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showGroups, setShowGroups] = useState(instance.show_groups !== false);
+  const [savingGroups, setSavingGroups] = useState(false);
+
+  async function toggleGroups() {
+    const next = !showGroups;
+    setSavingGroups(true);
+    setShowGroups(next);
+    try {
+      const res = await fetch(`/api/openwa/instances/${instance.session_id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ showGroups: next }),
+      });
+      if (!res.ok) throw new Error(((await res.json()) as { error?: string }).error || 'Algo deu errado');
+      toast.success(next ? 'Os grupos voltam a aparecer nas conversas.' : 'Os grupos não aparecem mais nas conversas.');
+      onGroupsChanged();
+    } catch (err) {
+      setShowGroups(!next);
+      toast.error(err instanceof Error ? err.message : 'Algo deu errado');
+    } finally {
+      setSavingGroups(false);
+    }
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -146,6 +170,10 @@ function InstanceCard({ instance, onDeleted, active }: { instance: Instance; onD
         <p className="hidden truncate text-xs text-muted-foreground md:block" title={instance.session_id}>{instance.session_id}</p>
         <div className="col-span-1"><span className={cn('inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium', isReady ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : live?.error || isGone || status === 'failed' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-800 dark:text-amber-300')}><span className={cn('size-2 flex-none rounded-full', dotTone)} />{statusLabel}</span></div>
         <div className="flex justify-end gap-2"><Button variant="outline" size="sm" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>Gerenciar <ChevronDown className={cn('size-3.5', expanded && 'rotate-180')} /></Button></div>
+      </div>
+      <div className="flex items-center justify-between gap-3 px-3 pb-3 md:px-4">
+        <p className="text-xs text-muted-foreground">Mostrar grupos nas conversas</p>
+        <button type="button" role="switch" aria-label={`Mostrar grupos de ${instance.name} nas conversas`} aria-checked={showGroups} disabled={savingGroups} onClick={() => void toggleGroups()} className={cn('flex h-6 w-11 shrink-0 items-center rounded-full p-1 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60', showGroups ? 'justify-end bg-primary' : 'justify-start bg-muted-foreground/30')}><span className="size-4 rounded-full bg-white shadow-sm" /></button>
       </div>
       {(expanded || showQr) && <div className="space-y-3 border-t border-[var(--chat-border)] bg-[var(--chat-canvas)] p-4">
         {live?.lastError && !isReady && <p className="text-xs text-destructive">{live.lastError}</p>}
@@ -323,6 +351,7 @@ export function WhatsAppBusinessPanel({ active = true }: { active?: boolean }) {
               key={instance.session_id}
               instance={instance}
               active={active}
+              onGroupsChanged={invalidateInbox}
               onDeleted={() => { setInstances((prev) => prev.filter((i) => i.session_id !== instance.session_id)); invalidateInbox(); }}
             />
           ))}
