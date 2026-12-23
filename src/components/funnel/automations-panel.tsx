@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Trash2, Zap } from 'lucide-react';
+import { Plus, Trash2, Zap, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/confirm-dialog';
-import { selectClass } from '@/components/pipeline/lead-sections';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,6 +29,23 @@ import {
 import { memberName } from '@/lib/crm-access';
 import type { Tag, TeamMember } from '@/lib/crm-types';
 import { cn } from '@/lib/utils';
+
+const fieldClass = 'block text-sm font-medium text-foreground';
+const hintClass = 'mt-1.5 block text-xs font-normal text-muted-foreground';
+const controlClass =
+  'h-10 w-full rounded-lg border bg-background text-sm font-normal text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
+
+/** Lista com a mesma altura e borda do campo de texto, e a seta afastada da borda. */
+function SelectField({ children, ...props }: React.ComponentProps<'select'>) {
+  return (
+    <span className="relative mt-1.5 block">
+      <select {...props} className={`${controlClass} appearance-none truncate pl-3 pr-10`}>
+        {children}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    </span>
+  );
+}
 
 function AutomationDialog({
   rule,
@@ -90,11 +106,10 @@ function AutomationDialog({
               Todo lead novo que chegar por essa origem vai para a etapa, as etiquetas e o responsável escolhidos.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
-            <label className="block space-y-1 text-xs text-muted-foreground">
+          <div className="-mx-1 max-h-[60vh] space-y-4 overflow-y-auto px-1 py-0.5">
+            <label className={fieldClass}>
               Quando o lead chegar por
-              <select
-                className={selectClass}
+              <SelectField
                 value={origin}
                 onChange={(e) => {
                   const next = e.target.value as AutomationOrigin;
@@ -108,13 +123,13 @@ function AutomationDialog({
                     {ORIGIN_LABEL[o]}
                   </option>
                 ))}
-              </select>
-              <span className="block">{ORIGIN_HINT[origin]}</span>
+              </SelectField>
+              <span className={hintClass}>{ORIGIN_HINT[origin]}</span>
             </label>
             {origin === 'form' && (
-              <label className="block space-y-1 text-xs text-muted-foreground">
+              <label className={fieldClass}>
                 Formulário
-                <select className={selectClass} value={formId} onChange={(e) => setFormId(e.target.value)}>
+                <SelectField value={formId} onChange={(e) => setFormId(e.target.value)}>
                   <option value="">Qualquer formulário</option>
                   {(forms.data ?? []).map((f) => (
                     <option key={f.id} value={f.id}>
@@ -124,12 +139,13 @@ function AutomationDialog({
                   {formId && !(forms.data ?? []).some((f) => f.id === formId) && (
                     <option value={formId}>Formulário escolhido antes</option>
                   )}
-                </select>
+                </SelectField>
               </label>
             )}
-            <label className="block space-y-1 text-xs text-muted-foreground">
+            <label className={fieldClass}>
               Nome da automação
               <Input
+                className={`${controlClass} mt-1.5`}
                 autoComplete="off"
                 maxLength={60}
                 value={name}
@@ -139,9 +155,9 @@ function AutomationDialog({
                 }}
               />
             </label>
-            <label className="block space-y-1 text-xs text-muted-foreground">
+            <label className={fieldClass}>
               Mover para o pipeline
-              <select className={selectClass} value={stageId} onChange={(e) => setStageId(e.target.value)}>
+              <SelectField value={stageId} onChange={(e) => setStageId(e.target.value)}>
                 <option value="">Não mover (fica em Novo lead)</option>
                 {(pipelines.data ?? []).map((p) => (
                   <optgroup key={p.id} label={p.name}>
@@ -154,12 +170,12 @@ function AutomationDialog({
                       ))}
                   </optgroup>
                 ))}
-              </select>
+              </SelectField>
             </label>
-            <fieldset className="space-y-1.5">
-              <legend className="text-xs text-muted-foreground">Aplicar as etiquetas</legend>
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium text-foreground">Aplicar as etiquetas</legend>
               {tags.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Ainda não há etiquetas. Crie na seção Etiquetas, abaixo.</p>
+                <p className="text-xs text-muted-foreground">Ainda não há etiquetas. Crie na aba Etiquetas.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {tags.map((t) => {
@@ -184,17 +200,17 @@ function AutomationDialog({
                 </div>
               )}
             </fieldset>
-            <label className="block space-y-1 text-xs text-muted-foreground">
+            <label className={fieldClass}>
               Definir o responsável
-              <select className={selectClass} value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+              <SelectField value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
                 <option value="">Não definir</option>
                 {members.map((m) => (
                   <option key={m.user_id} value={m.user_id}>
                     {memberName(m)}
                   </option>
                 ))}
-              </select>
-              <span className="block">
+              </SelectField>
+              <span className={hintClass}>
                 Só vale para o lead que nasce sem responsável. Quem já tem dono não é trocado.
               </span>
             </label>
