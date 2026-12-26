@@ -158,5 +158,5 @@ No aplicativo de IA, adicione um conector personalizado (MCP remoto), dê um nom
 
 ## O que foi provado e o que não foi
 
-- **Provado em produção:** o login de ponta a ponta com o Supabase e a consulta a partir do Claude (versão 1.0).
+- **Provado em produção:** o login de ponta a ponta com o Supabase e as consultas a partir do Claude, inclusive listar, abrir e ensaiar fluxos e listar modelos (versão 1.2, 26/12/2026). Os horários das respostas saem no fuso de Brasília.
 - **Provado só com dados fictícios:** as ferramentas de alteração, de envio, de fluxos e de modelos, as chaves e o painel. **Nenhuma mensagem real foi enviada em teste**, então a primeira mensagem de verdade pelo assistente é a prova que falta.

@@ -86,7 +86,7 @@ const posts = () => upstream.mock.calls.filter(([, init]) => (init as RequestIni
 
 describe('consultar fluxos pelo assistente', () => {
   it('lista, abre com as saídas e diz como as opções aparecem', async () => {
-    expect((await listarFluxos(ctx())).fluxos[0]).toMatchObject({ nome: 'Live', situacao: 'rascunho, fora do ar', comeca_com: ['mensagem: live (WhatsApp · Oficial)'], entradas: 3 });
+    expect((await listarFluxos(ctx())).fluxos[0]).toMatchObject({ nome: 'Live', situacao: 'rascunho, fora do ar', comeca_com: ['mensagem: live (WhatsApp · Oficial)'], entradas: 3, alterado_em: '26/12, 16:18' });
     const f = await verFluxo(ctx(), { fluxo: 'live' });
     expect(f).toMatchObject({ id: FLOW, revisao: REV, canais: ['whatsapp'], conferencia: { pode_publicar: true, erros: [] } });
     const q = f.blocos.find((b) => b.id === 'pergunta')!;
@@ -100,7 +100,7 @@ describe('consultar fluxos pelo assistente', () => {
     await expect(verFluxo(ctx(), { fluxo: FLOW, versao: 'no_ar' })).rejects.toThrow(/não está no ar/);
     const r = await resultadosDoFluxo(ctx(data({}, true)), { fluxo: FLOW, periodo: 'hoje' });
     expect(r.totais).toMatchObject({ entradas: 3, mensagens_enviadas: 5, envios_que_falharam: 0 });
-    expect(r.pessoas_por_bloco.map((b) => b.pessoas)).toEqual([0, 3]);
+    expect(r.pessoas_por_bloco.map((b) => b.pessoas)).toEqual([3]);
   });
 
   it('dá os ids que os blocos pedem, só com etapas em andamento e modelos aprovados', async () => {

@@ -210,7 +210,8 @@ export async function resultadosDoFluxo(ctx: McpContext, args: { fluxo: string; 
     periodo: period.replace('_', ' '),
     totais: Object.fromEntries(Object.entries(TOTAL).map(([k, label]) => [label, stats.totals[k] ?? 0])),
     esperando_agora: item.waiting,
-    pessoas_por_bloco: describeFlow(flow, c.names, c.known.accounts, stats.nodes).map(({ id, tipo, nome, pessoas }) => ({ id, tipo, nome, pessoas })),
+    // O começo não registra passagem: quem entrou está em “entradas”.
+    pessoas_por_bloco: describeFlow(flow, c.names, c.known.accounts, stats.nodes).filter((b) => b.tipo !== 'trigger').map(({ id, tipo, nome, pessoas }) => ({ id, tipo, nome, pessoas })),
   };
 }
 
