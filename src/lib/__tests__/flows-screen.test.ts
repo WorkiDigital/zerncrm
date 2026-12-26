@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK_W, blockHeight, cleanEdges, connect, freeSpot, HEAD_H, lastInLine, lineEnds, newBlock, outputY } from '@/lib/flows/blocks';
+import { BLOCK_W, blockHeight, cleanEdges, connect, freeSpot, HEAD_H, lastInLine, lineEnds, linePath, lineRoute, newBlock, outputY } from '@/lib/flows/blocks';
 import { inboundFromWebhook } from '@/lib/flows/inbound';
 import { simSay, simWait, startSim } from '@/lib/flows/simulate';
 import { buildTemplate, parseWords, type TemplateInput } from '@/lib/flows/templates';
@@ -152,6 +152,39 @@ describe('linhas do quadro', () => {
     expect(l.centerY).toBeLessThan(600);
     const beside = newBlock('tag', at(0, 300));
     expect(lineEnds(a, a.position, beside, beside.position, null).centerY).toBeGreaterThan(300 + blockHeight(a));
+  });
+  describe('a linha não passa por trás de outro bloco', () => {
+    const ask = (x: number, y: number) => newBlock('question', { x, y }, { messages: [{ text: '?' }], optionStyle: 'quick', options: ['1', '2', '3', '4'].map((id) => ({ id, title: id })) });
+    const crosses = (points: { x: number; y: number }[], n: { position: { x: number; y: number } }, h: number) =>
+      points.slice(1).some((q, i) => {
+        const p = points[i];
+        const { x, y } = n.position;
+        return Math.max(p.x, q.x) > x && Math.min(p.x, q.x) < x + BLOCK_W && Math.max(p.y, q.y) > y && Math.min(p.y, q.y) < y + h;
+      });
+    it('com blocos na mesma linha, contorna em todas as saídas, para a frente e para trás', () => {
+      const q = ask(0, 0);
+      const row = [1, 2, 3].map((i) => newBlock('message', { x: i * 262, y: 0 }));
+      const all = [q, ...row];
+      for (const from of all)
+        for (const to of all) {
+          if (from === to) continue;
+          for (const handle of from === q ? ['opt:1', 'opt:2', 'opt:3', 'opt:4', null] : [null]) {
+            const r = lineRoute(from, from.position, to, to.position, handle, all);
+            for (const n of all) expect(crosses(r, n, blockHeight(n)), `${from.id} > ${to.id} ${handle}`).toBe(false);
+            expect(r[0]).toEqual({ x: from.position.x + BLOCK_W, y: from.position.y + outputY(from, handle) });
+            expect(r.at(-1)).toEqual({ x: to.position.x, y: to.position.y + HEAD_H / 2 });
+          }
+        }
+    });
+    it('sem nada no caminho, continua com uma dobra só', () => {
+      const q = ask(0, 0);
+      const next = newBlock('message', { x: 262, y: 0 });
+      for (const handle of ['opt:1', 'opt:4', null]) expect(lineRoute(q, q.position, next, next.position, handle, [q, next])).toHaveLength(4);
+    });
+    it('desenha cantos arredondados sem números inválidos', () => {
+      expect(linePath([{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 50 }, { x: 90, y: 50 }])).toBe('M 0 0 L 30 0 Q 40 0 40 10 L 40 40 Q 40 50 50 50 L 90 50');
+      expect(linePath([{ x: 0, y: 5 }, { x: 20, y: 5 }, { x: 20, y: 5 }, { x: 60, y: 5 }])).not.toContain('NaN');
+    });
   });
   it('nos modelos, só volta para trás quem muda de linha', () => {
     const { nodes, edges } = graph(input());

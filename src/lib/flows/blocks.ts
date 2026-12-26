@@ -115,6 +115,53 @@ export function lineEnds(a: FlowNode, from: At, b: FlowNode, to: At, handle?: st
   return { sx, sy: from.y + outputY(a, handle), tx, ty: to.y + HEAD_H / 2, offset, centerX: sx + Math.min(offset, Math.max(0, tx - sx) / 2), centerY };
 }
 
+const SHORT = 24;
+/**
+ * Caminho da ligação, em retas. O jeito simples vem primeiro; se ele passaria por trás de algum bloco,
+ * a linha dá a volta por cima ou por baixo. Uma linha escondida parece terminar no bloco errado.
+ */
+export function lineRoute(a: FlowNode, from: At, b: FlowNode, to: At, handle: string | null, blocks: FlowNode[]): At[] {
+  const { sx, sy, tx, ty, offset, centerX, centerY } = lineEnds(a, from, b, to, handle);
+  const start = { x: sx, y: sy };
+  const end = { x: tx, y: ty };
+  const box = (n: FlowNode, at: At, pad: number) => ({ left: at.x - pad, right: at.x + BLOCK_W + pad, top: at.y - pad, bottom: at.y + blockHeight(n) + pad });
+  // Nas próprias pontas a linha encosta na borda; dos outros blocos ela guarda distância.
+  const boxes = [box(a, from, -1), box(b, to, -1), ...blocks.filter((n) => n.id !== a.id && n.id !== b.id).map((n) => box(n, n.position, 4))];
+  const clear = (points: At[]) =>
+    points.slice(1).every((q, i) => {
+      const p = points[i];
+      return !boxes.some((r) => Math.max(p.x, q.x) > r.left && Math.min(p.x, q.x) < r.right && Math.max(p.y, q.y) > r.top && Math.min(p.y, q.y) < r.bottom);
+    });
+  const ahead = tx - sx >= SHORT;
+  const before = ahead ? Math.max(centerX, tx - offset) : tx - offset;
+  const bend = (x: number): At[] => [start, { x, y: sy }, { x, y: ty }, end];
+  const around = (y: number): At[] => {
+    const x = ahead ? centerX : sx + offset;
+    return [start, { x, y: sy }, { x, y }, { x: before, y }, { x: before, y: ty }, end];
+  };
+  const simple = ahead ? [bend(centerX), bend(before)] : [around(centerY)];
+  const lanes = boxes.flatMap((r) => [r.top - offset, r.bottom + offset]).sort((p, q) => Math.abs(sy - p) + Math.abs(p - ty) - Math.abs(sy - q) - Math.abs(q - ty));
+  return simple.find(clear) ?? lanes.map(around).find(clear) ?? simple[0];
+}
+
+/** Retas com os cantos arredondados, no formato do SVG. */
+export function linePath(points: At[], radius = 10): string {
+  const list = points.filter((p, i) => !i || p.x !== points[i - 1].x || p.y !== points[i - 1].y);
+  const toward = (p: At, q: At, d: number) => {
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    return `${p.x + ((q.x - p.x) * d) / len} ${p.y + ((q.y - p.y) * d) / len}`;
+  };
+  return list
+    .map((p, i) => {
+      const [prev, next] = [list[i - 1], list[i + 1]];
+      if (!prev) return `M ${p.x} ${p.y}`;
+      if (!next) return `L ${p.x} ${p.y}`;
+      const r = Math.min(radius, Math.hypot(p.x - prev.x, p.y - prev.y) / 2, Math.hypot(next.x - p.x, next.y - p.y) / 2);
+      return `L ${toward(p, prev, r)} Q ${p.x} ${p.y} ${toward(p, next, r)}`;
+    })
+    .join(' ');
+}
+
 /** Último bloco do caminho principal: a saída normal ou, se não houver, o primeiro botão ligado. */
 export function lastInLine(nodes: FlowNode[], edges: FlowEdge[]): FlowNode | undefined {
   let at = nodes.find((n) => n.type === 'trigger');

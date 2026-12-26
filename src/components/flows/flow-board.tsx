@@ -6,7 +6,6 @@ import {
   Background,
   BaseEdge,
   Controls,
-  getSmoothStepPath,
   Handle,
   Position,
   ReactFlow,
@@ -20,7 +19,7 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import { AlertTriangle } from 'lucide-react';
-import { BLOCK_COLOR, BLOCK_W, DRAG_TYPE, blockHeight, blockSummary, blockTitle, HEAD_H, hasRows, lineEnds, OUT_H, outputY, type Names } from '@/lib/flows/blocks';
+import { BLOCK_COLOR, BLOCK_W, DRAG_TYPE, blockHeight, blockSummary, blockTitle, HEAD_H, hasRows, linePath, lineRoute, OUT_H, outputY, type Names } from '@/lib/flows/blocks';
 import { TYPE_LABEL, type FlowEdge, type FlowNode, type NodeType } from '@/lib/flows/types';
 import { outputsOf } from '@/lib/flows/validate';
 import { cn } from '@/lib/utils';
@@ -40,6 +39,8 @@ interface Extra {
   visited: Set<string> | null;
 }
 const ExtraContext = createContext<(Extra & { linked: Set<string> }) | null>(null);
+/** Onde estão todos os blocos. Separado para arrastar um bloco não redesenhar os outros cartões. */
+const BlocksContext = createContext<FlowNode[]>([]);
 
 type BlockNode = Node<{ block: FlowNode }, 'block'>;
 
@@ -119,11 +120,11 @@ const ARROW = 8;
 function FlowLine({ id, source, target, sourceHandleId, selected }: EdgeProps) {
   const a = useInternalNode<BlockNode>(source);
   const b = useInternalNode<BlockNode>(target);
+  const blocks = useContext(BlocksContext);
   if (!a || !b) return null;
-  const { sx, sy, tx, ty, ...bend } = lineEnds(a.data.block, a.internals.positionAbsolute, b.data.block, b.internals.positionAbsolute, toHandle(sourceHandleId));
-  const [line] = getSmoothStepPath({
-    sourceX: sx, sourceY: sy, sourcePosition: Position.Right, targetX: tx - ARROW, targetY: ty, targetPosition: Position.Left, borderRadius: 10, ...bend,
-  });
+  const route = lineRoute(a.data.block, a.internals.positionAbsolute, b.data.block, b.internals.positionAbsolute, toHandle(sourceHandleId), blocks);
+  const { x: tx, y: ty } = route.at(-1)!;
+  const line = linePath([...route.slice(0, -1), { x: tx - ARROW, y: ty }]);
   const color = selected ? 'var(--flow-gold)' : 'var(--flow-line)';
   return (
     <>
@@ -221,65 +222,67 @@ function Board({ ref, nodes, edges, selectedId, onSelect, onMoveStart, onMove, o
 
   return (
     <ExtraContext.Provider value={context}>
-      <ReactFlow<BlockNode>
-        data-flow-board
-        nodes={rfNodes}
-        edges={rfEdges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        onNodesChange={change}
-        onEdgesChange={(changes) => {
-          for (const c of changes) {
-            if (c.type === 'remove') onRemoveEdge(c.id);
-            else if (c.type === 'select') setEdgeId((now) => (c.selected ? c.id : now === c.id ? null : now));
-          }
-        }}
-        onNodeClick={(_e, n) => onSelect(n.id)}
-        onEdgeClick={() => onSelect(null)}
-        onPaneClick={() => {
-          setEdgeId(null);
-          onSelect(null);
-        }}
-        onNodeDragStart={onMoveStart}
-        onConnect={(c) => onConnect(c.source, c.target, toHandle(c.sourceHandle))}
-        onConnectEnd={(e, c) => {
-          // Soltou em cima do bloco, longe da borda: vale como ligação do mesmo jeito.
-          if (c.isValid || !c.fromHandle || c.fromHandle.type !== 'source' || !c.fromNode) return;
-          const p = 'changedTouches' in e ? e.changedTouches[0] : e;
-          const id = document.elementFromPoint(p.clientX, p.clientY)?.closest<HTMLElement>('.react-flow__node')?.dataset.id;
-          const node = nodes.find((n) => n.id === id);
-          if (node && node.id !== c.fromNode.id && node.type !== 'trigger') onConnect(c.fromNode.id, node.id, toHandle(c.fromHandle.id));
-        }}
-        isValidConnection={(c) => c.source !== c.target && nodes.find((n) => n.id === c.target)?.type !== 'trigger'}
-        connectionRadius={60}
-        connectionLineStyle={{ stroke: 'var(--flow-gold)', strokeWidth: 2 }}
-        onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'copy';
-        }}
-        onDrop={(e) => {
-          const type = e.dataTransfer.getData(DRAG_TYPE) as NodeType;
-          if (!type) return;
-          e.preventDefault();
-          const p = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-          onDropBlock(type, { x: p.x - BLOCK_W / 2, y: p.y - HEAD_H / 2 });
-        }}
-        deleteKeyCode={['Delete', 'Backspace']}
-        multiSelectionKeyCode={null}
-        selectionKeyCode={null}
-        {...(narrow ? { defaultViewport: { x: 20, y: 80, zoom: 0.8 } } : { fitView: true })}
-        fitViewOptions={{ maxZoom: 1, minZoom: 0.55, padding: { left: '28px', right: '64px', y: '28px' } }}
-        minZoom={0.25}
-        maxZoom={1.6}
-        zoomOnDoubleClick={false}
-        nodeDragThreshold={4}
-        ariaLabelConfig={ARIA}
-        className="flow-board"
-      >
-        <Background gap={20} size={1.5} color="var(--flow-dot)" />
-        <Controls showInteractive={false} position="bottom-right" />
-      </ReactFlow>
+      <BlocksContext.Provider value={nodes}>
+        <ReactFlow<BlockNode>
+          data-flow-board
+          nodes={rfNodes}
+          edges={rfEdges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={change}
+          onEdgesChange={(changes) => {
+            for (const c of changes) {
+              if (c.type === 'remove') onRemoveEdge(c.id);
+              else if (c.type === 'select') setEdgeId((now) => (c.selected ? c.id : now === c.id ? null : now));
+            }
+          }}
+          onNodeClick={(_e, n) => onSelect(n.id)}
+          onEdgeClick={() => onSelect(null)}
+          onPaneClick={() => {
+            setEdgeId(null);
+            onSelect(null);
+          }}
+          onNodeDragStart={onMoveStart}
+          onConnect={(c) => onConnect(c.source, c.target, toHandle(c.sourceHandle))}
+          onConnectEnd={(e, c) => {
+            // Soltou em cima do bloco, longe da borda: vale como ligação do mesmo jeito.
+            if (c.isValid || !c.fromHandle || c.fromHandle.type !== 'source' || !c.fromNode) return;
+            const p = 'changedTouches' in e ? e.changedTouches[0] : e;
+            const id = document.elementFromPoint(p.clientX, p.clientY)?.closest<HTMLElement>('.react-flow__node')?.dataset.id;
+            const node = nodes.find((n) => n.id === id);
+            if (node && node.id !== c.fromNode.id && node.type !== 'trigger') onConnect(c.fromNode.id, node.id, toHandle(c.fromHandle.id));
+          }}
+          isValidConnection={(c) => c.source !== c.target && nodes.find((n) => n.id === c.target)?.type !== 'trigger'}
+          connectionRadius={60}
+          connectionLineStyle={{ stroke: 'var(--flow-gold)', strokeWidth: 2 }}
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(e) => {
+            const type = e.dataTransfer.getData(DRAG_TYPE) as NodeType;
+            if (!type) return;
+            e.preventDefault();
+            const p = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+            onDropBlock(type, { x: p.x - BLOCK_W / 2, y: p.y - HEAD_H / 2 });
+          }}
+          deleteKeyCode={['Delete', 'Backspace']}
+          multiSelectionKeyCode={null}
+          selectionKeyCode={null}
+          {...(narrow ? { defaultViewport: { x: 20, y: 80, zoom: 0.8 } } : { fitView: true })}
+          fitViewOptions={{ maxZoom: 1, minZoom: 0.55, padding: { left: '28px', right: '64px', y: '28px' } }}
+          minZoom={0.25}
+          maxZoom={1.6}
+          zoomOnDoubleClick={false}
+          nodeDragThreshold={4}
+          ariaLabelConfig={ARIA}
+          className="flow-board"
+        >
+          <Background gap={20} size={1.5} color="var(--flow-dot)" />
+          <Controls showInteractive={false} position="bottom-right" />
+        </ReactFlow>
+      </BlocksContext.Provider>
     </ExtraContext.Provider>
   );
 }
