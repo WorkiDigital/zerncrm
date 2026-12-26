@@ -21,7 +21,7 @@ export const BLOCK_COLOR: Record<NodeType, string> = {
 
 export const BLOCK_HELP: Record<NodeType, string> = {
   trigger: 'O que faz o fluxo começar: uma palavra em comentário ou na mensagem.',
-  message: 'Envia texto, mídia e botões pelo canal em que a pessoa está.',
+  message: 'Fala com a pessoa no privado ou, depois das 24 horas, com um modelo do WhatsApp.',
   question: 'Envia a pergunta e espera a pessoa responder.',
   commentReply: 'Responde em público, embaixo do comentário da pessoa.',
   delay: 'Segura o fluxo por minutos, horas ou dias.',
@@ -184,6 +184,7 @@ export function blockSummary(n: FlowNode, names: Names): string {
       return d.accountId ? (names.account(d.accountId) ?? 'Conta não encontrada') : 'Qualquer conta';
     case 'message':
     case 'question': {
+      if (n.type === 'message' && d.via === 'template') return d.template?.name ? `Modelo: ${d.template.name}` : 'Escolha o modelo';
       const first = d.messages?.find((m) => m.text?.trim() || m.mediaUrl);
       return first ? first.text?.trim() || 'Mídia' : 'Escreva o texto';
     }

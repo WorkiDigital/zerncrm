@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { plain } from '@/lib/flows/fields';
 import { entryStart, findEntry, nextNode, startsByWord } from '@/lib/flows/match';
 import { BACK_WORDS, forChannel, STOP_REPLY, STOP_WORDS } from '@/lib/flows/message';
-import { resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
+import { optionTitle, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
 import type { FlowEvent, FlowGraph, FlowInbound, FlowNode, FlowPerson } from '@/lib/flows/types';
 import { zernioFetch } from '@/lib/server/zernio';
 
@@ -54,6 +54,10 @@ export function sendBody(person: Pick<FlowPerson, 'platform' | 'accountId'>, m: 
   };
 }
 
+/** Telefone digitado no Brasil: o CRM guarda com +55. O que já veio com + fica como está. */
+export const withCountry = (phone: string): string =>
+  phone.startsWith('+') ? phone : phone.length <= 11 ? `+55${phone}` : `+${phone}`;
+
 function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: () => FlowGraph): FlowDeps {
   const comments = (c: { postId: string }) => `/v1/inbox/comments/${encodeURIComponent(c.postId)}`;
   return {
@@ -66,7 +70,21 @@ function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: ()
       return zernioPost(`${comments(c)}/${encodeURIComponent(c.commentId)}/private-reply`, { accountId, message, buttons, quickReplies });
     },
     commentReply: (c, text) => zernioPost(comments(c), { accountId: person.accountId, message: text, commentId: c.commentId }),
-    async makeLead({ name, phone, node }) {
+    async sendTemplate({ template, phone, params }) {
+      const to = withCountry(phone).slice(1);
+      // Quem pediu para sair, ou foi excluído do CRM, não recebe modelo. Sem conseguir conferir, não envia.
+      const { data, error } = await db.rpc('flow_may_message', { p_token: token, p_phone: `+${to}` });
+      if (error) throw new Error('Não foi possível conferir se a pessoa pode receber. O modelo não foi enviado.');
+      if (data !== 'ok') throw new Error(data === 'opted_out' ? 'A pessoa pediu para não receber mensagens.' : 'O telefone está na lista de bloqueio.');
+      await zernioPost('/v1/inbox/conversations', {
+        accountId: template.accountId,
+        participantId: to,
+        templateName: template.name,
+        templateLanguage: template.language,
+        templateParams: params,
+      });
+    },
+    async makeLead({ name, phone, answers, node }) {
       const { data, error } = await db.rpc('flow_make_lead', {
         p_token: token,
         p_person: person.id,
@@ -78,8 +96,8 @@ function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: ()
           tagIds: node.tagIds ?? [],
           moveExisting: node.moveExisting ?? false,
           name,
-          // Telefone digitado no Brasil: o CRM guarda com +55.
-          phone: phone ? (phone.length <= 11 ? `+55${phone}` : `+${phone}`) : '',
+          answers,
+          phone: phone ? withCountry(phone) : '',
         },
       });
       if (error) throw new Error(error.code === '23514' ? error.message : 'O lead não foi gravado.');
@@ -184,7 +202,7 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
     if (session && event.kind === 'message' && !tapped) {
       const back = resumeFrom(session.flow, session, { text: event.text });
       if (back) {
-        const vars = { ...session.vars, ...base };
+        const vars = { ...session.vars, ...base, mensagem: optionTitle(session.flow, session.nodeId, event.text) ?? event.text };
         result = outcomeRow(await runAll(db, token, { flow: session.flow, person, vars, start: back.start, started: false }, flows), session.id);
         return (did = 'resumed');
       }

@@ -298,9 +298,10 @@ describe('conferência antes de publicar', () => {
     expect(errors(c('contains'))).toEqual(['“Condição” tem uma regra sem valor.']);
     expect(c('exists')).toEqual([]);
   });
-  it('espera de um dia ou mais avisa da janela de 24 horas', () => {
-    const nodes = [n('t', 'trigger', { trigger: 'keyword', keywords: [{ value: 'oi', match: 'exact' }] }), n('d', 'delay', { amount: 1, unit: 'days' })];
-    expect(check(nodes, ['t>d'])[0].message).toContain('24 horas');
+  it('mensagem no privado depois de 24 horas não publica e aponta o modelo do WhatsApp', () => {
+    const nodes = [n('t', 'trigger', { trigger: 'keyword', keywords: [{ value: 'oi', match: 'exact' }] }), n('d', 'delay', { amount: 1, unit: 'days' }), n('m', 'message', msg('Lembrete'))];
+    expect(errors(check(nodes, ['t>d', 'd>m']))).toEqual([expect.stringContaining('Troque para Modelo do WhatsApp')]);
+    expect(check([nodes[0], { ...nodes[1], data: { amount: 23, unit: 'hours' } }, nodes[2]], ['t>d', 'd>m'])).toEqual([]);
   });
   it('aponta o que falta, com o bloco', () => {
     const list = check([n('t', 'trigger', { trigger: 'keyword' }), n('m', 'message'), n('l', 'lead'), n('solto', 'message', msg('x'))], ['t>m', 'm>l']);

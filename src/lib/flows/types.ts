@@ -43,6 +43,22 @@ export interface FlowCondition {
   value: string;
 }
 
+/** De onde sai o valor de cada variável do modelo do WhatsApp. */
+export interface TemplateParam {
+  from: 'name' | 'field' | 'text';
+  /** Código do campo (field) ou o texto fixo (text). */
+  value?: string;
+}
+
+/** Modelo aprovado escolhido no bloco. O texto fica junto só para a prévia e o teste. */
+export interface FlowTemplate {
+  accountId: string;
+  name: string;
+  language: string;
+  body: string;
+  params: TemplateParam[];
+}
+
 /** Todos os campos possíveis de um bloco; cada tipo usa os seus. */
 export interface FlowNodeData {
   label?: string;
@@ -51,6 +67,9 @@ export interface FlowNodeData {
   accountId?: string;
   keywords?: { value: string; match: MatchType }[];
   // message, question
+  /** Sem nada: mensagem no privado, que se adapta à janela de 24 horas. */
+  via?: 'template';
+  template?: FlowTemplate;
   messages?: FlowMessage[];
   options?: FlowOption[];
   optionStyle?: 'buttons' | 'quick';

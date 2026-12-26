@@ -2,7 +2,7 @@ import { durationLabel } from './blocks';
 import { fieldSlug, plain } from './fields';
 import { entryStart, findEntry, startsByWord } from './match';
 import { BACK_WORDS, forChannel, STOP_REPLY, STOP_WORDS } from './message';
-import { resumeFrom, runFlow, type FlowDeps, type FlowWait, type OutMessage } from './run';
+import { optionTitle, resumeFrom, runFlow, type FlowDeps, type FlowWait, type OutMessage } from './run';
 import type { FlowGraph, FlowInbound, FlowNode, FlowPerson } from './types';
 
 /** Botão "Testar": roda o fluxo com o motor de verdade, mas sem enviar, gravar ou chamar nada de fora. */
@@ -49,9 +49,15 @@ async function walk(flow: FlowGraph, sim: SimState, start: FlowNode | null, vars
     send: robot,
     privateReply: (_c, m) => robot(m),
     commentReply: async (_c, text) => void lines.push({ from: 'robot', message: { text }, public: true }),
-    makeLead: async ({ name, phone, node }) => {
+    sendTemplate: async ({ template, phone, params }) => {
+      note(`Mandaria o modelo “${template.name}” no WhatsApp ${phone}.`);
+      let i = 0;
+      await robot({ text: template.body.replace(/\{\{[^}]+\}\}/g, () => params[i++] ?? '') });
+    },
+    makeLead: async ({ name, phone, answers, node }) => {
       const who = [name || sim.person.name, phone || sim.person.phone].filter(Boolean).join(', ');
       note(`Criaria o card em ${names.stage(node.stageId) ?? 'etapa não escolhida'} (${who})`);
+      for (const [label, value] of Object.entries(answers)) note(`No card: ${label}: ${value}`);
       return 'created';
     },
     onEvent(e) {
@@ -105,7 +111,7 @@ export async function simSay(flow: FlowGraph, sim: SimState, said: { text: strin
   const entry = findEntry([flow], event, first);
   if (sim.wait && kind === 'message' && entry?.handle === undefined) {
     const back = resumeFrom(flow, sim.wait, { text: said.text });
-    if (back) return walk(flow, next, back.start, { ...sim.vars, ...base }, names);
+    if (back) return walk(flow, next, back.start, { ...sim.vars, ...base, mensagem: optionTitle(flow, sim.wait.nodeId, said.text) ?? said.text }, names);
     if (!entry || !startsByWord(entry)) return note('O fluxo continua esperando.');
   }
   if (!entry) return note('Isso não começa este fluxo.');

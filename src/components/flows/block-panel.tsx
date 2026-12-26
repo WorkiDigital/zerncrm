@@ -1,14 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowRight, Plus, Trash2, X } from 'lucide-react';
 import { areaClass, Field, fieldClass, OwnerField, StageFields, TagField, TRIGGERS } from '@/components/flows/fields';
+import { mainMoment, SendBy, TemplateForm } from '@/components/flows/send-by';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTeam } from '@/hooks/useCrm';
 import { accountLabel, type FlowContext } from '@/hooks/useFlows';
 import { BLOCK_HELP, blockTitle, newId } from '@/lib/flows/blocks';
 import { fieldSlug } from '@/lib/flows/fields';
+import { momentsOf } from '@/lib/flows/moment';
 import { flowFields } from '@/lib/flows/simulate';
 import { parseWords } from '@/lib/flows/templates';
 import { TYPE_LABEL, type ConditionOp, type FieldType, type FlowEdge, type FlowNode, type FlowNodeData, type TimeUnit, type TriggerKind } from '@/lib/flows/types';
@@ -137,7 +139,7 @@ function TriggerForm({ d, set, ctx }: { d: FlowNodeData; set: (p: FlowNodeData) 
   );
 }
 
-function MessageForm({ n, set }: { n: FlowNode; set: (p: FlowNodeData) => void }) {
+function MessageForm({ n, set, noMedia }: { n: FlowNode; set: (p: FlowNodeData) => void; noMedia: boolean }) {
   const d = n.data;
   const messages = d.messages?.length ? d.messages : [{ text: '' }];
   const options = d.options ?? [];
@@ -147,7 +149,9 @@ function MessageForm({ n, set }: { n: FlowNode; set: (p: FlowNodeData) => void }
       {messages.map((m, i) => (
         <Row key={i} label="Tirar esta mensagem" onRemove={messages.length > 1 ? () => set({ messages: drop(messages, i) }) : undefined}>
           <TextField label={messages.length > 1 ? `Texto ${i + 1}` : n.type === 'question' ? 'Texto da pergunta' : 'Texto enviado'} value={m.text ?? ''} onChange={(text) => set({ messages: put(messages, i, { text }) })} />
-          {m.mediaUrl === undefined ? (
+          {m.mediaUrl === undefined && noMedia ? (
+            <p className="text-[13px] text-muted-foreground">Imagem, vídeo e áudio liberam depois que a pessoa responder.</p>
+          ) : m.mediaUrl === undefined ? (
             <Button type="button" variant="ghost" size="sm" className="-ml-2 h-9 text-muted-foreground" onClick={() => set({ messages: put(messages, i, { mediaUrl: '', mediaType: 'image' }) })}>
               <Plus /> Imagem, vídeo ou áudio
             </Button>
@@ -352,6 +356,7 @@ export function BlockPanel({ node: n, nodes, edges, ctx, flowId, issues, onChang
   const d = n.data;
   const set = (patch: FlowNodeData) => onChange({ ...d, ...patch });
   const fields = flowFields(nodes);
+  const at = useMemo(() => momentsOf(nodes, edges).get(n.id), [nodes, edges, n.id]);
   const outs = outputsOf(n);
   const targets = nodes.filter((x) => x.id !== n.id && x.type !== 'trigger');
   return (
@@ -379,7 +384,12 @@ export function BlockPanel({ node: n, nodes, edges, ctx, flowId, issues, onChang
       </Field>
 
       {n.type === 'trigger' && <TriggerForm d={d} set={set} ctx={ctx} />}
-      {(n.type === 'message' || n.type === 'question') && <MessageForm n={n} set={set} />}
+      {n.type === 'message' && <SendBy d={d} set={set} at={at} />}
+      {n.type === 'message' && d.via === 'template' ? (
+        <TemplateForm d={d} set={set} fields={fields} />
+      ) : (
+        (n.type === 'message' || n.type === 'question') && <MessageForm n={n} set={set} noMedia={mainMoment(at) === 'comment'} />
+      )}
       {n.type === 'commentReply' && <TextField label="Resposta pública" value={d.text ?? ''} onChange={(text) => set({ text })} />}
       {n.type === 'delay' && <Duration label="Tempo" data={d} onChange={set} />}
       {n.type === 'condition' && <ConditionForm d={d} set={set} ctx={ctx} fields={fields} />}

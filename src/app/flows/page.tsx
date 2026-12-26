@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { FlowList } from '@/components/flows/flow-list';
 import { FlowResults } from '@/components/flows/flow-results';
+import { TemplateList } from '@/components/flows/template-list';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { CrmNav } from '@/components/pipeline/crm-nav';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,6 +13,7 @@ import { useMe } from '@/hooks/useCrm';
 
 const TABS = [
   { value: 'fluxos', label: 'Fluxos' },
+  { value: 'modelos', label: 'Modelos' },
   { value: 'resultados', label: 'Resultados' },
 ] as const;
 
@@ -35,6 +37,9 @@ function FlowTabs() {
       </TabsList>
       <TabsContent value="fluxos">
         <FlowList />
+      </TabsContent>
+      <TabsContent value="modelos">
+        <TemplateList />
       </TabsContent>
       <TabsContent value="resultados">
         <FlowResults />

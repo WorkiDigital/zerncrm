@@ -12,6 +12,7 @@ import {
   type FlowNode,
   type FlowNodeData,
   type FlowPerson,
+  type FlowTemplate,
 } from './types';
 
 /**
@@ -33,7 +34,9 @@ export interface FlowDeps {
   /** A única resposta por Direct que o Instagram deixa mandar a quem só comentou. */
   privateReply(comment: { postId: string; commentId: string }, message: OutMessage): Promise<void>;
   commentReply(comment: { postId: string; commentId: string }, text: string): Promise<void>;
-  makeLead(data: { name: string; phone: string; node: FlowNodeData }): Promise<string>;
+  /** Modelo aprovado do WhatsApp, fora da janela. Lança se não saiu. */
+  sendTemplate(data: { template: FlowTemplate; phone: string; params: string[] }): Promise<void>;
+  makeLead(data: { name: string; phone: string; answers: Record<string, string>; node: FlowNodeData }): Promise<string>;
   /** Cada acontecimento na hora em que ocorre (o teste mostra na conversa). */
   onEvent?(event: FlowEvent): void;
 }
@@ -97,6 +100,17 @@ function holds(c: FlowCondition, all: Record<string, string>, person: FlowPerson
   }
 }
 
+/** O que a pessoa respondeu neste fluxo, com o nome que quem montou deu a cada campo. Nome e telefone já têm lugar no card. */
+export function answersOf(flow: Pick<FlowGraph, 'nodes'>, fields: Record<string, string>, lead: FlowNodeData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const { type, data: d } of flow.nodes) {
+    if (type !== 'setField' || !d.field || d.field === lead.nameField || d.field === lead.phoneField) continue;
+    const value = fields[d.field];
+    if (value) out[d.fieldLabel?.trim() || d.field] = value;
+  }
+  return out;
+}
+
 const wordsOf = (text: string) => plain(text).split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
@@ -121,7 +135,7 @@ export function chosenOption(data: FlowNodeData, text: string): string | null {
 
 /** O bloco de mensagem espera a pessoa quando tem botão de resposta e alguma saída ligada, seja a do botão ou “Outra resposta”. */
 export const waitsForOption = (flow: Pick<FlowGraph, 'nodes' | 'edges'>, nodeId: string): boolean =>
-  !!flow.nodes.find((n) => n.id === nodeId)?.data.options?.some((o) => !o.url && o.title.trim()) && flow.edges.some((e) => e.source === nodeId);
+  !!flow.nodes.find((n) => n.id === nodeId && n.data.via !== 'template')?.data.options?.some((o) => !o.url && o.title.trim()) && flow.edges.some((e) => e.source === nodeId);
 
 /**
  * Mídia sai sozinha quando o canal não aceita as duas coisas juntas: o Instagram não tem legenda nem botão em foto;
@@ -180,6 +194,23 @@ export async function runFlow(input: {
     }
   }
 
+  /** Fora da janela só sai modelo aprovado, e para isso é preciso ter o telefone e todas as variáveis. */
+  async function deliverTemplate(node: FlowNode) {
+    const { template: t, phoneField } = node.data;
+    if (!t?.name) return void log('failed', node.id, 'O bloco está sem modelo.');
+    const phone = (phoneField ? out.fields[phoneField] : person.phone) || '';
+    if (!phone) return void log('failed', node.id, 'Não há telefone para mandar o modelo.');
+    const values = all();
+    const params = t.params.map((p) => ((p.from === 'text' ? p.value : p.from === 'name' ? values.nome : out.fields[p.value ?? '']) ?? '').trim());
+    if (params.some((p) => !p)) return void log('failed', node.id, 'Falta o valor de uma variável do modelo.');
+    try {
+      await deps.sendTemplate({ template: t, phone, params });
+      log('sent', node.id);
+    } catch (err) {
+      log('failed', node.id, err instanceof Error ? err.message : String(err));
+    }
+  }
+
   let node = input.start;
   for (let step = 0; node; step++) {
     if (step >= MAX_STEPS) {
@@ -194,6 +225,10 @@ export async function runFlow(input: {
     switch (n.type) {
       case 'message':
       case 'question': {
+        if (n.type === 'message' && d.via === 'template') {
+          await deliverTemplate(n);
+          break;
+        }
         const options = (d.options ?? []).filter((o) => o.title.trim());
         const messages = (d.messages ?? []).filter((m) => m.text?.trim() || m.mediaUrl);
         const queue: OutMessage[] = [];
@@ -270,6 +305,7 @@ export async function runFlow(input: {
           const result = await deps.makeLead({
             name: (d.nameField ? out.fields[d.nameField] : '') || '',
             phone: (d.phoneField ? out.fields[d.phoneField] : '') || '',
+            answers: answersOf(flow, out.fields, d),
             node: d,
           });
           log('lead', n.id, result);
@@ -296,6 +332,13 @@ export async function runFlow(input: {
   log('finished');
   return out;
 }
+
+/** O nome do botão que a pessoa escolheu, para guardar “R$ 20 a 40 mil” e não “2”. */
+export const optionTitle = (flow: Pick<FlowGraph, 'nodes'>, nodeId: string, text: string): string | null => {
+  const data = flow.nodes.find((n) => n.id === nodeId)?.data;
+  const id = data && chosenOption(data, text);
+  return (id && data.options?.find((o) => o.id === id)?.title) || null;
+};
 
 /** Por onde continua quem estava esperando. `null`: a resposta não serve e a pessoa segue esperando. */
 export function resumeFrom(

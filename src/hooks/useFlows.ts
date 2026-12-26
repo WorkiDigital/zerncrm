@@ -5,11 +5,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAccounts } from '@/hooks/useAccounts';
 import { usePipelines, useStages, useTags } from '@/hooks/useCrm';
+import { useTemplates } from '@/hooks/useTemplates';
 import { SaveConflict } from '@/lib/flows/autosave';
 import type { Names } from '@/lib/flows/blocks';
 import type { FlowEdge, FlowNode } from '@/lib/flows/types';
 import type { FlowKnown } from '@/lib/flows/validate';
 import { createClient } from '@/lib/supabase/client';
+import { usableInFlow } from '@/lib/whatsapp/template-draft';
 
 export interface FlowListItem {
   id: string;
@@ -183,6 +185,7 @@ export function useFlowContext() {
   const tags = useTags();
   const list = useFlowList();
   const { accounts, isLoading: loadingAccounts } = useAccounts();
+  const { templates } = useTemplates();
   return useMemo(() => {
     const open = (stages.data ?? []).filter((s) => s.kind === 'open');
     const usable = accounts.filter((a) => a.platform === 'instagram' || a.platform === 'whatsapp');
@@ -206,9 +209,10 @@ export function useFlowContext() {
       tagIds: new Set((tags.data ?? []).map((t) => t.id)),
       liveFlows: flows.filter((f) => f.live),
       accounts: usable.map((a) => ({ id: a._id, platform: a.platform })),
+      templates: templates ? new Set(templates.filter(usableInFlow).map((t) => `${t.name}:${t.language}`)) : undefined,
     };
     return { ready: !!stages.data && !!tags.data && !!list.data, open, pipelines: pipelines.data ?? [], tags: tags.data ?? [], accounts: usable, flows, names, known };
-  }, [stages.data, pipelines.data, tags.data, list.data, accounts, loadingAccounts]);
+  }, [stages.data, pipelines.data, tags.data, list.data, accounts, loadingAccounts, templates]);
 }
 export type FlowContext = ReturnType<typeof useFlowContext>;
 

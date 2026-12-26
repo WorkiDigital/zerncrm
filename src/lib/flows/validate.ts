@@ -1,7 +1,8 @@
 import { plain } from './fields';
 import { nextNode } from './match';
+import { before, momentsOf } from './moment';
 import { waitsForOption } from './run';
-import { durationMs, INVALID, TIMEOUT, TYPE_LABEL, type FlowEdge, type FlowNode, type FlowPlatform } from './types';
+import { INVALID, TIMEOUT, TYPE_LABEL, type FlowEdge, type FlowNode, type FlowPlatform } from './types';
 
 /** Confere o fluxo antes de publicar. Erro impede; aviso só alerta. */
 export interface FlowIssue {
@@ -16,6 +17,8 @@ export interface FlowKnown {
   tagIds: Set<string>;
   liveFlows: { id: string; name: string; nodes: FlowNode[] }[];
   accounts: { id: string; platform: FlowPlatform | string }[];
+  /** Modelos aprovados do WhatsApp. Sem nada: a lista ainda não carregou. */
+  templates?: Set<string>;
 }
 
 export const nodeName = (n: FlowNode) => n.data.label?.trim() || TYPE_LABEL[n.type];
@@ -31,6 +34,7 @@ export function outputsOf(n: FlowNode): { handle?: string; label?: string }[] {
       return [{}, ...(n.data.fieldType && n.data.fieldType !== 'text' ? [{ handle: INVALID, label: 'Não é válido' }] : [])];
     case 'message':
     case 'question': {
+      if (n.type === 'message' && n.data.via === 'template') return [{}];
       const options = (n.data.options ?? []).filter((o) => !o.url).map((o) => ({ handle: `opt:${o.id}`, label: o.title || 'Botão' }));
       const main = options.length ? { label: 'Outra resposta' } : {};
       return [...options, main, ...(n.type === 'question' && n.data.amount ? [{ handle: TIMEOUT, label: 'Não respondeu' }] : [])];
@@ -65,6 +69,8 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
 
   const onlyWhatsapp = triggers.length > 0 && triggers.every((t) => known.accounts.find((a) => a.id === t.data.accountId)?.platform === 'whatsapp');
 
+  const moments = momentsOf(nodes, edges);
+
   for (const n of nodes) {
     const d = n.data;
     if (n.type !== 'trigger' && !reached.has(n.id)) {
@@ -94,6 +100,26 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
       }
       case 'message':
       case 'question': {
+        if (n.type === 'message' && d.via === 'template') {
+          const t = d.template;
+          if (!t?.name) add('error', `“${nodeName(n)}”: escolha o modelo do WhatsApp.`, n);
+          else {
+            if (known.templates && !known.templates.has(`${t.name}:${t.language}`)) add('error', `“${nodeName(n)}”: o modelo “${t.name}” não está aprovado.`, n);
+            if (t.params.some((p) => p.from !== 'name' && !p.value?.trim())) add('error', `“${nodeName(n)}”: diga o que vai em cada variável do modelo.`, n);
+          }
+          const past = before(edges, n.id);
+          const saved = new Set(nodes.filter((x) => x.type === 'setField' && x.data.field && past.has(x.id)).map((x) => x.data.field!));
+          if (!d.phoneField && !onlyWhatsapp) add('error', `“${nodeName(n)}”: escolha o telefone que o fluxo guardou.`, n);
+          else if (d.phoneField && !saved.has(d.phoneField)) add('error', `“${nodeName(n)}”: neste ponto o fluxo ainda não tem o telefone da pessoa.`, n);
+          for (const p of t?.params ?? [])
+            if (p.from === 'field' && p.value && !saved.has(p.value)) add('error', `“${nodeName(n)}” usa uma resposta que o fluxo ainda não guardou.`, n);
+          break;
+        }
+        const at = moments.get(n.id);
+        if (at?.has('closed')) {
+          if (at.size === 1) add('error', `“${nodeName(n)}” não vai sair: já passaram 24 horas da última resposta. Troque para Modelo do WhatsApp.`, n);
+          else add('warning', `“${nodeName(n)}” não sai para quem chega depois de 24 horas sem responder.`, n);
+        }
         const filled = (d.messages ?? []).filter((m) => m.text?.trim() || m.mediaUrl?.trim());
         if (!filled.length) add('error', `“${nodeName(n)}” está sem texto.`, n);
         for (const m of filled) {
@@ -116,7 +142,7 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
           add('warning', `“${nodeName(n)}”: quem só comentou recebe apenas a primeira mensagem, até responder no Direct.`, n);
         if (waitsForOption({ nodes, edges }, n.id)) {
           for (const o of options)
-            if (o.url === undefined && !nextNode({ nodes, edges }, n.id, `opt:${o.id}`)) add('warning', `“${nodeName(n)}”: o botão “${o.title}” não leva a nenhum bloco.`, n);
+            if (o.url === undefined && !nextNode({ nodes, edges }, n.id, `opt:${o.id}`) && !nextNode({ nodes, edges }, n.id)) add('warning', `“${nodeName(n)}”: o botão “${o.title}” não leva a nenhum bloco.`, n);
           if (!nextNode({ nodes, edges }, n.id)) add('warning', `“${nodeName(n)}”: quem escrever outra coisa em vez de tocar no botão fica sem resposta. Ligue a saída “Outra resposta”.`, n);
         }
         break;
@@ -127,8 +153,6 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
         break;
       case 'delay':
         if (!d.amount || d.amount <= 0) add('error', 'Diga quanto tempo esperar.', n);
-        else if (durationMs(d.amount, d.unit) >= 24 * 3_600_000)
-          add('warning', 'Depois de 24 horas sem a pessoa escrever, as mensagens seguintes não saem (regra do Instagram e do WhatsApp).', n);
         break;
       case 'condition':
         if (!d.conditions?.length) add('error', `“${nodeName(n)}” está sem regra.`, n);
@@ -143,6 +167,11 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
         break;
       case 'setField':
         if (!d.field) add('error', 'Dê um nome ao campo que guarda a resposta.', n);
+        else {
+          const past = before(edges, n.id);
+          if (nodes.some((x) => x.type === 'lead' && past.has(x.id)) && !nodes.some((x) => x.type === 'lead' && before(edges, x.id).has(n.id)))
+            add('warning', `“${nodeName(n)}” vem depois do bloco de lead, então a resposta não aparece no card.`, n);
+        }
         break;
       case 'tag':
         if (!d.tagId || !known.tagIds.has(d.tagId)) add('error', 'Escolha a etiqueta.', n);
@@ -170,7 +199,7 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
       const n = nodes.find((x) => x.id === id);
       if (!n || seen.has(`${id}:${sent}`)) return;
       seen.add(`${id}:${sent}`);
-      const talks = n.type === 'message' || n.type === 'question';
+      const talks = (n.type === 'message' && n.data.via !== 'template') || n.type === 'question';
       if (talks && sent && !warned.has(id)) {
         warned.add(id);
         add('warning', `“${nodeName(n)}” pode não sair: quem só comentou recebe uma mensagem até responder. Coloque um botão ou uma Pergunta antes.`, n);

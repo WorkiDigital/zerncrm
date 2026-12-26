@@ -365,7 +365,7 @@ export function FormAnswersSection({ lead }: { lead: Lead }) {
   const answers = Object.entries(lead.form_answers ?? {});
   if (answers.length === 0) return null;
   return (
-    <Section title="Respostas do formulário">
+    <Section title="Respostas">
       <dl className="space-y-2 rounded-lg border border-[var(--chat-border)] p-3 text-sm">
         {answers.map(([q, a]) => (
           <div key={q}>
