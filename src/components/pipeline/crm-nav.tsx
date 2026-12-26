@@ -12,7 +12,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useLoginBrandSettings } from '@/hooks/useBrand';
 import { useMe } from '@/hooks/useCrm';
+import { DEFAULT_LOGIN_TITLE } from '@/lib/brand';
 import { canViewResults } from '@/lib/crm-access';
 import { cn } from '@/lib/utils';
 
@@ -31,6 +33,9 @@ const TITLES: Record<Page, string> = {
 
 export function CrmNav({ active, children }: { active: Page; children?: React.ReactNode }) {
   const { data: me } = useMe();
+  // O mesmo nome da tela de entrada. Enquanto carrega fica vazio, para não piscar o nome antigo.
+  const brand = useLoginBrandSettings();
+  const brandName = brand.data?.title ?? (brand.isError ? DEFAULT_LOGIN_TITLE : '');
   const link = (page: Page) =>
     cn(
       'gap-1.5 text-muted-foreground',
@@ -39,8 +44,10 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
 
   return (
     <header className="flex h-14 flex-none items-center gap-1 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-4">
-      <span className="mr-2 text-base font-semibold tracking-tight">Zerncrm</span>
-      <span className="text-sm text-muted-foreground md:hidden">{TITLES[active]}</span>
+      <span className="mr-2 min-w-0 truncate text-base font-semibold tracking-tight" title={brandName}>
+        {brandName}
+      </span>
+      <span className="flex-none text-sm text-muted-foreground md:hidden">{TITLES[active]}</span>
       {/* Conversas, Pipeline e Contatos não têm título visível: este é só para leitor de tela. */}
       {(active === 'inbox' || active === 'pipeline' || active === 'contacts') && (
         <h1 className="sr-only">{TITLES[active]}</h1>
