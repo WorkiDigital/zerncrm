@@ -107,7 +107,8 @@ Quem só preencheu o formulário do anúncio, sem conversar, vira um card em "No
 - **Atendente e robô:** quando alguém da equipe responde pelo CRM, os fluxos param naquela conversa por 24 horas. O botão **Devolver ao robô**, na conversa, desfaz.
 - **PARAR** ou **SAIR** tira a pessoa de todos os fluxos; **VOLTAR** traz de volta.
 - **Resultados:** entradas, leads, mensagens e quantas pessoas passaram em cada bloco.
-- Quem já está no CRM (pela conversa ou pelo telefone) não muda de etapa nem de responsável: ganha a origem, as etiquetas e a conversa do Direct. O bloco tem a opção de mover para a etapa escolhida.
+- **Telefone digitado:** se o número já é de outro card, ou de um contato excluído, esse outro contato não muda. Quem digitou ganha o próprio card, com o número em **Respostas** ("Telefone informado") e o aviso para confirmar com a pessoa. O mesmo vale quando o número é diferente do que já está no card.
+- Quem já está no CRM (pela conversa ou pelo número do próprio WhatsApp) não muda de etapa nem de responsável: ganha a origem, as etiquetas e a conversa do Direct. O bloco tem a opção de mover para a etapa escolhida.
 - **Um card, duas conversas:** se a pessoa do Instagram escreve no WhatsApp com o mesmo telefone, a conversa entra no mesmo card, com os botões **Abrir Direct** e **Abrir WhatsApp**.
 - Lead que nasceu no Instagram não gera evento de conversão para a Meta.
 
@@ -122,6 +123,9 @@ Quem monta o fluxo escolhe só **Mensagem no privado**; o CRM se adapta ao momen
 | Passaram 24 horas | Não sai. Se o bloco só é alcançado assim, publicar é impedido e o editor oferece trocar por um modelo |
 
 **Modelo do WhatsApp** é a outra forma de enviar: um modelo aprovado pela Meta, que sai a qualquer hora para o telefone que o fluxo guardou. Cada variável vem do nome, de uma resposta guardada ou de um texto fixo. Antes de enviar, o servidor confere quem pediu para sair e a lista de bloqueio.
+
+- **Limites:** 3 modelos em 24 horas por pessoa e por telefone; até 2 telefones diferentes por pessoa em 30 dias; 500 modelos em 24 horas no total. O que passa do limite não sai e aparece como falha nos resultados.
+- **O que a pessoa escreve:** do nome vai só o primeiro; nome com link, telefone ou sem letras vira "cliente". Resposta escrita com link ou com mais de 60 letras não sai em modelo.
 
 ### Opções para a pessoa tocar
 

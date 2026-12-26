@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const zernioFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/zernio', () => ({ zernioFetch }));
 
+import { firstName, hasLink } from '@/lib/flows/fields';
 import { momentsOf } from '@/lib/flows/moment';
 import { answersOf } from '@/lib/flows/run';
 import { simSay, simWait, startSim } from '@/lib/flows/simulate';
@@ -122,10 +123,10 @@ describe('no servidor', () => {
   it('depois da espera manda o modelo pelo número oficial, com as variáveis', async () => {
     const d = db({ flow_due: due(), flow_may_message: 'ok' });
     await runDue(d.client, 'tk');
-    expect(d.args('flow_may_message')[0]).toEqual({ p_token: 'tk', p_phone: '+5511955550100' });
+    expect(d.args('flow_may_message')[0]).toEqual({ p_token: 'tk', p_person: 'P', p_phone: '+5511955550100' });
     expect(sent()).toEqual([{ path: '/v1/inbox/conversations', accountId: 'WA', participantId: '5511955550100', templateName: 'lembrete', templateLanguage: 'pt_BR', templateParams: ['Ana', '7 de janeiro'] }]);
   });
-  it.each([['opted_out'], ['blocked'], [new Error('sem função')]])('não manda para quem não pode receber: %s', async (answer) => {
+  it.each([['opted_out'], ['blocked'], ['limit_person'], ['limit_phone'], ['limit_day'], [null], [new Error('sem função')]])('não manda para quem não pode receber: %s', async (answer) => {
     const d = db({ flow_due: due(), flow_may_message: answer });
     await runDue(d.client, 'tk');
     expect(zernioFetch).not.toHaveBeenCalled();
@@ -151,7 +152,38 @@ describe('botão Testar', () => {
     s = await simWait(f, s, names);
     const said = s.lines.map((l) => (l.from === 'robot' ? l.message.text : l.text));
     expect(said).toContain('No card: Faturamento: R$ 20 a 40 mil');
-    expect(said).toContain('Olá, Pessoa Teste! A live é dia 7 de janeiro, até lá.');
+    expect(said).toContain('Olá, Pessoa! A live é dia 7 de janeiro, até lá.');
     expect(said.at(-1)).toBe('Fim do fluxo.');
+  });
+});
+
+describe('o que a pessoa escreve não vira golpe no modelo', () => {
+  it.each([
+    ['Ana', 'Ana'], ['Mariana Souza | Harmonização', 'Mariana'], ['Dra. Ana Lima', 'Ana'], ['MARIA CLARA', 'Maria'], ['✨joão✨', 'João'],
+    ['𝓜𝓪𝓻𝓲𝓪', 'Maria'], ["D'Ávila", "D'Ávila"], ['', ''], ['   ', ''],
+    ['Clique em bit.ly/premio', 'cliente'], ['www.golpe.com', 'cliente'], ['Ligue 11 99999-0000', 'cliente'], ['🔥🔥', 'cliente'], ['A', 'cliente'], ['Aaaaaaaaaaaaaaaaaaaaaaaaa', 'cliente'],
+  ])('nome “%s” sai como “%s”', (raw, out) => expect(firstName(raw)).toBe(out));
+
+  it('reconhece link sem confundir com valor nem com ponto no fim', () => {
+    expect(['https://x.co', 'veja golpe.com.br', 'bit.ly/a', 'WWW.X.COM'].every(hasLink)).toBe(true);
+    expect(['R$ 40.000', 'De manhã. Obrigado', '7 de janeiro', 'Dra. Ana'].some(hasLink)).toBe(false);
+  });
+
+  const withField = (type: 'text' | 'email') => {
+    const f = live({ via: 'template', phoneField: 'telefone', template: { ...template, params: [{ from: 'name' }, { from: 'field', value: 'resposta' }] } });
+    f.nodes.push(n('r', 'setField', { field: 'resposta', fieldType: type }));
+    return f;
+  };
+  const run = async (f: FlowGraph, resposta: string, name = 'Ana Lima') => {
+    const p = person({ name, lastInboundAt: '2026-01-01T00:00:00Z', fields: { telefone: '11955550100', resposta } });
+    await runDue(db({ flow_due: [{ person: p, session: { id: 'S1', flow: f, nodeId: 'd', waiting: 'time', vars: {} }, flows: [f] }], flow_may_message: 'ok' }).client, 'tk');
+    return sent().map((x) => x.templateParams);
+  };
+  it('resposta com link ou longa demais não sai; e-mail conferido sai', async () => {
+    expect(await run(withField('text'), 'entre em golpe.com')).toEqual([]);
+    expect(await run(withField('text'), 'x'.repeat(61))).toEqual([]);
+    expect(await run(withField('text'), 'de  manhã', 'Oferta em golpe.com')).toEqual([['cliente', 'de manhã']]);
+    zernioFetch.mockClear();
+    expect(await run(withField('email'), 'ana@exemplo.com')).toEqual([['Ana', 'ana@exemplo.com']]);
   });
 });

@@ -64,6 +64,14 @@ export function sendBody(person: Pick<FlowPerson, 'platform' | 'accountId'>, m: 
 export const withCountry = (phone: string): string =>
   phone.startsWith('+') ? phone : phone.length <= 11 ? `+55${phone}` : `+${phone}`;
 
+const NOT_SENT: Record<string, string> = {
+  opted_out: 'A pessoa pediu para não receber mensagens.',
+  blocked: 'O telefone está na lista de bloqueio.',
+  limit_person: 'Esta pessoa já chegou ao limite de modelos: 3 em 24 horas, para até 2 telefones diferentes em 30 dias.',
+  limit_phone: 'Este telefone já recebeu 3 modelos em 24 horas.',
+  limit_day: 'Os fluxos chegaram ao limite de 500 modelos em 24 horas.',
+};
+
 function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: () => FlowGraph): FlowDeps {
   const comments = (c: { postId: string }) => `/v1/inbox/comments/${encodeURIComponent(c.postId)}`;
   return {
@@ -78,10 +86,10 @@ function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: ()
     commentReply: (c, text) => zernioPost(comments(c), { accountId: person.accountId, message: text, commentId: c.commentId }),
     async sendTemplate({ template, phone, params }) {
       const to = withCountry(phone).slice(1);
-      // Quem pediu para sair, ou foi excluído do CRM, não recebe modelo. Sem conseguir conferir, não envia.
-      const { data, error } = await db.rpc('flow_may_message', { p_token: token, p_phone: `+${to}` });
+      // Quem pediu para sair, foi excluído do CRM ou passou do limite não recebe modelo. Sem conseguir conferir, não envia.
+      const { data, error } = await db.rpc('flow_may_message', { p_token: token, p_person: person.id, p_phone: `+${to}` });
       if (error) throw new Error('Não foi possível conferir se a pessoa pode receber. O modelo não foi enviado.');
-      if (data !== 'ok') throw new Error(data === 'opted_out' ? 'A pessoa pediu para não receber mensagens.' : 'O telefone está na lista de bloqueio.');
+      if (data !== 'ok') throw new Error(NOT_SENT[String(data)] ?? 'O modelo não foi enviado.');
       await zernioPost('/v1/inbox/conversations', {
         accountId: template.accountId,
         participantId: to,

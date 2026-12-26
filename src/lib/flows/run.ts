@@ -1,4 +1,4 @@
-import { parseField, plain } from './fields';
+import { firstName, hasLink, parseField, plain } from './fields';
 import { nextNode, optionPayload } from './match';
 import {
   durationMs,
@@ -203,8 +203,15 @@ export async function runFlow(input: {
     const phone = (phoneField ? out.fields[phoneField] : person.phone) || '';
     if (!phone) return void log('failed', node.id, 'Não há telefone para mandar o modelo.');
     const values = all();
-    const params = t.params.map((p) => ((p.from === 'text' ? p.value : p.from === 'name' ? values.nome : out.fields[p.value ?? '']) ?? '').trim());
+    // O que a pessoa escreve sai pelo número oficial para o telefone que ela informou: link e texto longo não passam.
+    const typed = new Set(flow.nodes.filter((n) => n.type === 'setField' && (n.data.fieldType ?? 'text') === 'text').map((n) => n.data.field));
+    const params = t.params.map((p) => {
+      if (p.from === 'text') return (p.value ?? '').trim();
+      return p.from === 'name' ? firstName(values.nome) : (out.fields[p.value ?? ''] ?? '').replace(/\s+/g, ' ').trim();
+    });
     if (params.some((p) => !p)) return void log('failed', node.id, 'Falta o valor de uma variável do modelo.');
+    if (t.params.some((p, i) => p.from === 'field' && typed.has(p.value) && (hasLink(params[i]) || params[i].length > 60)))
+      return void log('failed', node.id, 'A resposta da pessoa tem link ou passa de 60 letras. O modelo não foi enviado.');
     try {
       await deps.sendTemplate({ template: t, phone, params });
       log('sent', node.id);

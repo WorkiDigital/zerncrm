@@ -72,7 +72,7 @@ export function TemplateForm({ d, set, fields }: { d: FlowNodeData; set: (p: Flo
     set({ template: { accountId, name: found.name, language: found.language, body, params: variablesOf(body).map((_v, i): TemplateParam => (i === 0 ? { from: 'name' } : { from: 'text', value: '' })) } });
   };
   const param = (i: number, p: TemplateParam) => set({ template: { ...(t as FlowTemplate), params: t!.params.map((x, j) => (j === i ? p : x)) } });
-  const shown = (p: TemplateParam) => (p.from === 'name' ? 'Nome da pessoa' : p.from === 'text' ? (p.value ?? '') : (fields.find((f) => f.key === p.value)?.label ?? ''));
+  const shown = (p: TemplateParam) => (p.from === 'name' ? 'Primeiro nome da pessoa' : p.from === 'text' ? (p.value ?? '') : (fields.find((f) => f.key === p.value)?.label ?? ''));
   return (
     <>
       <Field label="Modelo aprovado" hint={isError ? 'Não foi possível carregar os modelos.' : !isLoading && usable.length === 0 ? 'Nenhum modelo aprovado ainda. Crie em Flows › Modelos.' : undefined}>
@@ -105,7 +105,7 @@ export function TemplateForm({ d, set, fields }: { d: FlowNodeData; set: (p: Flo
               value={sourceOf(p)}
               onChange={(e) => param(i, e.target.value.startsWith('field:') ? { from: 'field', value: e.target.value.slice(6) } : e.target.value === 'name' ? { from: 'name' } : { from: 'text', value: '' })}
             >
-              <option value="name">Nome da pessoa</option>
+              <option value="name">Primeiro nome da pessoa</option>
               <option value="text">Texto fixo</option>
               {fields.map((f) => (
                 <option key={f.key} value={`field:${f.key}`}>

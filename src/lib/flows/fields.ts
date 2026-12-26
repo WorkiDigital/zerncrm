@@ -39,3 +39,21 @@ export function parseField(type: FieldType | undefined, raw: string): string | n
       return v.slice(0, 2000);
   }
 }
+
+const LINK = /https?:|www\.|\p{L}[\p{L}\p{N}-]*\.(com|net|org|br|me|ly|link|site|online|app|io|info|shop|store|xyz|top|club|live|page|gl|gg|co|cc)\b/iu;
+/** Texto que a pessoa escreveu e parece ter um link. */
+export const hasLink = (text: string): boolean => LINK.test(text);
+
+const TITLES = new Set(['dr', 'dra', 'sr', 'sra', 'prof', 'profa', 'doutor', 'doutora']);
+/**
+ * Nome que pode ir em um modelo pelo número oficial: só o primeiro nome. O nome do perfil é a pessoa que escolhe,
+ * então link, telefone ou frase não passam; no lugar vai "cliente". Vazio continua vazio.
+ */
+export function firstName(raw: string): string {
+  const text = raw.normalize('NFKC').trim();
+  if (!text) return '';
+  if (hasLink(text) || /\d{4}/.test(text.replace(/[\s().-]/g, ''))) return 'cliente';
+  const word = (text.match(/[\p{L}\p{M}][\p{L}\p{M}'’-]*/gu) ?? []).find((w) => !TITLES.has(plain(w))) ?? '';
+  if (word.length < 2 || word.length > 20) return 'cliente';
+  return word === word.toUpperCase() || word === word.toLowerCase() ? word[0].toUpperCase() + word.slice(1).toLowerCase() : word;
+}
