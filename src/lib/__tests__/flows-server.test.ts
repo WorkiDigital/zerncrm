@@ -207,7 +207,7 @@ describe('lista do WhatsApp respondida', () => {
   const answer = async (over: object) => {
     const d = db([ok({ flows: [f], session: { id: 'S1', nodeId: 'q', waiting: 'reply', vars: {}, flow: f } })]);
     await handleInbound(d.client, 'tk', event(over));
-    return { said: sent().map((s) => s.message), fields: (d.committed()[0] as { fields: Record<string, string> }).fields };
+    return { said: sent().map((s) => s.message), fields: (d.committed()[0] as unknown as { fields: Record<string, string> }).fields };
   };
   it('o toque segue o caminho da opção e grava o nome dela, mesmo se o texto vier diferente', async () => {
     expect(await answer({ text: 'Acima de R$ 150 mil\nDescrição', payload: `zf:${F}:q:o4` })).toEqual({ said: ['O time fala com você'], fields: { faturamento: 'Acima de R$ 150 mil' } });
