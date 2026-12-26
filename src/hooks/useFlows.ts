@@ -7,24 +7,12 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { usePipelines, useStages, useTags } from '@/hooks/useCrm';
 import { useTemplates } from '@/hooks/useTemplates';
 import { SaveConflict } from '@/lib/flows/autosave';
-import type { Names } from '@/lib/flows/blocks';
+import { accountLabel, flowContextOf, type FlowListItem } from '@/lib/flows/context';
 import type { FlowEdge, FlowNode } from '@/lib/flows/types';
-import type { FlowKnown } from '@/lib/flows/validate';
 import { createClient } from '@/lib/supabase/client';
-import { usableInFlow } from '@/lib/whatsapp/template-draft';
 
-export interface FlowListItem {
-  id: string;
-  name: string;
-  live: boolean;
-  dirty: boolean;
-  updated_at: string;
-  published_at: string | null;
-  nodes: FlowNode[];
-  started: number;
-  leads: number;
-  waiting: number;
-}
+export type { FlowListItem };
+export { accountLabel };
 
 export interface FlowDraft {
   id: string;
@@ -187,37 +175,12 @@ export function useFlowContext() {
   const { accounts, isLoading: loadingAccounts } = useAccounts();
   const { templates } = useTemplates();
   return useMemo(() => {
-    const open = (stages.data ?? []).filter((s) => s.kind === 'open');
-    const usable = accounts.filter((a) => a.platform === 'instagram' || a.platform === 'whatsapp');
     const flows = list.data ?? [];
-    const pipelineName = (id: string) => (pipelines.data ?? []).find((p) => p.id === id)?.name ?? '';
-    const names: Names = {
-      stage: (id) => {
-        const s = open.find((x) => x.id === id);
-        return s && `${pipelineName(s.pipeline_id)} › ${s.name}`;
-      },
-      tag: (id) => (tags.data ?? []).find((t) => t.id === id)?.name,
-      flow: (id) => flows.find((f) => f.id === id)?.name,
-      account: (id) => {
-        const a = usable.find((x) => x._id === id);
-        if (!a) return loadingAccounts ? 'Carregando a conta…' : undefined;
-        return accountLabel(a);
-      },
-    };
-    const known: FlowKnown = {
-      stageIds: new Set(open.map((s) => s.id)),
-      tagIds: new Set((tags.data ?? []).map((t) => t.id)),
-      liveFlows: flows.filter((f) => f.live),
-      accounts: usable.map((a) => ({ id: a._id, platform: a.platform })),
-      templates: templates ? new Set(templates.filter(usableInFlow).map((t) => `${t.name}:${t.language}`)) : undefined,
-    };
-    return { ready: !!stages.data && !!tags.data && !!list.data, open, pipelines: pipelines.data ?? [], tags: tags.data ?? [], accounts: usable, flows, names, known };
+    const parts = { pipelines: pipelines.data ?? [], stages: stages.data ?? [], tags: tags.data ?? [], flows, accounts, templates, loadingAccounts };
+    return { ready: !!stages.data && !!tags.data && !!list.data, pipelines: parts.pipelines, tags: parts.tags, flows, ...flowContextOf(parts) };
   }, [stages.data, pipelines.data, tags.data, list.data, accounts, loadingAccounts, templates]);
 }
 export type FlowContext = ReturnType<typeof useFlowContext>;
-
-export const accountLabel = (a: { platform: string; username?: string; displayName?: string }): string =>
-  a.platform === 'instagram' ? `Instagram · @${(a.username ?? a.displayName ?? '').replace(/^@/, '')}` : `WhatsApp · ${a.displayName || a.username || 'número oficial'}`;
 
 /** O robô está quieto nesta conversa porque alguém da equipe respondeu? */
 export function useRobotPause(accountId?: string, conversationId?: string) {

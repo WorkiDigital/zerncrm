@@ -307,7 +307,7 @@ describe('verLead', () => {
       nome: 'João Fictício',
       previa_da_ultima_mensagem: 'Quero saber o preço',
       origem: { campanha: 'Campanha Alfa' },
-      respostas_do_formulario: { cidade: 'Recife' },
+      respostas: { cidade: 'Recife' },
     });
     expect((out.notas as { texto: string; quem: string }[])[0]).toMatchObject({ texto: 'Prefere contato à tarde', quem: 'Ana Teste' });
     expect((out.historico as { o_que: string }[])[0].o_que).toBe('Etapa: início → Novo lead');

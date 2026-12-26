@@ -1,6 +1,6 @@
 # Zerncrm: o que o sistema faz
 
-Atualizado em 21/12/2026. Descreve cada parte do sistema como está em `main`. Para a parte técnica (banco, rotas, segurança, instalação), veja [`arquitetura.md`](arquitetura.md).
+Atualizado em 26/12/2026. Descreve cada parte do sistema como está em `main`. Para a parte técnica (banco, rotas, segurança, instalação), veja [`arquitetura.md`](arquitetura.md).
 
 A interface é toda em português (pt-BR). "Pipeline" e "Template" foram mantidos.
 
@@ -101,15 +101,53 @@ Quem só preencheu o formulário do anúncio, sem conversar, vira um card em "No
 - **Editor:** os blocos são arrastados para o quadro (no celular, tocados em **+ Bloco**) e ligados puxando a bolinha dourada até qualquer parte do outro bloco. O desenho se salva sozinho; se o fluxo mudar em outra janela, o editor avisa em vez de gravar por cima.
 - **Blocos:** Mensagem, Pergunta, Guardar resposta, Condição, Esperar, Etiqueta, Chamar atendente, Lead no Zerncrm, Responder comentário, Teste A/B, Ir para outro fluxo e Parar de receber.
 - **Começos:** palavra em comentário, palavra na mensagem, primeira mensagem ou qualquer mensagem.
+- **As linhas do quadro** dão a volta nos blocos: nenhuma passa por trás de outro bloco e parece terminar no lugar errado.
 - **Testar** conversa com o desenho da tela, sem enviar nem gravar nada.
 - **Publicar** confere o fluxo antes: erro impede, aviso só alerta. Quem está no meio termina na versão em que começou.
 - **Atendente e robô:** quando alguém da equipe responde pelo CRM, os fluxos param naquela conversa por 24 horas. O botão **Devolver ao robô**, na conversa, desfaz.
-- Quem só comentou recebe uma única mensagem no Direct até responder (regra do Instagram). Fora da janela de 24 horas, as mensagens livres não saem.
 - **PARAR** ou **SAIR** tira a pessoa de todos os fluxos; **VOLTAR** traz de volta.
 - **Resultados:** entradas, leads, mensagens e quantas pessoas passaram em cada bloco.
 - Quem já está no CRM (pela conversa ou pelo telefone) não muda de etapa nem de responsável: ganha a origem, as etiquetas e a conversa do Direct. O bloco tem a opção de mover para a etapa escolhida.
 - **Um card, duas conversas:** se a pessoa do Instagram escreve no WhatsApp com o mesmo telefone, a conversa entra no mesmo card, com os botões **Abrir Direct** e **Abrir WhatsApp**.
 - Lead que nasceu no Instagram não gera evento de conversão para a Meta.
+
+### Mensagem no privado e a janela de 24 horas
+
+Quem monta o fluxo escolhe só **Mensagem no privado**; o CRM se adapta ao momento da conversa e mostra o que vai fazer:
+
+| Momento | O que acontece |
+|---|---|
+| A pessoa só comentou | Sai como a única resposta que o Instagram permite; mídia não vai; o fluxo espera ela responder |
+| Respondeu há menos de 24 horas | Sai normalmente |
+| Passaram 24 horas | Não sai. Se o bloco só é alcançado assim, publicar é impedido e o editor oferece trocar por um modelo |
+
+**Modelo do WhatsApp** é a outra forma de enviar: um modelo aprovado pela Meta, que sai a qualquer hora para o telefone que o fluxo guardou. Cada variável vem do nome, de uma resposta guardada ou de um texto fixo. Antes de enviar, o servidor confere quem pediu para sair e a lista de bloqueio.
+
+### Opções para a pessoa tocar
+
+| Canal | Como aparece |
+|---|---|
+| WhatsApp, até 3 opções | Botões |
+| WhatsApp, de 4 a 10 | Lista, aberta pelo botão **Ver opções** |
+| WhatsApp, um link sozinho | Botão que abre o link |
+| WhatsApp, link junto de opções | O link vai escrito no texto: o WhatsApp não mistura os dois |
+| Instagram | Até 3 botões (links inclusive) ou até 13 respostas rápidas |
+
+- O editor numera as opções e mostra a prévia de como chegam em cada canal.
+- **Cada opção pode ir para um bloco diferente.** Quem escreve outra coisa segue por "Outra resposta".
+- Além do toque, vale escrever o número da posição, o nome ou parte do nome da opção.
+- **Link para o WhatsApp:** uma opção com link `https://wa.me/<número>?text=<frase>` leva a pessoa do Instagram ao número oficial com a frase pronta. Um fluxo do WhatsApp que começa por essa frase continua a conversa.
+
+### Respostas no card
+
+O que a pessoa responde em **Guardar resposta** aparece no card do lead, na seção **Respostas**, com o nome que o campo recebeu. Quem toca em uma opção ou escreve o número dela fica com o nome da opção. Só entram as respostas guardadas antes do bloco de lead; o editor avisa quando uma ficou depois.
+
+### Modelos do WhatsApp (aba Modelos)
+
+- **Para aprovar** (rascunhos e em análise), **Aprovados**, **Recusados** (com o motivo) e **Biblioteca da Meta** (42 textos em português; o texto é fixo, só muda o destino dos botões).
+- O editor de modelo tem título, mensagem com variáveis e exemplos, rodapé e até 3 botões, com prévia. Confere as regras da Meta antes de enviar.
+- Um modelo recusado pode ser recomeçado com outro nome.
+- Só modelo aprovado, sem imagem no topo e sem variável fora do texto principal, pode ir em um fluxo.
 
 ## Notificações push
 
@@ -124,7 +162,7 @@ Limites: só mensagem recebida de WhatsApp gera aviso, e todos os aparelhos de q
 Conecta um assistente, como o Claude, ao CRM com o login de cada pessoa. O painel mostra:
 
 - O **endereço** para colar no aplicativo de IA e o passo a passo para conectar.
-- Três chaves, só do administrador: **Assistente ligado** (desligada, tudo para na hora, inclusive a consulta), **Pode alterar dados** (mover leads, etiquetar, criar e renomear pipelines, etapas e etiquetas) e **Pode enviar mensagens aos leads** (nasce desligada e pede confirmação para ligar).
+- Três chaves, só do administrador: **Assistente ligado** (desligada, tudo para na hora, inclusive a consulta), **Pode alterar dados** (mover e etiquetar leads, organizar pipelines, etapas e etiquetas, montar fluxos e modelos em rascunho, tirar um fluxo do ar) e **Pode enviar e publicar** (mandar mensagem a um lead, pôr um fluxo no ar, mandar um modelo à Meta; nasce desligada e pede confirmação para ligar).
 - A lista do que o assistente consulta, altera e envia, com o estado de cada grupo.
 - Os **aplicativos conectados** com o login da pessoa, com o botão Desconectar. Cada um vê só os seus.
 

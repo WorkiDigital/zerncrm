@@ -1,6 +1,6 @@
 # Zerncrm: arquitetura, banco, segurança e instalação
 
-Atualizado em 21/12/2026. Descreve o que está em `main`. Para o que o sistema faz do ponto de vista de quem usa, veja [`funcionalidades.md`](funcionalidades.md).
+Atualizado em 26/12/2026. Descreve o que está em `main`. Para o que o sistema faz do ponto de vista de quem usa, veja [`funcionalidades.md`](funcionalidades.md).
 
 ## Visão geral
 
@@ -18,14 +18,14 @@ API da Zernio  ->  WhatsApp oficial, Instagram, Meta (conversões e formulários
 - **As conversas não ficam no banco.** A lista e as mensagens são lidas ao vivo da Zernio pelas rotas `/api/*`, que anexam a chave no servidor. A chave nunca vai ao navegador.
 - **O CRM fica no Supabase:** equipe, etapas, leads, notas, histórico, etiquetas, metas, automações, fila de eventos da Meta e o livro-caixa de mensagens (só metadados, sem o texto).
 - **O navegador fala direto com o Supabase** para os dados do CRM. Quem protege esses dados são as regras de acesso por linha (RLS) do banco, não o servidor do app.
-- **Não há tarefa agendada no servidor.** As sincronizações rodam enquanto alguém está com o CRM aberto. Os pontos que recebem chamadas de fora do navegador são dois: o webhook da Zernio (notificações push) e o servidor MCP (`/api/mcp`).
+- **A única tarefa agendada é o relógio dos fluxos**, chamado a cada minuto pelo banco. As sincronizações rodam enquanto alguém está com o CRM aberto. Os pontos que recebem chamadas de fora do navegador são quatro: o webhook da Zernio, o áudio das ligações, o relógio dos fluxos e o servidor MCP (`/api/mcp`).
 
 ## Organização do código
 
 | Pasta | O que tem |
 |---|---|
-| `src/app` | Páginas (`/`, `/pipeline`, `/contatos`, `/resultados`, `/settings`, `/settings/funil`, `/team`, `/login`, `/pending`) e rotas de `/api` |
-| `src/components` | Componentes por área: `conversation-list`, `thread`, `composer`, `pipeline`, `contacts`, `results`, `funnel`, `team`, `meta`, `usage`, `ui` |
+| `src/app` | Páginas (`/`, `/pipeline`, `/contatos`, `/resultados`, `/settings`, `/settings/funil`, `/flows`, `/team`, `/login`, `/pending`) e rotas de `/api` |
+| `src/components` | Componentes por área: `conversation-list`, `thread`, `composer`, `pipeline`, `contacts`, `results`, `funnel`, `flows`, `mcp`, `team`, `meta`, `usage`, `ui` |
 | `src/hooks` | Acesso a dados com TanStack Query (`useCrm`, `useMeta`, `useUsage`, `useConversations`...) |
 | `src/lib` | Regras puras, sem tela e sem rede (permissões, Radar, janela grátis, metas, automações, eventos da Meta, formatação). É onde estão quase todos os testes |
 | `src/lib/server` | Código só de servidor: cliente da Zernio, guardas de permissão, push |
@@ -37,7 +37,7 @@ API da Zernio  ->  WhatsApp oficial, Instagram, Meta (conversões e formulários
 | Rota | O que faz |
 |---|---|
 | `conversations`, `conversations/[id]`, `.../messages`, `.../read`, `.../typing`, `.../reactions` | Lista, abre, envia, edita, apaga, reage e marca como lida, pela Zernio |
-| `whatsapp/templates`, `flows`, `calls`, `call-permissions`, `block-users` | Recursos do WhatsApp |
+| `whatsapp/templates`, `flows`, `calls`, `call-permissions`, `block-users` | Recursos do WhatsApp. Mandar um modelo para a Meta (`POST whatsapp/templates`) é só do administrador, e o texto é conferido de novo no servidor |
 | `accounts`, `settings`, `media` | Contas conectadas, contas acompanhadas (cookie) e mídia |
 | `leads/sync` | Cria um lead por conversa nova de WhatsApp, atualiza os existentes, lê as mensagens para as métricas, cria os cards de formulário e marca os cliques de anúncio |
 | `meta/sync`, `meta/forms` | Fila e envio dos eventos de conversão; lista de formulários |
@@ -45,13 +45,13 @@ API da Zernio  ->  WhatsApp oficial, Instagram, Meta (conversões e formulários
 | `push/config`, `subscribe`, `unsubscribe`, `test` | Notificações neste aparelho |
 | `webhooks/zernio` | Recebe mensagens e comentários da Zernio: grava o lead do WhatsApp, dispara o push e, depois de responder, passa pelos fluxos. Sem sessão: confere a assinatura |
 | `webhooks/flows-tick` | Relógio dos fluxos, chamado a cada minuto. Sem sessão: confere com o banco o segredo guardado no Vault |
-| `mcp` | Servidor MCP (consulta, alteração e envio de mensagem, conforme as chaves do painel). Sem cookie de sessão: confere o token OAuth do Supabase Auth. Veja [`mcp.md`](mcp.md) |
+| `mcp` | Servidor MCP (leads, resultados, fluxos e modelos, conforme as chaves do painel). Sem cookie de sessão: confere o token OAuth do Supabase Auth. Veja [`mcp.md`](mcp.md) |
 
 As chamadas à Zernio têm tempo limite de 30 s até a resposta começar (120 s em envio de arquivo). Passado o prazo, a rota devolve 504 em JSON (`upstream_timeout`). As três sincronizações têm `maxDuration` de 120 s.
 
 ## Banco de dados
 
-Tudo está em `supabase/migrations/`, em 36 arquivos, para rodar em ordem.
+Tudo está em `supabase/migrations/`, em 39 arquivos, para rodar em ordem.
 
 | Tabela | Para quê |
 |---|---|
@@ -66,12 +66,13 @@ Tudo está em `supabase/migrations/`, em 36 arquivos, para rodar em ordem.
 | `flows`, `flow_versions` | O desenho que está sendo editado e cada versão publicada. O que roda é a versão publicada |
 | `flow_people`, `flow_sessions` | Quem passou por um fluxo (respostas, etiquetas, pausa do robô) e em que bloco está. Só pelas funções do banco |
 | `flow_events`, `flow_inbound` | O que aconteceu em cada bloco e os avisos já tratados (7 dias), para não repetir |
+| `whatsapp_template_drafts` | Rascunhos de modelo do WhatsApp, até irem para a Meta. Só administrador |
 | `crm_goals` | Metas do mês |
 | `lead_blocklist` | Telefones de leads excluídos, que não voltam a virar lead (chave: DDD + últimos 8 dígitos). Leem os aprovados; só o administrador grava e apaga |
 | `message_ledger`, `usage_settings`, `usage_adjustments` | Consumo de mensagens (só metadados) |
 | `meta_settings`, `meta_events` | Configuração e fila dos eventos de conversão |
 | `push_subscriptions` | Aparelhos com notificação ligada |
-| `mcp_settings` | Chaves do assistente (MCP), em uma linha só: ligado, pode alterar dados, pode enviar mensagens. Leem os aprovados; só o administrador altera |
+| `mcp_settings` | Chaves do assistente (MCP), em uma linha só: ligado, pode alterar dados, pode enviar e publicar. Leem os aprovados; só o administrador altera |
 | `brand_settings` | Título e frase da tela de login, em uma linha só. É a única tabela de leitura pública (a tela de login é vista antes de entrar; são só dois textos curtos). Só o administrador atualiza |
 
 Funções principais: `crm_metrics` (todos os números do Dashboard em um JSON), `crm_goal_progress` (realizado das metas), `usage_month` (consumo), `meta_overview` (saúde da Meta), `team_create_member` e `team_set_password` (só administrador), `automation_apply_existing`, `create_stage` e `reorder_stages`, e as três `push_webhook_*` usadas pelo webhook.
@@ -94,7 +95,9 @@ Revogar o acesso de alguém pode levar até 15 segundos para valer no middleware
 
 - **Chave da Zernio** só no servidor. As únicas variáveis públicas são o endereço e a chave pública do Supabase e a flag do discador.
 - **Webhook:** confere o formato e a assinatura `X-Zernio-Signature` (HMAC-SHA256 do corpo, comparação em tempo constante). Como não tem sessão, lê os aparelhos por funções do banco que exigem um segredo; no banco fica só o hash SHA-256 dele. Não usa a chave de serviço do Supabase.
-- **Fluxos:** o motor (`src/lib/flows`) não conhece banco nem rede e é o mesmo do botão Testar. No servidor, `flow_begin` prende uma pessoa por vez e `flow_commit` grava o resultado de uma vez; as duas exigem o `PUSH_WEBHOOK_TOKEN`.
+- **Fluxos:** o motor (`src/lib/flows`) não conhece banco nem rede e é o mesmo do botão Testar. No servidor, `flow_begin` prende uma pessoa por vez e `flow_commit` grava o resultado de uma vez; as duas exigem o `PUSH_WEBHOOK_TOKEN`. Antes de mandar um modelo, `flow_may_message` confere quem pediu para sair e a lista de bloqueio; sem conseguir conferir, não envia.
+- **Editar e publicar fluxos** é só do administrador (regra do banco). Salvar e publicar conferem a revisão, então ninguém grava por cima da mudança de outra pessoa.
+- **Opções no WhatsApp:** o toque é reconhecido pelo código da opção (`interactiveId`), não pelo texto.
 - **Cabeçalhos** em todas as respostas (`next.config.ts`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Content-Security-Policy` com `frame-ancestors 'none'; base-uri 'self'; object-src 'none'` e `Permissions-Policy` (câmera, pagamento e USB desligados; microfone e localização só para o próprio app).
 - **Otimizador de imagens desligado** (`images: { unoptimized: true }`): o app só usa `<img>`, então `/_next/image` não existe.
 - **Eventos da Meta sem dados pessoais** e livro-caixa de mensagens sem o texto das conversas.
@@ -110,7 +113,7 @@ Limites conhecidos:
 
 ## Testes e CI
 
-- `npm test` roda o vitest (785 testes em 57 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
+- `npm test` roda o vitest (913 testes em 63 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
 - **Testes de permissão:**
   - `server-access.test.ts`: as guardas (login, aprovação, enviar, canal, só os próprios leads).
   - `middleware.test.ts`: o que fica aberto, o que responde 401 e 403, e a aprovação guardada por 15 s.
@@ -137,6 +140,6 @@ Limites conhecidos:
 ## Limites gerais
 
 - A API v1 da Zernio, usada aqui, tem fim de suporte anunciado para 07/03/2027. A migração para a v2 não foi feita.
-- Sem tarefa agendada: lead novo, envio de eventos à Meta e leitura de consumo dependem de alguém com o CRM aberto. Os eventos da Meta valem por 7 dias, então abrir o CRM uma vez por dia basta.
+- Envio de eventos à Meta, leitura de consumo e card só de formulário dependem de alguém com o CRM aberto. Os eventos da Meta valem por 7 dias, então abrir o CRM uma vez por dia basta.
 - `useLeads` carrega todos os leads de uma vez; serve bem até alguns milhares.
 - O WhatsApp oficial não entrega a foto dos contatos, por isso aparecem as iniciais.

@@ -1,6 +1,7 @@
 import { getAccess, platformOfAccount } from '@/lib/server/access';
-import { hasApiKey, missingKeyResponse, passthrough, proxy, zernioFetch } from '@/lib/server/zernio';
-import { draftPayload, draftProblems, readDraft } from '@/lib/whatsapp/template-draft';
+import { submitTemplate } from '@/lib/server/templates';
+import { hasApiKey, missingKeyResponse, passthrough, proxy } from '@/lib/server/zernio';
+import { draftProblems, readDraft } from '@/lib/whatsapp/template-draft';
 
 export async function GET(req: Request) {
   if (!hasApiKey()) return missingKeyResponse();
@@ -22,11 +23,5 @@ export async function POST(req: Request) {
   if (problems.length) return Response.json({ error: problems[0] }, { status: 400 });
   if ((await platformOfAccount(accountId)) !== 'whatsapp') return Response.json({ error: 'Escolha uma conta de WhatsApp.' }, { status: 400 });
 
-  return passthrough(
-    await zernioFetch('/v1/whatsapp/templates', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(draftPayload(draft, accountId)),
-    }),
-  );
+  return passthrough(await submitTemplate(accountId, draft));
 }

@@ -10,14 +10,14 @@ Fork do [Unified Inbox](https://github.com/zernio-dev/unified-inbox) (MIT). O or
 
 - **Conversas** (`/`): WhatsApp e Instagram (Direct) no estilo do WhatsApp, com templates, mensagens interativas, áudio, anexos, reações, busca e painel do lead ao lado.
 - **Pipeline** (`/pipeline`): kanban com etapas configuráveis, valor do negócio, motivo de ganho e perda, próxima ação, data marcada (call, reunião, evento), etiquetas, filtros e o **Radar** (lead esperando resposta ou esfriando).
-- **Flows** (`/flows`): respostas automáticas montadas com blocos, no Instagram e no WhatsApp, com teste, publicação e números por bloco.
+- **Flows** (`/flows`): respostas automáticas montadas com blocos, no Instagram e no WhatsApp, com botões e listas de tocar, respostas no card do lead, teste, publicação e números por bloco. A aba **Modelos** cria e acompanha os modelos do WhatsApp, inclusive os da biblioteca da Meta.
 - **Contatos** (`/contatos`): todos os leads em tabela, com busca, filtros, ordenação e ações em lote (etiqueta e responsável; o administrador também exclui).
 - **Dashboard** (`/resultados`): leads, conversão por etapa, tempo de primeira resposta, engajamento, perdas, campanhas, responsáveis, consumo de mensagens e **metas do mês** com nome, etapa e responsável livres.
 - **Funil e automações** (`/settings/funil`): etapas, etiquetas, tipos de data e **automações por origem** (todo lead que chega por um canal ganha etiqueta e responsável).
 - **Equipe** (`/team`): o administrador cria o acesso de cada pessoa e define permissões (enviar, mover etapa, ver dashboard, ver só os próprios leads) e canais (WhatsApp, Instagram).
 - **Integrações** (`/settings`): contas acompanhadas, **conversões para a Meta** (por formulário e por clique de anúncio no WhatsApp), formulários da Meta que viram card e **notificações push** (app instalável no celular).
 
-- **Servidor MCP** (`/api/mcp`): conecta o CRM ao Claude e a outros assistentes, com login pela conta do CRM. O assistente consulta, move leads, etiqueta, cria pipelines, etapas e etiquetas e, se o administrador ligar, envia mensagens. Tudo se liga e desliga em Integrações. Veja [`docs/mcp.md`](docs/mcp.md).
+- **Servidor MCP** (`/api/mcp`): conecta o CRM ao Claude e a outros assistentes, com login pela conta do CRM. O assistente consulta, move leads, etiqueta, organiza o funil, monta e testa fluxos, prepara modelos e, se o administrador ligar, envia mensagens e publica. Tudo se liga e desliga em Integrações. Veja [`docs/mcp.md`](docs/mcp.md).
 
 Detalhes de cada parte: [`docs/funcionalidades.md`](docs/funcionalidades.md).
 
@@ -69,7 +69,7 @@ O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tipos, lint, 
 
 ## Segurança, em resumo
 
-- Todas as páginas e rotas de `/api` exigem login e aprovação. A única exceção é o webhook da Zernio, que confere a assinatura (HMAC-SHA256) do corpo.
+- Todas as páginas e rotas de `/api` exigem login e aprovação. As exceções conferem um segredo próprio: o webhook da Zernio (assinatura HMAC-SHA256 do corpo), o áudio das ligações e o relógio dos fluxos (token próprio) e o servidor MCP (token OAuth).
 - As permissões valem na tela, nas rotas e no banco (RLS). A chave da Zernio nunca vai ao navegador.
 - Os testes de permissão falham no CI se uma rota de escrita nova aparecer sem proteção.
 

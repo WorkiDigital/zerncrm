@@ -36,7 +36,7 @@ describe('catálogo do assistente (o que o painel mostra)', () => {
     expect(switchesSummary({ enabled: false, allow_write: true, allow_send: true })).toEqual({ text: 'Desligado', tone: 'off' });
     expect(switchesSummary({ enabled: true, allow_write: false, allow_send: false }).text).toBe('Só consulta');
     expect(switchesSummary({ enabled: true, allow_write: true, allow_send: false }).text).toBe('Consulta e altera');
-    expect(switchesSummary({ enabled: true, allow_write: true, allow_send: true })).toEqual({ text: 'Consulta, altera e envia mensagens', tone: 'send' });
-    expect(switchesSummary({ enabled: true, allow_write: false, allow_send: true }).text).toBe('Consulta e envia mensagens');
+    expect(switchesSummary({ enabled: true, allow_write: true, allow_send: true })).toEqual({ text: 'Consulta, altera, envia e publica', tone: 'send' });
+    expect(switchesSummary({ enabled: true, allow_write: false, allow_send: true }).text).toBe('Consulta, envia e publica');
   });
 });
