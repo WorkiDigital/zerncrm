@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, FastForward, RotateCcw, Send, X } from 'lucide-react';
+import { ExternalLink, FastForward, List, RotateCcw, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { FlowContext } from '@/hooks/useFlows';
+import { LIST_BUTTON } from '@/lib/flows/message';
 import { simSay, simWait, startSim, type SimState } from '@/lib/flows/simulate';
 import type { FlowGraph } from '@/lib/flows/types';
 import { cn } from '@/lib/utils';
@@ -68,7 +69,12 @@ export function TestPanel({ flow, ctx, onVisited, onClose }: { flow: FlowGraph; 
                 {l.message.mediaUrl && <span className="block text-xs text-muted-foreground">{{ image: 'Imagem', video: 'Vídeo', audio: 'Áudio' }[l.message.mediaType ?? 'image']}</span>}
                 {l.message.text}
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              {l.message.as === 'list' && (
+                <p className="flex items-center gap-1.5 px-1 text-[13px] text-muted-foreground">
+                  <List className="size-3.5" aria-hidden /> No WhatsApp, abre ao tocar em “{LIST_BUTTON}”
+                </p>
+              )}
+              <div className={cn('flex flex-wrap gap-1.5', l.message.as === 'list' && 'flex-col items-start')}>
                 {[...(l.message.buttons ?? []), ...(l.message.quickReplies ?? [])].map((b, j) =>
                   'url' in b && b.url ? (
                     <span key={j} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--chat-border)] bg-[var(--chat-surface)] px-3 text-sm">

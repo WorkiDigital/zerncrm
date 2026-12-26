@@ -23,6 +23,8 @@ import {
 export interface OutMessage extends FlowMessage {
   buttons?: { title: string; url?: string; payload?: string }[];
   quickReplies?: { title: string; payload: string }[];
+  /** Só no WhatsApp: as opções viram uma lista de tocar, ou o único link vira botão. */
+  as?: 'list' | 'link';
 }
 
 export interface FlowDeps {
@@ -139,14 +141,14 @@ export const waitsForOption = (flow: Pick<FlowGraph, 'nodes' | 'edges'>, nodeId:
 
 /**
  * Mídia sai sozinha quando o canal não aceita as duas coisas juntas: o Instagram não tem legenda nem botão em foto;
- * o WhatsApp tem legenda, mas não com botão.
+ * o WhatsApp tem legenda, mas não com botão nem com lista.
  */
 function parts(platform: FlowPerson['platform'], m: OutMessage): OutMessage[] {
   const { mediaUrl, mediaType, ...rest } = m;
   if (!mediaUrl) return [rest];
   const media: OutMessage = { mediaUrl, ...(mediaType ? { mediaType } : {}) };
   const taps = !!m.quickReplies?.length || !!m.buttons?.some((b) => !b.url);
-  const split = platform === 'instagram' ? !!(m.text?.trim() || m.buttons?.length || taps) : taps;
+  const split = platform === 'instagram' ? !!(m.text?.trim() || m.buttons?.length || taps) : taps || m.buttons?.length === 1;
   return split ? [media, rest] : [m];
 }
 

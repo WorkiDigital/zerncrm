@@ -67,7 +67,8 @@ export function inboundFromWebhook(event: unknown): FlowInbound | null {
     name: str(sender.name) || str(conversation.participantName) || null,
     phone: platform === 'whatsapp' && digits.length >= 8 ? `+${digits}` : null,
     text: str(m.text),
-    payload: str(meta.quickReplyPayload) || str(meta.postbackPayload) || str(meta.callbackData) || null,
+    // interactiveId: botão ou item da lista tocado no WhatsApp.
+    payload: str(meta.quickReplyPayload) || str(meta.postbackPayload) || str(meta.interactiveId) || str(meta.callbackData) || null,
     at: str(m.sentAt) || str(root.timestamp) || now(),
   };
 }

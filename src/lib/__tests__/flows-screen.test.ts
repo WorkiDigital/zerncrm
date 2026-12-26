@@ -183,6 +183,11 @@ describe('aviso da Zernio no formato do motor', () => {
       message: { id: 'm', conversationId: 'conv', platform: 'whatsapp', direction: 'incoming', text: 'oi', sender: { id: '5511900000000', name: 'Pessoa' } },
     });
     expect(wa).toMatchObject({ conversationId: 'conv', phone: '+5511900000000', payload: null });
+    const tap = inboundFromWebhook({
+      id: 'e3', event: 'message.received', account: { id: 'WA', platform: 'whatsapp' }, metadata: { interactiveType: 'list_reply', interactiveId: 'zf:x' },
+      message: { id: 'm', conversationId: 'conv', platform: 'whatsapp', direction: 'incoming', text: 'Opção', sender: { id: '5511900000000' } },
+    });
+    expect(tap).toMatchObject({ payload: 'zf:x', text: 'Opção' });
     expect(Number.isNaN(Date.parse(wa!.at))).toBe(false);
   });
   it('comentário em transmissão ao vivo não começa fluxo', () => {

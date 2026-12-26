@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { plain } from '@/lib/flows/fields';
 import { entryStart, findEntry, nextNode, startsByWord } from '@/lib/flows/match';
-import { BACK_WORDS, forChannel, STOP_REPLY, STOP_WORDS } from '@/lib/flows/message';
+import { BACK_WORDS, forChannel, LIST_BUTTON, STOP_REPLY, STOP_WORDS } from '@/lib/flows/message';
 import { optionTitle, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
 import type { FlowEvent, FlowGraph, FlowInbound, FlowNode, FlowPerson } from '@/lib/flows/types';
 import { zernioFetch } from '@/lib/server/zernio';
+import { buildCtaUrlBody, buildListBody } from '@/lib/whatsapp/interactive';
 
 /**
  * Roda os fluxos no servidor. O banco prende uma pessoa por vez (flow_begin), o motor decide,
@@ -44,7 +45,12 @@ async function zernioPost(path: string, body: Record<string, unknown>): Promise<
 
 /** Corpo do envio, já do jeito que o canal aceita. */
 export function sendBody(person: Pick<FlowPerson, 'platform' | 'accountId'>, m: OutMessage): Record<string, unknown> {
-  const { text = '', buttons, quickReplies } = forChannel(person.platform, m);
+  const { text = '', buttons, quickReplies, as } = forChannel(person.platform, m);
+  if (as === 'list') {
+    const rows = quickReplies!.map((q) => ({ id: q.payload, title: q.title }));
+    return { accountId: person.accountId, ...buildListBody({ message: text, buttonLabel: LIST_BUTTON, sectionTitle: '', rows }) };
+  }
+  if (as === 'link') return { accountId: person.accountId, ...buildCtaUrlBody({ message: text, displayText: buttons![0].title, url: buttons![0].url! }) };
   return {
     accountId: person.accountId,
     ...(text ? { message: text } : {}),
@@ -213,6 +219,9 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
     const start = entryStart(entry);
     // Botão de um fluxo em que a pessoa já está leva as respostas junto.
     const same = tapped && session?.flow.id === entry.flow.id;
+    // O nome do botão vem do fluxo: o texto do toque muda de canal para canal.
+    const title = tapped && entry.flow.nodes.find((n) => n.id === entry.nodeId)?.data.options?.find((o) => `opt:${o.id}` === entry.handle)?.title;
+    if (title) base.mensagem = title;
     if (tapped && !start) return did;
     result = outcomeRow(
       await runAll(db, token, { flow: entry.flow, person, vars: same ? { ...session!.vars, ...base } : base, start, started: !tapped }, flows),

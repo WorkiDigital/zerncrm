@@ -1,5 +1,6 @@
 import { plain } from './fields';
 import { nextNode } from './match';
+import { WA_BUTTONS, WA_LIST } from './message';
 import { before, momentsOf } from './moment';
 import { waitsForOption } from './run';
 import { INVALID, TIMEOUT, TYPE_LABEL, type FlowEdge, type FlowNode, type FlowPlatform } from './types';
@@ -130,8 +131,8 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
         if (options.some((o) => !o.title.trim())) add('error', `“${nodeName(n)}” tem um botão sem nome.`, n);
         if (options.some((o) => o.title.length > 20)) add('error', `“${nodeName(n)}”: o nome do botão pode ter até 20 letras.`, n);
         if (options.some((o) => o.url !== undefined && !isUrl(o.url))) add('error', `“${nodeName(n)}” tem um botão com link inválido.`, n);
-        const max = d.optionStyle === 'quick' ? 13 : 3;
-        if (options.length > max) add('error', `“${nodeName(n)}”: são até ${max} ${d.optionStyle === 'quick' ? 'respostas rápidas' : 'botões'}.`, n);
+        const max = d.optionStyle !== 'quick' ? WA_BUTTONS : onlyWhatsapp ? WA_LIST : 13;
+        if (options.length > max) add('error', `“${nodeName(n)}”: são até ${max} ${d.optionStyle !== 'quick' ? 'botões' : onlyWhatsapp ? 'opções no WhatsApp' : 'respostas rápidas'}.`, n);
         const last = filled.at(-1);
         if (options.length && last && !last.text?.trim()) add('error', `“${nodeName(n)}”: a mensagem com botões precisa de um texto.`, n);
         if (options.length && d.optionStyle !== 'quick' && (last?.text ?? '').length > 640 && !onlyWhatsapp)

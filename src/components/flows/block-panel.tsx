@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Plus, Trash2, X } from 'lucide-react';
 import { areaClass, Field, fieldClass, OwnerField, StageFields, TagField, TRIGGERS } from '@/components/flows/fields';
+import { OptionsPreview } from '@/components/flows/message-preview';
 import { mainMoment, SendBy, TemplateForm } from '@/components/flows/send-by';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,10 +11,11 @@ import { useTeam } from '@/hooks/useCrm';
 import { accountLabel, type FlowContext } from '@/hooks/useFlows';
 import { BLOCK_HELP, blockTitle, newId } from '@/lib/flows/blocks';
 import { fieldSlug } from '@/lib/flows/fields';
+import { WA_BUTTONS, WA_LIST } from '@/lib/flows/message';
 import { momentsOf } from '@/lib/flows/moment';
 import { flowFields } from '@/lib/flows/simulate';
 import { parseWords } from '@/lib/flows/templates';
-import { TYPE_LABEL, type ConditionOp, type FieldType, type FlowEdge, type FlowNode, type FlowNodeData, type TimeUnit, type TriggerKind } from '@/lib/flows/types';
+import { TYPE_LABEL, type ConditionOp, type FieldType, type FlowEdge, type FlowNode, type FlowNodeData, type FlowOption, type TimeUnit, type TriggerKind } from '@/lib/flows/types';
 import { outputsOf, type FlowIssue } from '@/lib/flows/validate';
 import { cn } from '@/lib/utils';
 
@@ -139,11 +141,15 @@ function TriggerForm({ d, set, ctx }: { d: FlowNodeData; set: (p: FlowNodeData) 
   );
 }
 
-function MessageForm({ n, set, noMedia }: { n: FlowNode; set: (p: FlowNodeData) => void; noMedia: boolean }) {
+function MessageForm({ n, set, noMedia, whatsapp }: { n: FlowNode; set: (p: FlowNodeData) => void; noMedia: boolean; whatsapp: boolean }) {
   const d = n.data;
   const messages = d.messages?.length ? d.messages : [{ text: '' }];
   const options = d.options ?? [];
   const quick = d.optionStyle === 'quick';
+  const links = options.some((o) => o.url !== undefined);
+  // No WhatsApp a quantidade decide sozinha: até 3 são botões, de 4 a 10 é a lista de tocar.
+  const max = whatsapp ? (links ? WA_BUTTONS : WA_LIST) : quick ? 13 : WA_BUTTONS;
+  const setOptions = (next: FlowOption[]) => set({ options: next, ...(whatsapp ? { optionStyle: next.length > WA_BUTTONS ? 'quick' : 'buttons' } : {}) });
   return (
     <>
       {messages.map((m, i) => (
@@ -177,11 +183,11 @@ function MessageForm({ n, set, noMedia }: { n: FlowNode; set: (p: FlowNodeData) 
       {messages.length < 5 && <Add onClick={() => set({ messages: [...messages, { text: '' }] })}>Outra mensagem</Add>}
 
       <fieldset className="space-y-2 border-t border-[var(--chat-border)] pt-3">
-        <legend className="float-left mb-2 text-sm font-medium">Botões</legend>
+        <legend className="float-left mb-2 text-sm font-medium">{whatsapp ? 'Opções para a pessoa tocar' : 'Botões'}</legend>
         <div className="clear-both" />
         {options.map((o, i) => (
-          <Row key={o.id} label={`Tirar o botão ${o.title || i + 1}`} onRemove={() => set({ options: drop(options, i) })}>
-            <Field label="Nome do botão" className="pr-8">
+          <Row key={o.id} label={`Tirar o botão ${o.title || i + 1}`} onRemove={() => setOptions(drop(options, i))}>
+            <Field label={`Opção ${i + 1}`} className="pr-8">
               <Input className={inputClass} maxLength={20} value={o.title} onChange={(e) => set({ options: put(options, i, { title: e.target.value }) })} />
             </Field>
             {!quick && (
@@ -199,13 +205,14 @@ function MessageForm({ n, set, noMedia }: { n: FlowNode; set: (p: FlowNodeData) 
             )}
           </Row>
         ))}
-        {options.length < (quick ? 13 : 3) && <Add onClick={() => set({ options: [...options, { id: newId(), title: '' }] })}>Botão</Add>}
-        {options.length > 0 && options.every((o) => o.url === undefined) && (
+        {options.length < max && <Add onClick={() => setOptions([...options, { id: newId(), title: '' }])}>{whatsapp ? 'Opção' : 'Botão'}</Add>}
+        {!whatsapp && options.length > 0 && !links && (
           <label className={check}>
             <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={quick} onChange={(e) => set({ optionStyle: e.target.checked ? 'quick' : 'buttons' })} />
             Mostrar como respostas rápidas (até 13)
           </label>
         )}
+        <OptionsPreview d={d} platform={whatsapp ? 'whatsapp' : 'instagram'} />
       </fieldset>
       {n.type === 'question' && <Duration label="Quanto tempo esperar a resposta" optional data={d} onChange={set} />}
     </>
@@ -359,6 +366,8 @@ export function BlockPanel({ node: n, nodes, edges, ctx, flowId, issues, onChang
   const at = useMemo(() => momentsOf(nodes, edges).get(n.id), [nodes, edges, n.id]);
   const outs = outputsOf(n);
   const targets = nodes.filter((x) => x.id !== n.id && x.type !== 'trigger');
+  const starts = nodes.filter((x) => x.type === 'trigger');
+  const whatsapp = starts.length > 0 && starts.every((t) => ctx.accounts.find((a) => a._id === t.data.accountId)?.platform === 'whatsapp');
   return (
     <div className="space-y-3 p-4">
       <div className="flex items-start justify-between gap-2">
@@ -388,7 +397,7 @@ export function BlockPanel({ node: n, nodes, edges, ctx, flowId, issues, onChang
       {n.type === 'message' && d.via === 'template' ? (
         <TemplateForm d={d} set={set} fields={fields} />
       ) : (
-        (n.type === 'message' || n.type === 'question') && <MessageForm n={n} set={set} noMedia={mainMoment(at) === 'comment'} />
+        (n.type === 'message' || n.type === 'question') && <MessageForm n={n} set={set} noMedia={mainMoment(at) === 'comment'} whatsapp={whatsapp} />
       )}
       {n.type === 'commentReply' && <TextField label="Resposta pública" value={d.text ?? ''} onChange={(text) => set({ text })} />}
       {n.type === 'delay' && <Duration label="Tempo" data={d} onChange={set} />}

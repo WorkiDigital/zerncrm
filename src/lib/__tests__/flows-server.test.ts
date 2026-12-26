@@ -165,13 +165,58 @@ describe('caminhos que terminam em outro lugar', () => {
 });
 
 describe('corpo do envio', () => {
-  it('no WhatsApp, link vira texto e lista longa vira opções numeradas', () => {
-    const p = { platform: 'whatsapp' as const, accountId: 'WA' };
-    expect(sendBody(p, { text: 'Oi', buttons: [{ title: 'Site', url: 'https://x.com' }, { title: 'Sim', payload: 'a' }] })).toEqual({
-      accountId: 'WA', message: 'Oi\n\nSite: https://x.com', buttons: [{ type: 'postback', title: 'Sim', payload: 'a' }],
+  const p = { platform: 'whatsapp' as const, accountId: 'WA' };
+  const quick = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `Opção ${i + 1}`, payload: `zf:${F}:q:${i + 1}` }));
+  it('no WhatsApp, de 4 a 10 opções viram a lista de tocar, com o código de cada uma', () => {
+    expect(sendBody(p, { text: 'Escolha', quickReplies: quick(4) })).toEqual({
+      accountId: 'WA',
+      interactive: { type: 'list', body: { text: 'Escolha' }, action: { button: 'Ver opções', sections: [{ rows: quick(4).map((q) => ({ id: q.payload, title: q.title })) }] } },
     });
-    const quick = ['A', 'B', 'C', 'D'].map((title) => ({ title, payload: title }));
-    expect(sendBody(p, { text: 'Escolha', quickReplies: quick })).toEqual({ accountId: 'WA', message: 'Escolha\n\n1. A\n2. B\n3. C\n4. D' });
+    expect(sendBody(p, { text: 'Escolha', quickReplies: quick(3) })).toEqual({ accountId: 'WA', message: 'Escolha', quickReplies: quick(3) });
+    // Mais do que cabe na lista continua numerado.
+    expect(sendBody(p, { text: 'Escolha', quickReplies: quick(11) })).toMatchObject({ message: expect.stringContaining('11. Opção 11') });
+  });
+  it('no WhatsApp, link sozinho vira botão; junto de respostas vai no texto', () => {
+    const site = { title: 'Abrir o site', url: 'https://x.com' };
+    expect(sendBody(p, { text: 'Oi', buttons: [site] })).toEqual({
+      accountId: 'WA', interactive: { type: 'cta_url', body: { text: 'Oi' }, action: { name: 'cta_url', parameters: { display_text: 'Abrir o site', url: 'https://x.com' } } },
+    });
+    expect(sendBody(p, { text: 'Oi', buttons: [site, { title: 'Sim', payload: 'a' }] })).toEqual({
+      accountId: 'WA', message: 'Oi\n\nAbrir o site: https://x.com', buttons: [{ type: 'postback', title: 'Sim', payload: 'a' }],
+    });
+  });
+  it('no Instagram nada muda', () => {
+    const ig = { platform: 'instagram' as const, accountId: 'IG' };
+    expect(sendBody(ig, { text: 'Escolha', quickReplies: quick(4) })).toEqual({ accountId: 'IG', message: 'Escolha', quickReplies: quick(4) });
+    expect(sendBody(ig, { text: 'Oi', buttons: [{ title: 'Site', url: 'https://x.com' }] })).toEqual({ accountId: 'IG', message: 'Oi', buttons: [{ type: 'url', title: 'Site', url: 'https://x.com' }] });
+  });
+});
+
+describe('lista do WhatsApp respondida', () => {
+  const f = flow({
+    nodes: [
+      node('t', 'trigger'),
+      node('q', 'question', { messages: [{ text: 'Faturamento?' }], optionStyle: 'quick', options: ['Até R$ 20 mil', 'R$ 20 a 40 mil', 'R$ 40 a 150 mil', 'Acima de R$ 150 mil'].map((title, i) => ({ id: `o${i + 1}`, title })) }),
+      node('s', 'setField', { field: 'faturamento', fieldLabel: 'Faturamento' }),
+      node('vip', 'setField', { field: 'faturamento', fieldLabel: 'Faturamento' }),
+      node('m', 'message', { messages: [{ text: 'Anotado' }] }),
+      node('time', 'message', { messages: [{ text: 'O time fala com você' }] }),
+    ],
+    edges: [link('t', 'q'), link('q', 's'), link('q', 'vip', 'opt:o4'), link('s', 'm'), link('vip', 'time')],
+  });
+  const answer = async (over: object) => {
+    const d = db([ok({ flows: [f], session: { id: 'S1', nodeId: 'q', waiting: 'reply', vars: {}, flow: f } })]);
+    await handleInbound(d.client, 'tk', event(over));
+    return { said: sent().map((s) => s.message), fields: (d.committed()[0] as { fields: Record<string, string> }).fields };
+  };
+  it('o toque segue o caminho da opção e grava o nome dela, mesmo se o texto vier diferente', async () => {
+    expect(await answer({ text: 'Acima de R$ 150 mil\nDescrição', payload: `zf:${F}:q:o4` })).toEqual({ said: ['O time fala com você'], fields: { faturamento: 'Acima de R$ 150 mil' } });
+  });
+  it('quem digita o número ainda é entendido', async () => {
+    expect((await answer({ text: '4' })).fields).toEqual({ faturamento: 'Acima de R$ 150 mil' });
+  });
+  it('opção sem caminho próprio segue por “Outra resposta”', async () => {
+    expect(await answer({ text: 'R$ 20 a 40 mil', payload: `zf:${F}:q:o2` })).toEqual({ said: ['Anotado'], fields: { faturamento: 'R$ 20 a 40 mil' } });
   });
 });
 
