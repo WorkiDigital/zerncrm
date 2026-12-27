@@ -96,6 +96,7 @@ Revogar o acesso de alguém pode levar até 15 segundos para valer no middleware
 
 - **Chave da Zernio** só no servidor. As únicas variáveis públicas são o endereço e a chave pública do Supabase e a flag do discador.
 - **Webhook:** confere o formato e a assinatura `X-Zernio-Signature` (HMAC-SHA256 do corpo, comparação em tempo constante). Como não tem sessão, lê os aparelhos por funções do banco que exigem um segredo; no banco fica só o hash SHA-256 dele. Não usa a chave de serviço do Supabase.
+- **Fila dos fluxos:** quando a Zernio recusa por excesso (429, ou o limite por hora da Meta), o motor para naquele bloco com `FlowBusy` e a conversa espera em `flow_sessions` (`waiting = 'time'`, com `fila_em` e `fila_desde` em `vars`). O relógio de cada minuto (`drainDue`) atende em turmas de 25 por até 45 segundos e continua da mesma parte, sem repetir a que já saiu. Desiste depois de 12 horas.
 - **Fluxos:** o motor (`src/lib/flows`) não conhece banco nem rede e é o mesmo do botão Testar. No servidor, `flow_begin` prende uma pessoa por vez e `flow_commit` grava o resultado de uma vez; as duas exigem o `PUSH_WEBHOOK_TOKEN`. Antes de mandar um modelo, `flow_may_message` confere quem pediu para sair, a lista de bloqueio e os limites; sem conseguir conferir, não envia.
 - **Telefone digitado não é confirmado.** Só o número da própria conversa do WhatsApp junta a pessoa a um card que já existe ou tira alguém da lista de bloqueio.
 - **Editar e publicar fluxos** é só do administrador (regra do banco). Salvar e publicar conferem a revisão, então ninguém grava por cima da mudança de outra pessoa.
@@ -115,7 +116,7 @@ Limites conhecidos:
 
 ## Testes e CI
 
-- `npm test` roda o vitest (968 testes em 66 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
+- `npm test` roda o vitest (978 testes em 67 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
 - **Testes de permissão:**
   - `server-access.test.ts`: as guardas (login, aprovação, enviar, canal, só os próprios leads).
   - `middleware.test.ts`: o que fica aberto, o que responde 401 e 403, e a aprovação guardada por 15 s.

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { plain } from '@/lib/flows/fields';
 import { entryStart, findEntry, nextNode, startsByWord } from '@/lib/flows/match';
 import { BACK_WORDS, forChannel, LIST_BUTTON, MEDIA_BURST_MS, MEDIA_REPLY, STOP_REPLY, STOP_WORDS } from '@/lib/flows/message';
-import { needsText, optionTitle, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
+import { FlowBusy, isQueued, needsText, optionTitle, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
 import { durationMs, type FlowEvent, type FlowGraph, type FlowInbound, type FlowNode, type FlowPerson } from '@/lib/flows/types';
 import { zernioFetch } from '@/lib/server/zernio';
 import { buildCtaUrlBody, buildListBody } from '@/lib/whatsapp/interactive';
@@ -32,8 +32,46 @@ const FOLLOW_TIMEOUT_MS = 8_000;
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** Excesso no canal que a Zernio repassa com outro código: o limite por hora da Meta, por exemplo. */
+const TOO_MANY = /rate.?limit|too many|\b613\b/i;
+
+/** Quanto a Zernio pede para esperar. Sem dizer, 5 segundos. */
+function retryAfter(res: Response): number {
+  const seconds = Number(res.headers.get('retry-after'));
+  if (seconds > 0) return seconds * 1000;
+  const reset = Number(res.headers.get('x-ratelimit-reset')) * 1000 - Date.now();
+  return reset > 0 && reset < 3_600_000 ? reset : 5_000;
+}
+
+/** Até quando este servidor não chama a Zernio: ela acabou de dizer que está cheia, e insistir só atrapalha. */
+let fullUntil = 0;
+const FULL_MAX_MS = 5_000;
+
+/** Chamada à Zernio que respeita a fila. O limite dela é um só para todas as conversas. */
+async function callZernio(...args: Parameters<typeof zernioFetch>): Promise<Response> {
+  const left = fullUntil - Date.now();
+  if (left > 0) throw new FlowBusy(left);
+  const res = await zernioFetch(...args);
+  if (res.status !== 429) return res;
+  const ms = retryAfter(res);
+  fullUntil = Date.now() + Math.min(ms, FULL_MAX_MS);
+  throw new FlowBusy(ms);
+}
+
+/** Fora de um fluxo não há fila: insiste um pouco antes de desistir. */
+async function insist(send: () => Promise<void>): Promise<void> {
+  for (let i = 0; ; i++) {
+    try {
+      return await send();
+    } catch (err) {
+      if (!(err instanceof FlowBusy) || i >= 3) throw err;
+      await wait(Math.min(err.waitMs, 8_000));
+    }
+  }
+}
+
 async function zernioPost(path: string, body: Record<string, unknown>): Promise<void> {
-  const res = await zernioFetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await callZernio(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (res.ok) return;
   const text = await res.text().catch(() => '');
   let detail = '';
@@ -43,6 +81,7 @@ async function zernioPost(path: string, body: Record<string, unknown>): Promise<
   } catch {
     // Corpo que não é JSON não ajuda ninguém na tela.
   }
+  if (TOO_MANY.test(detail)) throw new FlowBusy(60_000);
   throw new Error(`A Zernio recusou (${res.status})${detail ? `: ${detail.slice(0, 200)}` : ''}`);
 }
 
@@ -72,7 +111,7 @@ const NOT_SENT: Record<string, string> = {
   blocked: 'O telefone está na lista de bloqueio.',
   limit_person: 'Esta pessoa já chegou ao limite de modelos: 3 em 24 horas, para até 2 telefones diferentes em 30 dias.',
   limit_phone: 'Este telefone já recebeu 3 modelos em 24 horas.',
-  limit_day: 'Os fluxos chegaram ao limite de 500 modelos em 24 horas.',
+  limit_day: 'Os fluxos chegaram ao limite de 1.500 modelos em 24 horas.',
 };
 
 function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: () => FlowGraph): FlowDeps {
@@ -91,11 +130,12 @@ function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: ()
       if (person.platform !== 'instagram') return null;
       // refresh: quem acabou de seguir já aparece. Se a consulta falhar, o fluxo continua como se a pessoa seguisse.
       try {
-        const res = await zernioFetch(`/v1/accounts/${encodeURIComponent(person.accountId)}/follow-status/${encodeURIComponent(person.conversationId)}?refresh=true`, undefined, FOLLOW_TIMEOUT_MS);
+        const res = await callZernio(`/v1/accounts/${encodeURIComponent(person.accountId)}/follow-status/${encodeURIComponent(person.conversationId)}?refresh=true`, undefined, FOLLOW_TIMEOUT_MS);
         if (!res.ok) throw new Error(`A Zernio respondeu ${res.status}`);
         const { isFollower } = (await res.json()) as { isFollower?: unknown };
         return typeof isFollower === 'boolean' ? isFollower : null;
       } catch (err) {
+        if (err instanceof FlowBusy) throw err;
         console.error('flows: segue a conta?', err);
         return null;
       }
@@ -112,6 +152,13 @@ function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: ()
         templateName: template.name,
         templateLanguage: template.language,
         templateParams: params,
+      }).catch(async (err: unknown) => {
+        // Não saiu e vai para a fila: devolve a vaga, senão cada tentativa contaria como um envio.
+        if (err instanceof FlowBusy) {
+          const undo = await db.rpc('flow_template_undo', { p_token: token, p_person: person.id, p_phone: `+${to}` });
+          if (undo.error) console.error('flows: vaga do modelo não devolvida', undo.error.message);
+        }
+        throw err;
       });
     },
     async makeLead({ name, phone, answers, node }) {
@@ -210,8 +257,7 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
       result = { optedOut: true, session: { status: 'done' } };
       did = 'opted_out';
       if (!person.optedOut) {
-        await depsFor(db, token, person, () => flows[0])
-          .send({ text: STOP_REPLY })
+        await insist(() => depsFor(db, token, person, () => flows[0]).send({ text: STOP_REPLY }))
           .catch((err) => console.error('flows: confirmação de saída', err));
       }
       return did;
@@ -241,8 +287,7 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
         result = { handoff: true, events: [{ ...at, kind: 'handoff', detail: 'Respondeu duas vezes com áudio ou foto.' }], session: { ...row, status: 'done' } };
         return (did = 'handoff');
       }
-      const failure = await depsFor(db, token, person, () => session.flow)
-        .send({ text: MEDIA_REPLY })
+      const failure = await insist(() => depsFor(db, token, person, () => session.flow).send({ text: MEDIA_REPLY }))
         .then(() => null, (err: unknown) => (err instanceof Error ? err.message : String(err)));
       const node = session.flow.nodes.find((n) => n.id === session.nodeId);
       const ms = durationMs(node?.data.amount, node?.data.unit);
@@ -261,8 +306,9 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
       if (back) {
         const vars: Record<string, string> = { ...session.vars, ...base, mensagem: optionTitle(session.flow, session.nodeId, event.text) ?? event.text };
         delete vars[MEDIA_AT];
-        result = outcomeRow(await runAll(db, token, { flow: session.flow, person, vars, start: back.start, started: false }, flows), session.id);
-        return (did = 'resumed');
+        const o = await runAll(db, token, { flow: session.flow, person, vars, start: back.start, started: false }, flows);
+        result = outcomeRow(o, session.id);
+        return (did = isQueued(o.last!) ? 'queued' : 'resumed');
       }
       // Parada em um botão ou em uma espera, a pessoa escreveu a palavra de um fluxo: começa esse fluxo.
       if (!entry || !startsByWord(entry)) return (did = 'still_waiting');
@@ -275,22 +321,47 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
     const title = tapped && entry.flow.nodes.find((n) => n.id === entry.nodeId)?.data.options?.find((o) => `opt:${o.id}` === entry.handle)?.title;
     if (title) base.mensagem = title;
     if (tapped && !start) return did;
-    result = outcomeRow(
-      await runAll(db, token, { flow: entry.flow, person, vars: same ? { ...session!.vars, ...base } : base, start, started: !tapped }, flows),
-      same ? session!.id : null,
-    );
-    return (did = tapped ? 'tapped' : 'started');
+    const o = await runAll(db, token, { flow: entry.flow, person, vars: same ? { ...session!.vars, ...base } : base, start, started: !tapped }, flows);
+    result = outcomeRow(o, same ? session!.id : null);
+    return (did = isQueued(o.last!) ? 'queued' : tapped ? 'tapped' : 'started');
   } finally {
     // Sempre solta a pessoa, mesmo se algo falhou no caminho.
     await commit(db, token, person, result);
   }
 }
 
-/** Relógio: quem estava esperando a hora chegar ou deixou o prazo passar. */
-export async function runDue(db: SupabaseClient, token: string, limit = 20): Promise<number> {
+/** Quantas pessoas o relógio atende ao mesmo tempo, e quanto ele descansa quando a Zernio fica sem espaço. */
+const DUE_BATCH = 25;
+const DUE_REST_MS = 3_000;
+
+/**
+ * Relógio de cada minuto: atende em turmas até acabar ou até o tempo dele. Lembrete marcado para todo mundo
+ * na mesma hora e mensagem que ficou na fila saem por aqui, na velocidade que a Zernio aceitar.
+ */
+export async function drainDue(db: SupabaseClient, token: string, forMs: number): Promise<number> {
+  const until = Date.now() + forMs;
+  let ran = 0;
+  /** Quando volta quem foi para a fila nesta rodada. */
+  let back = 0;
+  while (Date.now() < until) {
+    const { found, queuedUntil } = await runDue(db, token, DUE_BATCH);
+    ran += found;
+    if (queuedUntil) back = queuedUntil;
+    if (queuedUntil) await wait(DUE_REST_MS);
+    else if (!found) {
+      if (back <= Date.now() || back >= until) break;
+      await wait(back - Date.now());
+    }
+  }
+  return ran;
+}
+
+/** Quem estava esperando a hora chegar ou deixou o prazo passar. */
+export async function runDue(db: SupabaseClient, token: string, limit = 5): Promise<{ found: number; queuedUntil: number }> {
   const { data, error } = await db.rpc('flow_due', { p_token: token, p_limit: limit });
   if (error) throw new Error(`flow_due: ${error.message}`);
   const list = (data ?? []) as { person: FlowPerson; session: SessionRow; flows?: FlowGraph[] }[];
+  let queuedUntil = 0;
   await Promise.all(
     list.map(async ({ person, session, flows }) => {
       let result: Record<string, unknown> = { session: { id: session.id, status: 'done' } };
@@ -301,6 +372,7 @@ export async function runDue(db: SupabaseClient, token: string, limit = 20): Pro
         const o = await runAll(db, token, { flow: session.flow, person, vars: session.vars, start: back.start, started: false }, flows ?? []);
         if (back.timedOut) o.events.unshift({ flowId: session.flow.id, nodeId: session.nodeId, kind: 'timeout' });
         result = outcomeRow(o, session.id);
+        if (o.last && isQueued(o.last)) queuedUntil = Math.max(queuedUntil, Date.parse(o.last.wait?.wakeAt ?? ''));
       } catch (err) {
         console.error('flows: relógio', err instanceof Error ? err.message : err);
       } finally {
@@ -308,7 +380,7 @@ export async function runDue(db: SupabaseClient, token: string, limit = 20): Pro
       }
     }),
   );
-  return list.length;
+  return { found: list.length, queuedUntil };
 }
 
 /** Alguém da equipe respondeu: o robô para nesta conversa por 24 horas. Falha aqui não atrapalha o envio. */

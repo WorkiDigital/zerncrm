@@ -10,7 +10,7 @@ import { leadFromWebhook } from '@/lib/webhook-lead';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 // Os fluxos rodam depois da resposta: a Zernio desiste de esperar em 5 segundos.
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /**
  * Receptor dos avisos da Zernio. Sem sessão de usuário: a prova de que veio da Zernio é a assinatura
@@ -46,8 +46,9 @@ export async function POST(req: Request) {
     if (!inbound) return;
     after(async () => {
       try {
-        await handleInbound(db, token, inbound);
-        await runDue(db, token, 5);
+        const did = await handleInbound(db, token, inbound);
+        // Com a Zernio cheia, quem espera sai pelo relógio: tentar daqui só gastaria o limite.
+        if (did !== 'queued') await runDue(db, token);
       } catch (err) {
         console.error('webhook: fluxo', err instanceof Error ? err.message : err);
       }

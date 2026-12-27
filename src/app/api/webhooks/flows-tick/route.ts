@@ -1,10 +1,12 @@
-import { runDue } from '@/lib/server/flows';
+import { drainDue } from '@/lib/server/flows';
 import { sessionlessDb } from '@/lib/server/server-leads';
 import { zernioFetch } from '@/lib/server/zernio';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 120;
+/** O relógio chama a cada minuto: a rodada acaba antes da próxima. */
+const DRAIN_MS = 45_000;
 
 type Db = NonNullable<ReturnType<typeof sessionlessDb>>;
 
@@ -49,7 +51,7 @@ export async function POST(req: Request) {
     }
     const body = (await req.json().catch(() => null)) as { medir?: unknown } | null;
     if (body?.medir === true) return Response.json(await measure(db));
-    return Response.json({ ok: true, ran: await runDue(db, token) });
+    return Response.json({ ok: true, ran: await drainDue(db, token, DRAIN_MS) });
   } catch (err) {
     console.error('flows-tick', err instanceof Error ? err.message : err);
     return Response.json({ error: 'Não foi possível rodar os fluxos.' }, { status: 500 });

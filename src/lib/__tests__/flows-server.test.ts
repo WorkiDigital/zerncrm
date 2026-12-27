@@ -191,7 +191,7 @@ describe('relógio', () => {
     const f = flow({ nodes: [node('w', 'delay', { amount: 1, unit: 'hours' }), node('m', 'message', { messages: [{ text: 'Voltei' }] })], edges: [link('w', 'm')] });
     const session = { id: 'S1', nodeId: 'w', waiting: 'time', vars: {}, flow: f };
     const d = db([], [{ person: person(), session }, { person: person({ id: 'P2', paused: true }), session: { ...session, id: 'S2' } }]);
-    expect(await runDue(d.client, 'tk')).toBe(2);
+    expect((await runDue(d.client, 'tk')).found).toBe(2);
     expect(sent().map((s) => s.message)).toEqual(['Voltei']);
     expect(d.committed()).toHaveLength(2);
   });

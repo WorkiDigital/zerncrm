@@ -106,6 +106,7 @@ Quem só preencheu o formulário do anúncio, sem conversar, vira um card em "No
 - **Publicar** confere o fluxo antes: erro impede, aviso só alerta. Quem está no meio termina na versão em que começou.
 - **Atendente e robô:** quando alguém da equipe responde pelo CRM, os fluxos param naquela conversa por 24 horas. O botão **Devolver ao robô**, na conversa, desfaz.
 - **Mensagem sem conteúdo** do Instagram é ignorada, e compartilhar um post ou marcar a conta em um story no meio de uma pergunta não conta como resposta: o fluxo continua esperando.
+- **Fila de envio:** se a Zernio recusar por excesso de mensagens, o robô espera a vez e manda depois, na ordem do fluxo e sem repetir.
 - **Em quais posts:** o começo por comentário vale para todos os posts ou só para os marcados (lista com foto, inclusive os antigos). O anúncio feito a partir de um post marcado também conta. Fluxo com o post marcado ganha do que vale para todos.
 - **Responder comentário:** até 3 textos; o robô sorteia um para cada pessoa.
 - **Condição "Segue a conta" (Instagram):** separa quem segue de quem não segue, com consulta na hora. O Instagram só informa isso de quem já respondeu no Direct, então a condição vem depois de uma mensagem com botão. Sem saber, ou se a consulta falhar, a pessoa vale como quem segue. No Testar, uma caixa diz se a pessoa segue.
@@ -129,7 +130,7 @@ Quem monta o fluxo escolhe só **Mensagem no privado**; o CRM se adapta ao momen
 
 **Modelo do WhatsApp** é a outra forma de enviar: um modelo aprovado pela Meta, que sai a qualquer hora para o telefone que o fluxo guardou. Cada variável vem do nome, de uma resposta guardada ou de um texto fixo. Antes de enviar, o servidor confere quem pediu para sair e a lista de bloqueio.
 
-- **Limites:** 3 modelos em 24 horas por pessoa e por telefone; até 2 telefones diferentes por pessoa em 30 dias; 500 modelos em 24 horas no total. O que passa do limite não sai e aparece como falha nos resultados.
+- **Limites:** 3 modelos em 24 horas por pessoa e por telefone; até 2 telefones diferentes por pessoa em 30 dias; 1.500 modelos em 24 horas no total. O que passa do limite não sai e aparece como falha nos resultados.
 - **O que a pessoa escreve:** do nome vai só o primeiro; nome com link, telefone ou sem letras vira "cliente". Resposta escrita com link ou com mais de 60 letras não sai em modelo.
 
 ### Opções para a pessoa tocar

@@ -269,7 +269,7 @@ describe('rota nova não nasce sem proteção', () => {
     // Relógio dos fluxos: o segredo é conferido antes de rodar qualquer coisa.
     const tick = files.find((f) => f.rel === 'webhooks/flows-tick/route.ts')!;
     expect(tick.text.indexOf('if (!(await tickAllowed(')).toBeGreaterThan(0);
-    expect(tick.text.indexOf('if (!(await tickAllowed(')).toBeLessThan(tick.text.indexOf('await runDue('));
+    expect(tick.text.indexOf('if (!(await tickAllowed(')).toBeLessThan(tick.text.indexOf('await drainDue('));
     const publicRoutes = files.filter((f) => f.rel.startsWith('webhooks/'));
     expect(publicRoutes.map((f) => f.rel).sort()).toEqual(['webhooks/call-media/route.ts', 'webhooks/flows-tick/route.ts', 'webhooks/zernio/route.ts']);
   });

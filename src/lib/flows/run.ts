@@ -64,6 +64,23 @@ export interface FlowRunResult {
   events: FlowEvent[];
 }
 
+/** O canal está sem espaço para mais envios agora: a mensagem não saiu, mas pode sair daqui a pouco. */
+export class FlowBusy extends Error {
+  constructor(readonly waitMs: number) {
+    super('O canal está recebendo mensagens demais agora.');
+  }
+}
+
+/** Guardado na conversa enquanto uma mensagem espera a vez: bloco e parte em que ficou, e desde quando espera. */
+const QUEUED_AT = 'fila_em';
+const QUEUED_SINCE = 'fila_desde';
+/** Depois disso a mensagem já não faz sentido para a pessoa. */
+const QUEUE_LIMIT_MS = 12 * 3_600_000;
+const QUEUE_WAIT_MS = { min: 1000, max: 5 * 60_000 };
+
+/** A rodada parou porque o canal estava cheio, e a mensagem sai depois. */
+export const isQueued = (r: Pick<FlowRunResult, 'wait' | 'vars'>): boolean => r.wait?.waiting === 'time' && r.vars[QUEUED_AT] !== undefined;
+
 const MAX_STEPS = 60;
 const WINDOW_MS = 24 * 3_600_000;
 /** Espera curta roda na hora; a longa vai para o relógio, que confere de minuto em minuto. */
@@ -190,6 +207,12 @@ export async function runFlow(input: {
   const comment = () =>
     out.vars.comentario_id && out.vars.post_id ? { commentId: out.vars.comentario_id, postId: out.vars.post_id } : null;
 
+  /** O que o canal recusou por excesso sobe para a fila; o resto é falha deste bloco e o fluxo segue. */
+  const failed = (node: FlowNode, err: unknown) => {
+    if (err instanceof FlowBusy) throw err;
+    log('failed', node.id, err instanceof Error ? err.message : String(err));
+  };
+
   async function deliver(node: FlowNode, message: OutMessage) {
     const c = comment();
     // Quem só comentou ainda não abriu conversa: vale uma resposta por comentário.
@@ -204,7 +227,9 @@ export async function runFlow(input: {
       } else await deps.send(message);
       log('sent', node.id);
     } catch (err) {
-      log('failed', node.id, err instanceof Error ? err.message : String(err));
+      // Não saiu: a única resposta por comentário continua valendo.
+      if (byComment && err instanceof FlowBusy) delete out.vars.direct_enviado;
+      failed(node, err);
     }
   }
 
@@ -228,11 +253,26 @@ export async function runFlow(input: {
       await deps.sendTemplate({ template: t, phone, params });
       log('sent', node.id);
     } catch (err) {
-      log('failed', node.id, err instanceof Error ? err.message : String(err));
+      failed(node, err);
     }
   }
 
   let node = input.start;
+  /** Parte do bloco que está saindo. Só o bloco que estava na fila começa do meio. */
+  let part = 0;
+  let queued = false;
+  const leaveQueue = () => {
+    part = 0;
+    queued = false;
+    delete out.vars[QUEUED_AT];
+    delete out.vars[QUEUED_SINCE];
+  };
+  // Só vale para o bloco que estava na fila: quem tocou em outro botão enquanto esperava começa limpo.
+  const at = out.vars[QUEUED_AT]?.split(':');
+  if (at && at[0] === node?.id) {
+    part = Number(at[1]) || 0;
+    queued = true;
+  } else leaveQueue();
   for (let step = 0; node; step++) {
     if (step >= MAX_STEPS) {
       log('failed', node.id, 'O fluxo deu voltas demais sem esperar a pessoa.');
@@ -240,116 +280,131 @@ export async function runFlow(input: {
     }
     const n: FlowNode = node;
     const d = n.data;
-    log('node', n.id);
+    if (!queued) log('node', n.id);
     let handle: string | undefined;
 
-    switch (n.type) {
-      case 'message':
-      case 'question': {
-        if (n.type === 'message' && d.via === 'template') {
-          await deliverTemplate(n);
+    try {
+      switch (n.type) {
+        case 'message':
+        case 'question': {
+          if (n.type === 'message' && d.via === 'template') {
+            await deliverTemplate(n);
+            break;
+          }
+          const options = (d.options ?? []).filter((o) => o.title.trim());
+          const messages = (d.messages ?? []).filter((m) => m.text?.trim() || m.mediaUrl);
+          const queue: OutMessage[] = [];
+          for (const [i, m] of messages.entries()) {
+            const msg: OutMessage = { ...m, text: m.text ?? '' };
+            if (i === messages.length - 1 && options.length) {
+              const quick = d.optionStyle === 'quick' && options.every((o) => !o.url);
+              if (quick) msg.quickReplies = options.map((o) => ({ title: o.title, payload: optionPayload(flow.id, n.id, o.id) }));
+              else msg.buttons = options.map((o) => (o.url ? { title: o.title, url: o.url } : { title: o.title, payload: optionPayload(flow.id, n.id, o.id) }));
+            }
+            queue.push(...parts(person.platform, msg));
+          }
+          for (let i = part; i < queue.length; i++) {
+            if (i > part) await deps.sleep(700);
+            part = i;
+            await deliver(n, queue[i]);
+          }
+          if (n.type === 'question' || waitsForOption(flow, n.id)) {
+            leaveQueue();
+            const ms = n.type === 'question' ? durationMs(d.amount, d.unit) : 0;
+            out.wait = { nodeId: n.id, waiting: 'reply', wakeAt: ms ? new Date(deps.now() + ms).toISOString() : null };
+            return out;
+          }
           break;
         }
-        const options = (d.options ?? []).filter((o) => o.title.trim());
-        const messages = (d.messages ?? []).filter((m) => m.text?.trim() || m.mediaUrl);
-        const queue: OutMessage[] = [];
-        for (const [i, m] of messages.entries()) {
-          const msg: OutMessage = { ...m, text: m.text ?? '' };
-          if (i === messages.length - 1 && options.length) {
-            const quick = d.optionStyle === 'quick' && options.every((o) => !o.url);
-            if (quick) msg.quickReplies = options.map((o) => ({ title: o.title, payload: optionPayload(flow.id, n.id, o.id) }));
-            else msg.buttons = options.map((o) => (o.url ? { title: o.title, url: o.url } : { title: o.title, payload: optionPayload(flow.id, n.id, o.id) }));
+        case 'commentReply': {
+          const c = comment();
+          const texts = replyTexts(d);
+          const text = texts[Math.min(texts.length - 1, Math.floor(deps.random() * texts.length))];
+          if (c && text) {
+            try {
+              await deps.commentReply(c, text);
+            } catch (err) {
+              failed(n, err);
+            }
           }
-          queue.push(...parts(person.platform, msg));
+          break;
         }
-        for (const [i, msg] of queue.entries()) {
-          if (i) await deps.sleep(700);
-          await deliver(n, msg);
+        case 'delay': {
+          const ms = durationMs(d.amount, d.unit);
+          if (ms > INLINE_MS) {
+            out.wait = { nodeId: n.id, waiting: 'time', wakeAt: new Date(deps.now() + ms).toISOString() };
+            return out;
+          }
+          if (ms) await deps.sleep(ms);
+          break;
         }
-        if (n.type === 'question' || waitsForOption(flow, n.id)) {
-          const ms = n.type === 'question' ? durationMs(d.amount, d.unit) : 0;
-          out.wait = { nodeId: n.id, waiting: 'reply', wakeAt: ms ? new Date(deps.now() + ms).toISOString() : null };
-          return out;
+        case 'condition': {
+          const list = d.conditions ?? [];
+          const follows = list.some((c) => c.field === 'follows') ? await deps.follows() : null;
+          const test = (c: FlowCondition) => holds(c, all(), person, out.tagIds, follows);
+          handle = (d.logic === 'or' ? list.some(test) : list.every(test)) ? 'true' : 'false';
+          break;
         }
-        break;
-      }
-      case 'commentReply': {
-        const c = comment();
-        const texts = replyTexts(d);
-        const text = texts[Math.min(texts.length - 1, Math.floor(deps.random() * texts.length))];
-        if (c && text) {
+        case 'split': {
+          const paths = (d.paths ?? []).filter((p) => p.weight > 0);
+          let left = deps.random() * paths.reduce((s, p) => s + p.weight, 0);
+          const pick = paths.find((p) => (left -= p.weight) < 0) ?? paths[paths.length - 1];
+          handle = pick ? `path:${pick.id}` : 'none';
+          break;
+        }
+        case 'setField': {
+          const value = parseField(d.fieldType, out.vars.mensagem ?? '');
+          if (value === null) {
+            log('invalid', n.id);
+            handle = INVALID;
+          } else if (d.field) out.fields[d.field] = value;
+          break;
+        }
+        case 'tag':
+          if (!d.tagId) break;
+          out.tagIds = out.tagIds.filter((t) => t !== d.tagId);
+          if (d.remove) out.removedTagIds.push(d.tagId);
+          else out.tagIds.push(d.tagId);
+          break;
+        case 'lead':
           try {
-            await deps.commentReply(c, text);
+            const result = await deps.makeLead({
+              name: (d.nameField ? out.fields[d.nameField] : '') || '',
+              phone: (d.phoneField ? out.fields[d.phoneField] : '') || '',
+              answers: answersOf(flow, out.fields, d),
+              node: d,
+            });
+            log('lead', n.id, result);
           } catch (err) {
             log('failed', n.id, err instanceof Error ? err.message : String(err));
           }
-        }
-        break;
-      }
-      case 'delay': {
-        const ms = durationMs(d.amount, d.unit);
-        if (ms > INLINE_MS) {
-          out.wait = { nodeId: n.id, waiting: 'time', wakeAt: new Date(deps.now() + ms).toISOString() };
+          break;
+        case 'goTo':
+          out.goTo = d.flowId ?? null;
           return out;
-        }
-        if (ms) await deps.sleep(ms);
-        break;
+        case 'handoff':
+          out.handoff = true;
+          log('handoff', n.id);
+          return out;
+        case 'optOut':
+          out.optedOut = true;
+          log('opted_out', n.id);
+          break;
+        case 'trigger':
+          break;
       }
-      case 'condition': {
-        const list = d.conditions ?? [];
-        const follows = list.some((c) => c.field === 'follows') ? await deps.follows() : null;
-        const test = (c: FlowCondition) => holds(c, all(), person, out.tagIds, follows);
-        handle = (d.logic === 'or' ? list.some(test) : list.every(test)) ? 'true' : 'false';
-        break;
-      }
-      case 'split': {
-        const paths = (d.paths ?? []).filter((p) => p.weight > 0);
-        let left = deps.random() * paths.reduce((s, p) => s + p.weight, 0);
-        const pick = paths.find((p) => (left -= p.weight) < 0) ?? paths[paths.length - 1];
-        handle = pick ? `path:${pick.id}` : 'none';
-        break;
-      }
-      case 'setField': {
-        const value = parseField(d.fieldType, out.vars.mensagem ?? '');
-        if (value === null) {
-          log('invalid', n.id);
-          handle = INVALID;
-        } else if (d.field) out.fields[d.field] = value;
-        break;
-      }
-      case 'tag':
-        if (!d.tagId) break;
-        out.tagIds = out.tagIds.filter((t) => t !== d.tagId);
-        if (d.remove) out.removedTagIds.push(d.tagId);
-        else out.tagIds.push(d.tagId);
-        break;
-      case 'lead':
-        try {
-          const result = await deps.makeLead({
-            name: (d.nameField ? out.fields[d.nameField] : '') || '',
-            phone: (d.phoneField ? out.fields[d.phoneField] : '') || '',
-            answers: answersOf(flow, out.fields, d),
-            node: d,
-          });
-          log('lead', n.id, result);
-        } catch (err) {
-          log('failed', n.id, err instanceof Error ? err.message : String(err));
-        }
-        break;
-      case 'goTo':
-        out.goTo = d.flowId ?? null;
+    } catch (err) {
+      if (!(err instanceof FlowBusy)) throw err;
+      const since = out.vars[QUEUED_SINCE] ?? new Date(deps.now()).toISOString();
+      if (deps.now() - Date.parse(since) < QUEUE_LIMIT_MS) {
+        const ms = Math.min(QUEUE_WAIT_MS.max, Math.max(QUEUE_WAIT_MS.min, err.waitMs));
+        Object.assign(out.vars, { [QUEUED_AT]: `${n.id}:${part}`, [QUEUED_SINCE]: since });
+        out.wait = { nodeId: n.id, waiting: 'time', wakeAt: new Date(deps.now() + ms).toISOString() };
         return out;
-      case 'handoff':
-        out.handoff = true;
-        log('handoff', n.id);
-        return out;
-      case 'optOut':
-        out.optedOut = true;
-        log('opted_out', n.id);
-        break;
-      case 'trigger':
-        break;
+      }
+      log('failed', n.id, 'A mensagem ficou 12 horas na fila e não saiu.');
     }
+    leaveQueue();
     node = nextNode(flow, n.id, handle);
   }
   log('finished');
@@ -366,12 +421,14 @@ export const optionTitle = (flow: Pick<FlowGraph, 'nodes'>, nodeId: string, text
 /** Por onde continua quem estava esperando. `null`: a resposta não serve e a pessoa segue esperando. */
 export function resumeFrom(
   flow: FlowGraph,
-  wait: { nodeId: string; waiting: 'reply' | 'time' },
+  wait: { nodeId: string; waiting: 'reply' | 'time'; vars?: Record<string, string> },
   reply: { text: string } | null,
 ): { start: FlowNode | null; timedOut: boolean } | null {
   const node = flow.nodes.find((n) => n.id === wait.nodeId);
   if (!node) return { start: null, timedOut: false };
   if (!reply) {
+    // A mensagem deste bloco estava na fila: ele continua de onde parou.
+    if (wait.vars?.[QUEUED_AT]?.startsWith(`${node.id}:`)) return { start: node, timedOut: false };
     return wait.waiting === 'time'
       ? { start: nextNode(flow, node.id), timedOut: false }
       : { start: nextNode(flow, node.id, TIMEOUT), timedOut: true };

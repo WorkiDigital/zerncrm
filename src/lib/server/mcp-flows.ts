@@ -143,7 +143,7 @@ export async function opcoesParaFluxos(ctx: McpContext) {
       'Quem só comentou no Instagram recebe uma única mensagem até responder: use um botão ou uma pergunta nela.',
       'Comentário vale em todos os posts ou só nos marcados em posts; o anúncio feito a partir do post marcado também conta. Um fluxo com o post marcado ganha do que vale para todos.',
       'Depois de 24 horas sem resposta, só sai message com via template, que precisa do telefone da pessoa.',
-      'Modelo: até 3 em 24 horas por pessoa e por telefone, 2 telefones por pessoa em 30 dias e 500 por dia no total. Do nome vai só o primeiro.',
+      'Modelo: até 3 em 24 horas por pessoa e por telefone, 2 telefones por pessoa em 30 dias e 1.500 por dia no total. Do nome vai só o primeiro.',
       'Telefone digitado que já é de outro card não altera esse card: quem digitou ganha o próprio, com aviso nas respostas.',
       'WhatsApp: até 3 opções viram botões; de 4 a 10, uma lista; um link sozinho vira botão; link junto de opções vai escrito no texto.',
       'Instagram: até 3 botões ou até 13 respostas rápidas. Botão de link pode ir junto dos outros.',
