@@ -43,6 +43,25 @@ export interface FlowCondition {
   value: string;
 }
 
+/** Publicação marcada no começo do fluxo. A legenda e o link servem só para reconhecer. */
+export interface FlowPost {
+  id: string;
+  caption?: string;
+  url?: string;
+}
+
+/** Publicação na lista para marcar. */
+export interface InstagramPost {
+  id: string;
+  caption: string;
+  url: string;
+  image: string;
+  at: string;
+}
+
+/** Quantas respostas públicas diferentes o bloco Responder comentário aceita. */
+export const MAX_REPLIES = 3;
+
 /** De onde sai o valor de cada variável do modelo do WhatsApp. */
 export interface TemplateParam {
   from: 'name' | 'field' | 'text';
@@ -66,6 +85,8 @@ export interface FlowNodeData {
   trigger?: TriggerKind;
   accountId?: string;
   keywords?: { value: string; match: MatchType }[];
+  /** Só no começo por comentário. Sem nada: qualquer publicação. */
+  posts?: FlowPost[];
   // message, question
   /** Sem nada: mensagem no privado, que se adapta à janela de 24 horas. */
   via?: 'template';
@@ -75,6 +96,8 @@ export interface FlowNodeData {
   optionStyle?: 'buttons' | 'quick';
   // commentReply
   text?: string;
+  /** Outras formas de dizer o mesmo: uma é sorteada para cada pessoa. */
+  moreTexts?: string[];
   // question (prazo para responder), delay
   amount?: number;
   unit?: TimeUnit;
@@ -159,6 +182,8 @@ export interface FlowInbound {
   at: string;
   commentId?: string;
   postId?: string;
+  /** Todos os códigos da publicação comentada, inclusive o do post original quando o comentário é no anúncio dele. */
+  postIds?: string[];
 }
 
 export interface FlowEvent {
@@ -178,6 +203,9 @@ export interface FlowEvent {
     | 'finished';
   detail?: string;
 }
+
+/** As respostas públicas preenchidas, na ordem. */
+export const replyTexts = (d: Pick<FlowNodeData, 'text' | 'moreTexts'>): string[] => [d.text ?? '', ...(d.moreTexts ?? [])].map((t) => t.trim()).filter(Boolean);
 
 /** Saídas que só valem em um resultado específico. */
 export const TIMEOUT = 'timeout';

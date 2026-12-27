@@ -115,7 +115,7 @@ Limites conhecidos:
 
 ## Testes e CI
 
-- `npm test` roda o vitest (956 testes em 63 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
+- `npm test` roda o vitest (968 testes em 66 arquivos na data deste documento). Quase todos são de regras puras em `src/lib`.
 - **Testes de permissão:**
   - `server-access.test.ts`: as guardas (login, aprovação, enviar, canal, só os próprios leads).
   - `middleware.test.ts`: o que fica aberto, o que responde 401 e 403, e a aprovação guardada por 15 s.

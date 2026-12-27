@@ -41,6 +41,7 @@ export function inboundFromWebhook(event: unknown): FlowInbound | null {
       commentId: str(c.id),
       // Publicação feita fora da Zernio não tem código dela: vale o da plataforma.
       postId: str(c.postId) || str(c.platformPostId),
+      postIds: [str(c.postId), str(c.platformPostId), str(obj(c.ad).originalMediaId)].filter(Boolean),
     };
   }
 

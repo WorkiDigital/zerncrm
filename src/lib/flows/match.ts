@@ -42,11 +42,15 @@ export function findEntry(flows: FlowGraph[], event: FlowInbound, first: boolean
       return { flow, nodeId: tapped.nodeId, handle: `opt:${tapped.optionId}` };
     }
   }
-  for (const kind of kindsFor(event, first)) {
+  const onPost = (n: FlowNode) => n.data.posts?.some((p) => event.postIds?.includes(p.id) || p.id === event.postId);
+  // Fluxo feito para aquele post ganha do que vale para todos.
+  const rounds = kindsFor(event, first).flatMap((kind) => (kind === 'comment' ? [true, false] : [false]).map((forPost) => ({ kind, forPost })));
+  for (const { kind, forPost } of rounds) {
     for (const flow of flows) {
       const node = flow.nodes.find(
         (n) =>
           n.type === 'trigger' &&
+          (kind !== 'comment' || (forPost ? onPost(n) : !n.data.posts)) &&
           (n.data.trigger ?? 'keyword') === kind &&
           (!n.data.accountId || n.data.accountId === event.accountId) &&
           // Comentário sem palavra escolhida responde a qualquer comentário.

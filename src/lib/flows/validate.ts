@@ -3,7 +3,7 @@ import { nextNode } from './match';
 import { WA_BUTTONS, WA_LIST } from './message';
 import { before, momentsOf } from './moment';
 import { waitsForOption } from './run';
-import { INVALID, TIMEOUT, TYPE_LABEL, type FlowEdge, type FlowNode, type FlowPlatform } from './types';
+import { INVALID, MAX_REPLIES, replyTexts, TIMEOUT, TYPE_LABEL, type FlowEdge, type FlowNode, type FlowPlatform } from './types';
 
 /** Confere o fluxo antes de publicar. Erro impede; aviso só alerta. */
 export interface FlowIssue {
@@ -84,6 +84,7 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
         const words = (d.keywords ?? []).filter((k) => k.value.trim());
         if (kind === 'keyword' && !words.length) add('error', 'Escreva a palavra que começa o fluxo.', n);
         if (kind === 'comment' && !words.length) add('warning', 'Sem palavra escolhida, qualquer comentário começa o fluxo.', n);
+        if (kind === 'comment' && d.posts && !d.posts.length) add('error', 'Marque pelo menos um post, ou escolha “Todos os posts”.', n);
         if (!nextNode({ nodes, edges }, n.id)) add('error', 'O começo do fluxo não está ligado a nenhum bloco.', n);
         const platform = known.accounts.find((a) => a.id === d.accountId)?.platform;
         if (kind === 'comment' && platform === 'whatsapp') add('error', 'WhatsApp não tem comentários. Escolha outro começo ou outra conta.', n);
@@ -93,6 +94,8 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
           if (other.id === selfId) continue;
           for (const t of other.nodes.filter((x) => x.type === 'trigger' && (x.data.trigger ?? 'keyword') === kind)) {
             if (t.data.accountId && d.accountId && t.data.accountId !== d.accountId) continue;
+            // Post marcado ganha de “todos”: só disputam os dois que valem para todos ou os que marcam o mesmo post.
+            if (kind === 'comment' && (d.posts || t.data.posts) && !d.posts?.some((p) => t.data.posts?.some((o) => o.id === p.id))) continue;
             const same = words.find((k) => (t.data.keywords ?? []).some((o) => plain(o.value) === plain(k.value)));
             if (same) add('warning', `A palavra “${same.value}” já começa o fluxo “${other.name}”, que está no ar. Só um dos dois vai responder.`, n);
           }
@@ -149,7 +152,8 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
         break;
       }
       case 'commentReply':
-        if (!d.text?.trim()) add('error', 'Escreva a resposta do comentário.', n);
+        if (!replyTexts(d).length) add('error', 'Escreva a resposta do comentário.', n);
+        if (replyTexts(d).length > MAX_REPLIES) add('error', `São até ${MAX_REPLIES} respostas para o comentário.`, n);
         if (!fromComment) add('warning', '“Responder comentário” só funciona quando o fluxo começa por comentário.', n);
         break;
       case 'delay':

@@ -1,14 +1,14 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAccounts } from '@/hooks/useAccounts';
 import { usePipelines, useStages, useTags } from '@/hooks/useCrm';
 import { useTemplates } from '@/hooks/useTemplates';
 import { SaveConflict } from '@/lib/flows/autosave';
 import { accountLabel, flowContextOf, type FlowListItem } from '@/lib/flows/context';
-import type { FlowEdge, FlowNode } from '@/lib/flows/types';
+import type { FlowEdge, FlowNode, InstagramPost } from '@/lib/flows/types';
 import { createClient } from '@/lib/supabase/client';
 
 export type { FlowListItem };
@@ -54,6 +54,22 @@ export function useFlowList(enabled = true) {
       fail(error);
       return (data ?? []) as FlowListItem[];
     },
+  });
+}
+
+/** Publicações da conta, para escolher onde o comentário começa o fluxo. */
+export function useInstagramPosts(accountId: string) {
+  return useInfiniteQuery({
+    queryKey: ['flows', 'posts', accountId],
+    enabled: !!accountId,
+    staleTime: 5 * 60_000,
+    initialPageParam: '',
+    queryFn: async ({ pageParam }): Promise<{ posts: InstagramPost[]; next: string | null }> => {
+      const res = await fetch(`/api/instagram/posts?${new URLSearchParams({ accountId, ...(pageParam ? { cursor: pageParam } : {}) })}`);
+      if (!res.ok) throw new Error('posts');
+      return res.json();
+    },
+    getNextPageParam: (last) => last.next ?? undefined,
   });
 }
 

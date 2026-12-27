@@ -4,6 +4,7 @@ import {
   durationMs,
   INVALID,
   optionHandle,
+  replyTexts,
   TIMEOUT,
   type FlowCondition,
   type FlowEvent,
@@ -274,7 +275,8 @@ export async function runFlow(input: {
       }
       case 'commentReply': {
         const c = comment();
-        const text = (d.text ?? '').trim();
+        const texts = replyTexts(d);
+        const text = texts[Math.min(texts.length - 1, Math.floor(deps.random() * texts.length))];
         if (c && text) {
           try {
             await deps.commentReply(c, text);

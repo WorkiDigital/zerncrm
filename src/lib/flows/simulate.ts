@@ -99,9 +99,11 @@ async function walk(flow: FlowGraph, sim: SimState, start: FlowNode | null, vars
 export async function simSay(flow: FlowGraph, sim: SimState, said: { text: string; payload?: string; kind?: FlowInbound['kind'] }, names: SimNames): Promise<SimState> {
   const kind = said.kind ?? 'message';
   const at = new Date(Date.now() + sim.ahead).toISOString();
+  // O comentário do teste é em um dos posts marcados, para o fluxo começar.
+  const postId = flow.nodes.find((n) => n.type === 'trigger' && n.data.trigger === 'comment')?.data.posts?.[0]?.id ?? 'teste';
   const event: FlowInbound = {
     eventId: null, kind, accountId: sim.person.accountId, conversationId: 'teste', platform: sim.person.platform,
-    username: null, name: null, phone: null, text: said.text, payload: said.payload ?? null, at,
+    username: null, name: null, phone: null, text: said.text, payload: said.payload ?? null, at, ...(kind === 'comment' ? { postId } : {}),
   };
   const first = kind === 'message' && !sim.person.lastInboundAt;
   const next: SimState = {

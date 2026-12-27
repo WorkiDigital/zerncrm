@@ -12,6 +12,7 @@ import { McpToolError, norm, type McpContext } from '@/lib/mcp/tools';
 import { UUID, dbFail, needAdmin, needSend, needWrite } from '@/lib/mcp/write-tools';
 import { fetchMessageAccounts } from '@/lib/server/settings';
 import { listTemplates } from '@/lib/server/templates';
+import { listInstagramPosts } from '@/lib/server/instagram-posts';
 import { hasApiKey } from '@/lib/server/zernio';
 import { bodyOf, usableInFlow, variablesOf } from '@/lib/whatsapp/template-draft';
 
@@ -117,6 +118,8 @@ export async function opcoesParaFluxos(ctx: McpContext) {
   needAdmin(ctx, 'mexer nos fluxos');
   const [c, team] = await Promise.all([loadContext(ctx), ctx.db.from('team_members').select('user_id, email, full_name, approved')]);
   dbFail(team.error, 'ler a equipe');
+  const instagram = c.accounts.filter((a) => a.platform === 'instagram');
+  const posts = await Promise.all(instagram.map(async (a) => (await listInstagramPosts(a._id).catch(() => null))?.posts.map((p) => ({ id: p.id, accountId: a._id, legenda: p.caption, url: p.url, publicado_em: p.at ? formatDateTimePt(p.at) : '' })) ?? []));
   const people = (team.data ?? []) as { user_id: string; email: string; full_name: string | null; approved: boolean }[];
   return {
     ...(c.zernioOk ? {} : { aviso: 'A Zernio não respondeu agora: contas e modelos podem estar faltando.' }),
@@ -126,6 +129,7 @@ export async function opcoesParaFluxos(ctx: McpContext) {
     responsaveis: people.filter((p) => p.approved).map((p) => ({ id: p.user_id, nome: memberName(p) })),
     fluxos: c.flows.map((f) => ({ id: f.id, nome: f.name, situacao: SITUATION(f) })),
     modelos_aprovados: (c.templates ?? []).filter(usableInFlow).map((t) => ({ accountId: c.whatsapp, name: t.name, language: t.language, body: bodyOf(t), variaveis: variablesOf(bodyOf(t)).length })),
+    posts_do_instagram: posts.flat(),
     tipos_de_bloco: (Object.keys(TYPE_LABEL) as NodeType[]).map((type) => ({ tipo: type, nome: TYPE_LABEL[type], para_que: BLOCK_HELP[type] })),
     regras: [
       'Todo fluxo tem pelo menos um bloco trigger, ligado ao primeiro bloco. Pode haver mais de um: por exemplo, um para comentário e outro para mensagem.',
@@ -133,6 +137,7 @@ export async function opcoesParaFluxos(ctx: McpContext) {
       'Cada opção sem link tem a saída opt:<id>. Quem escreve outra coisa segue pela saída normal. Opção sem ligação própria também segue pela saída normal.',
       'O bloco lead mostra no card as respostas guardadas antes dele. Bloco lead antes da pergunta deixa a resposta de fora.',
       'Quem só comentou no Instagram recebe uma única mensagem até responder: use um botão ou uma pergunta nela.',
+      'Comentário vale em todos os posts ou só nos marcados em posts; o anúncio feito a partir do post marcado também conta. Um fluxo com o post marcado ganha do que vale para todos.',
       'Depois de 24 horas sem resposta, só sai message com via template, que precisa do telefone da pessoa.',
       'Modelo: até 3 em 24 horas por pessoa e por telefone, 2 telefones por pessoa em 30 dias e 500 por dia no total. Do nome vai só o primeiro.',
       'Telefone digitado que já é de outro card não altera esse card: quem digitou ganha o próprio, com aviso nas respostas.',
@@ -145,7 +150,8 @@ export async function opcoesParaFluxos(ctx: McpContext) {
 const startOf = (n: FlowNode, c: Pick<Loaded, 'names'>) => {
   const w = (n.data.keywords ?? []).map((k) => k.value).filter(Boolean);
   const kind = { comment: 'comentário', keyword: 'mensagem', first: 'primeira mensagem', any: 'qualquer mensagem' }[n.data.trigger ?? 'keyword'];
-  return `${kind}${w.length ? `: ${w.join(', ')}` : ''} (${n.data.accountId ? (c.names.account(n.data.accountId) ?? 'conta não encontrada') : 'qualquer conta'})`;
+  const posts = n.data.trigger === 'comment' && n.data.posts ? `, em ${n.data.posts.length} post(s) marcado(s)` : '';
+  return `${kind}${w.length ? `: ${w.join(', ')}` : ''}${posts} (${n.data.accountId ? (c.names.account(n.data.accountId) ?? 'conta não encontrada') : 'qualquer conta'})`;
 };
 
 export async function listarFluxos(ctx: McpContext) {

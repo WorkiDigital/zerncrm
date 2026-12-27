@@ -1,4 +1,4 @@
-import { INVALID, TIMEOUT, TYPE_LABEL, type FlowEdge, type FlowNode, type FlowNodeData, type NodeType } from './types';
+import { INVALID, replyTexts, TIMEOUT, TYPE_LABEL, type FlowEdge, type FlowNode, type FlowNodeData, type NodeType } from './types';
 import { outputsOf } from './validate';
 
 /** O que a tela precisa saber de cada bloco: cor, ajuda, resumo, tamanho e valores iniciais. */
@@ -23,7 +23,7 @@ export const BLOCK_HELP: Record<NodeType, string> = {
   trigger: 'O que faz o fluxo começar: uma palavra em comentário ou na mensagem.',
   message: 'Fala com a pessoa no privado ou, depois das 24 horas, com um modelo do WhatsApp.',
   question: 'Envia a pergunta e espera a pessoa responder.',
-  commentReply: 'Responde em público, embaixo do comentário da pessoa.',
+  commentReply: 'Responde em público, embaixo do comentário da pessoa, com até 3 textos sorteados.',
   delay: 'Segura o fluxo por minutos, horas ou dias.',
   condition: 'Separa o caminho conforme a resposta, uma etiqueta, um campo guardado ou se a pessoa segue a conta.',
   split: 'Divide as pessoas em caminhos diferentes para comparar.',
@@ -228,6 +228,7 @@ export function blockSummary(n: FlowNode, names: Names): string {
   const d = n.data;
   switch (n.type) {
     case 'trigger':
+      if (d.trigger === 'comment' && d.posts) return d.posts.length === 1 ? 'Em 1 post marcado' : `Em ${d.posts.length} posts marcados`;
       return d.accountId ? (names.account(d.accountId) ?? 'Conta não encontrada') : 'Qualquer conta';
     case 'message':
     case 'question': {
@@ -236,7 +237,7 @@ export function blockSummary(n: FlowNode, names: Names): string {
       return first ? first.text?.trim() || 'Mídia' : 'Escreva o texto';
     }
     case 'commentReply':
-      return d.text?.trim() || 'Escreva a resposta';
+      return replyTexts(d).length > 1 ? `Sorteia ${replyTexts(d).length} respostas` : replyTexts(d)[0] || 'Escreva a resposta';
     case 'delay':
       return durationLabel(d.amount, d.unit);
     case 'condition':

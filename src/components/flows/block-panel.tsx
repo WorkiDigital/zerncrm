@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, Plus, Trash2, X } from 'lucide-react';
 import { areaClass, Field, fieldClass, OwnerField, StageFields, TagField, TRIGGERS } from '@/components/flows/fields';
 import { OptionsPreview } from '@/components/flows/message-preview';
+import { PostPicker } from '@/components/flows/post-picker';
 import { mainMoment, SendBy, TemplateForm } from '@/components/flows/send-by';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,7 +16,7 @@ import { WA_BUTTONS, WA_LIST } from '@/lib/flows/message';
 import { momentsOf } from '@/lib/flows/moment';
 import { flowFields } from '@/lib/flows/simulate';
 import { parseWords } from '@/lib/flows/templates';
-import { TYPE_LABEL, type ConditionOp, type FieldType, type FlowEdge, type FlowNode, type FlowNodeData, type FlowOption, type TimeUnit, type TriggerKind } from '@/lib/flows/types';
+import { MAX_REPLIES, TYPE_LABEL, type ConditionOp, type FieldType, type FlowEdge, type FlowNode, type FlowNodeData, type FlowOption, type TimeUnit, type TriggerKind } from '@/lib/flows/types';
 import { outputsOf, type FlowIssue } from '@/lib/flows/validate';
 import { cn } from '@/lib/utils';
 
@@ -87,16 +88,35 @@ const Add = ({ onClick, children }: { onClick: () => void; children: React.React
 const put = <T,>(list: T[], i: number, patch: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...patch } : x));
 const drop = <T,>(list: T[], i: number) => list.filter((_x, j) => j !== i);
 
+/** Até três respostas públicas. O robô sorteia uma para cada pessoa. */
+function ReplyForm({ d, set }: { d: FlowNodeData; set: (p: FlowNodeData) => void }) {
+  const texts = [d.text ?? '', ...(d.moreTexts ?? [])];
+  const save = ([text, ...rest]: string[]) => set({ text: text ?? '', moreTexts: rest.length ? rest : undefined });
+  return (
+    <>
+      {texts.map((t, i) => (
+        <Row key={i} label={`Tirar a resposta ${i + 1}`} onRemove={texts.length > 1 ? () => save(drop(texts, i)) : undefined}>
+          <TextField label={texts.length > 1 ? `Resposta pública ${i + 1}` : 'Resposta pública'} value={t} onChange={(v) => save(texts.map((x, j) => (j === i ? v : x)))} />
+        </Row>
+      ))}
+      {texts.length < MAX_REPLIES && <Add onClick={() => save([...texts, ''])}>Outra resposta</Add>}
+      <Note>{texts.length > 1 ? 'O robô sorteia uma destas respostas para cada pessoa.' : `Coloque até ${MAX_REPLIES} respostas, e o robô sorteia uma para cada pessoa.`}</Note>
+    </>
+  );
+}
+
 function TriggerForm({ d, set, ctx }: { d: FlowNodeData; set: (p: FlowNodeData) => void; ctx: FlowContext }) {
   // O texto digitado fica na tela como está; a lista de palavras sai dele.
   const [words, setWords] = useState((d.keywords ?? []).map((k) => k.value).join(', '));
   const kind = d.trigger ?? 'keyword';
   const match = d.keywords?.[0]?.match ?? 'contains';
   const platform = ctx.accounts.find((a) => a._id === d.accountId)?.platform;
+  // Os posts são de uma conta: marcar um post já escolhe a conta.
+  const instagram = platform === 'instagram' ? d.accountId! : d.accountId ? '' : (ctx.accounts.find((a) => a.platform === 'instagram')?._id ?? '');
   return (
     <>
       <Field label="Canal">
-        <select className={fieldClass} value={d.accountId ?? ''} onChange={(e) => set({ accountId: e.target.value || undefined })}>
+        <select className={fieldClass} value={d.accountId ?? ''} onChange={(e) => set({ accountId: e.target.value || undefined, posts: undefined })}>
           <option value="">Qualquer conta conectada</option>
           {ctx.accounts.map((a) => (
             <option key={a._id} value={a._id}>
@@ -107,7 +127,7 @@ function TriggerForm({ d, set, ctx }: { d: FlowNodeData; set: (p: FlowNodeData) 
         </select>
       </Field>
       <Field label="Gatilho">
-        <select className={fieldClass} value={kind} onChange={(e) => set({ trigger: e.target.value as TriggerKind })}>
+        <select className={fieldClass} value={kind} onChange={(e) => set({ trigger: e.target.value as TriggerKind, posts: undefined })}>
           {TRIGGERS.filter((t) => !t.platform || platform !== 'whatsapp' || t.value === kind).map((t) => (
             <option key={t.value} value={t.value}>
               {t.label}
@@ -115,6 +135,17 @@ function TriggerForm({ d, set, ctx }: { d: FlowNodeData; set: (p: FlowNodeData) 
           ))}
         </select>
       </Field>
+      {kind === 'comment' && instagram && (
+        <>
+          <Field label="Em quais posts" hint={d.posts ? 'Vale também para o anúncio feito a partir do post marcado.' : 'Vale para os posts de hoje e os que você publicar depois.'}>
+            <select className={fieldClass} value={d.posts ? 'some' : 'all'} onChange={(e) => set(e.target.value === 'some' ? { posts: [], accountId: instagram } : { posts: undefined })}>
+              <option value="all">Todos os posts</option>
+              <option value="some">Só os posts que eu marcar</option>
+            </select>
+          </Field>
+          {d.posts && <PostPicker accountId={instagram} value={d.posts} onChange={(posts) => set({ posts })} />}
+        </>
+      )}
       {kind !== 'first' && kind !== 'any' && (
         <>
           <Field label="Palavras" hint="Separe por vírgula. Maiúscula e acento não fazem diferença.">
@@ -410,7 +441,7 @@ export function BlockPanel({ node: n, nodes, edges, ctx, flowId, issues, onChang
       ) : (
         (n.type === 'message' || n.type === 'question') && <MessageForm n={n} set={set} noMedia={mainMoment(at) === 'comment'} whatsapp={whatsapp} />
       )}
-      {n.type === 'commentReply' && <TextField label="Resposta pública" value={d.text ?? ''} onChange={(text) => set({ text })} />}
+      {n.type === 'commentReply' && <ReplyForm d={d} set={set} />}
       {n.type === 'delay' && <Duration label="Tempo" data={d} onChange={set} />}
       {n.type === 'condition' && <ConditionForm d={d} set={set} ctx={ctx} fields={fields} whatsapp={whatsapp} />}
       {n.type === 'split' && (
