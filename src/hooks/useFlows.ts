@@ -8,6 +8,7 @@ import { usePipelines, useStages, useTags } from '@/hooks/useCrm';
 import { useTemplates } from '@/hooks/useTemplates';
 import { SaveConflict } from '@/lib/flows/autosave';
 import { accountLabel, flowContextOf, type FlowListItem } from '@/lib/flows/context';
+import { stepsOf, type FlowResults } from '@/lib/flows/results';
 import type { FlowEdge, FlowNode, InstagramPost } from '@/lib/flows/types';
 import { createClient } from '@/lib/supabase/client';
 
@@ -34,6 +35,7 @@ const keys = {
   list: ['flows', 'list'] as const,
   one: (id: string) => ['flows', 'one', id] as const,
   stats: (id: string, since: string | null) => ['flows', 'stats', id, since] as const,
+  results: (id: string) => ['flows', 'results', id] as const,
   robot: (account?: string, conversation?: string) => ['flows', 'robot', account, conversation] as const,
 };
 const DRAFT = 'id, name, nodes, edges, live_version, updated_at';
@@ -102,6 +104,41 @@ export function useFlowStats(id: string | null, since: string | null = null) {
       fail(error);
       return data as FlowStats;
     },
+  });
+}
+
+/** Os números do painel de Resultados. */
+export function useFlowResults(id: string | null, since: string | null) {
+  return useQuery({
+    queryKey: [...keys.results(id ?? ''), since],
+    enabled: !!id,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<FlowResults> => {
+      const load = async (g: string | null) => {
+        const { data, error } = await createClient().rpc('flow_results', { p_id: id, p_since: since, p_goal: g });
+        fail(error);
+        return data as FlowResults;
+      };
+      const first = await load(null);
+      // A última etapa só se sabe depois de ler o fluxo; é ela que compara os anúncios.
+      const last = stepsOf(first).at(-1) ?? null;
+      return last && first.entered ? load(last) : first;
+    },
+  });
+}
+
+/** Etapas do funil deste fluxo. Lista vazia volta para as automáticas. */
+export function useSaveResultSteps(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (steps: string[]) => {
+      const table = createClient().from('flow_result_steps');
+      const { error } = steps.length ? await table.upsert({ flow_id: id, node_ids: steps, updated_at: new Date().toISOString() }) : await table.delete().eq('flow_id', id);
+      fail(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.results(id) }),
+    onError: () => toast.error('Não foi possível salvar as etapas'),
   });
 }
 

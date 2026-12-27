@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { plain } from '@/lib/flows/fields';
 import { entryStart, findEntry, nextNode, startsByWord } from '@/lib/flows/match';
 import { BACK_WORDS, forChannel, LIST_BUTTON, MEDIA_BURST_MS, MEDIA_REPLY, STOP_REPLY, STOP_WORDS } from '@/lib/flows/message';
-import { FlowBusy, isQueued, needsText, optionTitle, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
+import { FlowBusy, isQueued, needsText, optionTitle, replyEvent, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
 import { durationMs, type FlowEvent, type FlowGraph, type FlowInbound, type FlowNode, type FlowPerson } from '@/lib/flows/types';
 import { zernioFetch } from '@/lib/server/zernio';
 import { buildCtaUrlBody, buildListBody } from '@/lib/whatsapp/interactive';
@@ -187,6 +187,8 @@ interface Outcome {
   events: FlowEvent[];
   last: FlowRunResult | null;
   flow: FlowGraph;
+  /** Algum bloco aproveitou o que a pessoa escreveu, em qualquer um dos fluxos da rodada. */
+  understood: boolean;
 }
 
 /** Roda e, se um bloco mandar, pula para outro fluxo que esteja no ar. */
@@ -199,12 +201,14 @@ async function runAll(
   let { flow, person, vars, start, started } = first;
   const deps = depsFor(db, token, person, () => flow);
   const events: FlowEvent[] = [];
+  let understood = false;
   for (let jump = 0; ; jump++) {
     const r = await runFlow({ flow, person, vars, start, started, deps });
     events.push(...r.events);
+    understood ||= r.understood;
     const next = r.goTo && jump < MAX_JUMPS ? flows.find((f) => f.id === r.goTo) : null;
     const entry = next?.nodes.find((n) => n.type === 'trigger');
-    if (!next || !entry) return { events, last: r, flow };
+    if (!next || !entry) return { events, last: r, flow, understood };
     person = { ...person, fields: r.fields, tagIds: r.tagIds };
     vars = r.vars;
     flow = next;
@@ -307,11 +311,16 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
         const vars: Record<string, string> = { ...session.vars, ...base, mensagem: optionTitle(session.flow, session.nodeId, event.text) ?? event.text };
         delete vars[MEDIA_AT];
         const o = await runAll(db, token, { flow: session.flow, person, vars, start: back.start, started: false }, flows);
+        o.events.unshift(replyEvent(session.flow, session.nodeId, event.text, { handoff: o.last!.handoff, understood: o.understood }));
         result = outcomeRow(o, session.id);
         return (did = isQueued(o.last!) ? 'queued' : 'resumed');
       }
       // Parada em um botão ou em uma espera, a pessoa escreveu a palavra de um fluxo: começa esse fluxo.
-      if (!entry || !startsByWord(entry)) return (did = 'still_waiting');
+      if (!entry || !startsByWord(entry)) {
+        // Escreveu em vez de tocar, e a pergunta não tem saída para isso: o robô ficou mudo.
+        if (session.waiting === 'reply' && event.text.trim()) result = { events: [replyEvent(session.flow, session.nodeId, event.text, null)] };
+        return (did = 'still_waiting');
+      }
     }
     if (!entry) return did;
     const start = entryStart(entry);
@@ -322,6 +331,7 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
     if (title) base.mensagem = title;
     if (tapped && !start) return did;
     const o = await runAll(db, token, { flow: entry.flow, person, vars: same ? { ...session!.vars, ...base } : base, start, started: !tapped }, flows);
+    if (title) o.events.unshift({ flowId: entry.flow.id, nodeId: entry.nodeId, kind: 'choice', detail: title });
     result = outcomeRow(o, same ? session!.id : null);
     return (did = isQueued(o.last!) ? 'queued' : tapped ? 'tapped' : 'started');
   } finally {

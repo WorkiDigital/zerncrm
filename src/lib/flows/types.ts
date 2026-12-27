@@ -200,7 +200,11 @@ export interface FlowEvent {
     | 'timeout'
     | 'handoff'
     | 'opted_out'
-    | 'finished';
+    | 'finished'
+    /** A pessoa respondeu: escolheu uma opção (o nome vai em detail), escreveu algo que o fluxo aproveitou, ou escreveu algo que ele não entendeu. */
+    | 'choice'
+    | 'reply'
+    | 'unknown';
   detail?: string;
 }
 

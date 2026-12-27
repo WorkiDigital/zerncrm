@@ -56,6 +56,8 @@ export interface FlowRunResult {
   wait: FlowWait | null;
   goTo: string | null;
   handoff: boolean;
+  /** Algum bloco aproveitou o que a pessoa escreveu: uma Condição sobre a mensagem deu “Sim”, ou a resposta foi guardada. */
+  understood: boolean;
   optedOut?: boolean;
   vars: Record<string, string>;
   fields: Record<string, string>;
@@ -192,7 +194,7 @@ export async function runFlow(input: {
 }): Promise<FlowRunResult> {
   const { flow, person, deps } = input;
   const out: FlowRunResult = {
-    wait: null, goTo: null, handoff: false, vars: { ...input.vars }, fields: { ...person.fields },
+    wait: null, goTo: null, handoff: false, understood: false, vars: { ...input.vars }, fields: { ...person.fields },
     tagIds: [...person.tagIds], removedTagIds: [], events: [],
   };
   const log = (kind: FlowEvent['kind'], nodeId?: string, detail?: string) => {
@@ -343,6 +345,7 @@ export async function runFlow(input: {
           const follows = list.some((c) => c.field === 'follows') ? await deps.follows() : null;
           const test = (c: FlowCondition) => holds(c, all(), person, out.tagIds, follows);
           handle = (d.logic === 'or' ? list.some(test) : list.every(test)) ? 'true' : 'false';
+          if (handle === 'true' && list.some((c) => c.field === 'message')) out.understood = true;
           break;
         }
         case 'split': {
@@ -357,7 +360,10 @@ export async function runFlow(input: {
           if (value === null) {
             log('invalid', n.id);
             handle = INVALID;
-          } else if (d.field) out.fields[d.field] = value;
+          } else if (d.field) {
+            out.fields[d.field] = value;
+            out.understood = true;
+          }
           break;
         }
         case 'tag':
@@ -417,6 +423,30 @@ export const optionTitle = (flow: Pick<FlowGraph, 'nodes'>, nodeId: string, text
   const id = data && chosenOption(data, text);
   return (id && data.options?.find((o) => o.id === id)?.title) || null;
 };
+
+const PHRASE_MAX = 120;
+/** A frase para a lista “O que o robô não entendeu”: curta e sem telefone, documento nem e-mail. */
+export const phraseForList = (text: string): string =>
+  text
+    .replace(/\S+@\S+/g, '[e-mail]')
+    .replace(/\+?\d[\d\s().-]{4,}\d/g, '[número]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, PHRASE_MAX);
+
+/**
+ * O que registrar da resposta de quem estava em uma pergunta. Só conta como “não entendeu” quando havia opções,
+ * a frase não era nenhuma delas e o robô passou para a equipe (ou ficou parado) sem nenhum bloco aproveitar o texto.
+ */
+export function replyEvent(flow: FlowGraph, nodeId: string, text: string, end: { handoff: boolean; understood: boolean } | null): FlowEvent {
+  const at = { flowId: flow.id, nodeId };
+  const picked = optionTitle(flow, nodeId, text);
+  if (picked) return { ...at, kind: 'choice', detail: picked };
+  const hasOptions = !!flow.nodes.find((n) => n.id === nodeId)?.data.options?.some((o) => !o.url && o.title.trim());
+  const phrase = phraseForList(text);
+  const lost = !end || (end.handoff && !end.understood);
+  return hasOptions && lost && phrase ? { ...at, kind: 'unknown', detail: phrase } : { ...at, kind: 'reply' };
+}
 
 /** Por onde continua quem estava esperando. `null`: a resposta não serve e a pessoa segue esperando. */
 export function resumeFrom(

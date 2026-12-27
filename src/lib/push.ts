@@ -1,4 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { conversationUrl } from './conversation-url';
+
+export { conversationUrl };
 
 /** Regras puras das notificações push: assinatura do webhook da Zernio e texto da notificação. */
 
@@ -14,7 +17,6 @@ export interface PushPayload {
 }
 
 const BODY_MAX = 120;
-const ID_24 = /^[0-9a-f]{24}$/i;
 
 /** Confere a assinatura v1: HMAC-SHA256 (hex) do corpo cru com o segredo do webhook. */
 export function verifyZernioSignature(rawBody: string, header: string | null | undefined, secret: string): boolean {
@@ -68,12 +70,6 @@ function mediaBody(message: Record<string, unknown>): string {
 export function senderPhone(event: unknown): string {
   const sender = obj(obj(obj(event).message).sender);
   return (str(sender.id) || str(sender.username)).replace(/\D/g, '');
-}
-
-/** Endereço da conversa no CRM (`/?conversation=<conta>:<conversa>`). Sem conta conhecida, abre o início. */
-export function conversationUrl(accountId: string, conversationId: string): string {
-  if (!ID_24.test(accountId) || !conversationId) return '/';
-  return `/?conversation=${encodeURIComponent(`${accountId}:${conversationId}`)}`;
 }
 
 /**

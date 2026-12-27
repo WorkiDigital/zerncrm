@@ -281,3 +281,35 @@ describe('quando a equipe responde', () => {
     expect(d.calls).toEqual([{ name: 'flow_human_replied', args: { p_account: 'IG', p_conversation: 'u1' } }]);
   });
 });
+
+describe('registro para o painel de Resultados', () => {
+  const asks = flow({
+    nodes: [
+      node('t', 'trigger', { trigger: 'keyword', keywords: [{ value: 'curso', match: 'contains' }] }),
+      node('q', 'question', { messages: [{ text: 'E aí?' }], options: [{ id: 'a', title: 'Ver valores' }] }),
+      node('c', 'condition', { conditions: [{ field: 'message', op: 'contains', value: 'grávida' }] }),
+      node('v', 'message', { messages: [{ text: 'R$ 10' }] }),
+      node('h', 'handoff'),
+    ],
+    edges: [link('t', 'q'), link('q', 'v', 'opt:a'), link('q', 'c'), link('c', 'h', 'true'), link('c', 'h', 'false')],
+  });
+  const session = { id: 'S1', nodeId: 'q', waiting: 'reply', vars: {}, flow: asks };
+  const first = async (begin: object, over: Partial<FlowInbound>) => {
+    const d = db([ok({ flows: [asks], session, ...begin })]);
+    await handleInbound(d.client, 'tk', event(over));
+    return (d.committed()[0] as unknown as { events: unknown[] }).events[0];
+  };
+  it('toque no botão', async () => {
+    expect(await first({}, { text: 'qualquer', payload: `zf:${F}:q:a` })).toEqual({ flowId: F, nodeId: 'q', kind: 'choice', detail: 'Ver valores' });
+  });
+  it('frase que o robô não entendeu, e a que ele entendeu', async () => {
+    expect(await first({}, { text: 'faz bigode chinês?' })).toEqual({ flowId: F, nodeId: 'q', kind: 'unknown', detail: 'faz bigode chinês?' });
+    expect(await first({}, { text: 'estou grávida' })).toEqual({ flowId: F, nodeId: 'q', kind: 'reply' });
+  });
+  it('sem saída para texto, registra a frase e a pessoa continua esperando', async () => {
+    const mute = { ...asks, edges: [link('t', 'q'), link('q', 'v', 'opt:a')] };
+    const d = db([ok({ flows: [mute], session: { ...session, flow: mute } })]);
+    expect(await handleInbound(d.client, 'tk', event({ text: 'tem outra data?' }))).toBe('still_waiting');
+    expect(d.committed()).toEqual([{ events: [{ flowId: F, nodeId: 'q', kind: 'unknown', detail: 'tem outra data?' }] }]);
+  });
+});
