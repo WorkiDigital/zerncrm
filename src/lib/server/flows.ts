@@ -28,6 +28,7 @@ const BUSY_TRIES = 25;
 /** Quando o robô pediu para a pessoa escrever, no lugar do áudio ou da foto. */
 const MEDIA_AT = 'pediu_texto_em';
 const MAX_JUMPS = 5;
+const FOLLOW_TIMEOUT_MS = 8_000;
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -86,6 +87,19 @@ function depsFor(db: SupabaseClient, token: string, person: FlowPerson, flow: ()
       return zernioPost(`${comments(c)}/${encodeURIComponent(c.commentId)}/private-reply`, { accountId, message, buttons, quickReplies });
     },
     commentReply: (c, text) => zernioPost(comments(c), { accountId: person.accountId, message: text, commentId: c.commentId }),
+    async follows() {
+      if (person.platform !== 'instagram') return null;
+      // refresh: quem acabou de seguir já aparece. Se a consulta falhar, o fluxo continua como se a pessoa seguisse.
+      try {
+        const res = await zernioFetch(`/v1/accounts/${encodeURIComponent(person.accountId)}/follow-status/${encodeURIComponent(person.conversationId)}?refresh=true`, undefined, FOLLOW_TIMEOUT_MS);
+        if (!res.ok) throw new Error(`A Zernio respondeu ${res.status}`);
+        const { isFollower } = (await res.json()) as { isFollower?: unknown };
+        return typeof isFollower === 'boolean' ? isFollower : null;
+      } catch (err) {
+        console.error('flows: segue a conta?', err);
+        return null;
+      }
+    },
     async sendTemplate({ template, phone, params }) {
       const to = withCountry(phone).slice(1);
       // Quem pediu para sair, foi excluído do CRM ou passou do limite não recebe modelo. Sem conseguir conferir, não envia.

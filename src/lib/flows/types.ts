@@ -37,7 +37,7 @@ export interface FlowMessage {
 }
 
 export interface FlowCondition {
-  /** message, name, platform, tag ou field:<campo>. */
+  /** message, name, platform, tag, follows (segue a conta no Instagram) ou field:<campo>. */
   field: string;
   op: ConditionOp;
   value: string;

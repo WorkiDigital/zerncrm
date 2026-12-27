@@ -39,6 +39,8 @@ export interface FlowDeps {
   /** Modelo aprovado do WhatsApp, fora da janela. Lança se não saiu. */
   sendTemplate(data: { template: FlowTemplate; phone: string; params: string[] }): Promise<void>;
   makeLead(data: { name: string; phone: string; answers: Record<string, string>; node: FlowNodeData }): Promise<string>;
+  /** A pessoa segue a conta no Instagram? `null`: não deu para saber. */
+  follows(): Promise<boolean | null>;
   /** Cada acontecimento na hora em que ocorre (o teste mostra na conversa). */
   onEvent?(event: FlowEvent): void;
 }
@@ -85,7 +87,9 @@ export function varsOf(person: FlowPerson, fields: Record<string, string>, vars:
   };
 }
 
-function holds(c: FlowCondition, all: Record<string, string>, person: FlowPerson, tagIds: string[]): boolean {
+function holds(c: FlowCondition, all: Record<string, string>, person: FlowPerson, tagIds: string[], follows: boolean | null): boolean {
+  // Sem saber, vale como quem segue: ninguém é cobrado de seguir por engano.
+  if (c.field === 'follows') return (follows !== false) === (c.op !== 'notEquals');
   if (c.field === 'tag') return tagIds.includes(c.value) === (c.op !== 'notEquals' && c.op !== 'notExists');
   const key = c.field.startsWith('field:') ? c.field.slice(6) : c.field === 'message' ? 'mensagem' : c.field === 'name' ? 'nome' : c.field;
   const actual = c.field === 'platform' ? person.platform : (all[key] ?? '');
@@ -291,7 +295,8 @@ export async function runFlow(input: {
       }
       case 'condition': {
         const list = d.conditions ?? [];
-        const test = (c: FlowCondition) => holds(c, all(), person, out.tagIds);
+        const follows = list.some((c) => c.field === 'follows') ? await deps.follows() : null;
+        const test = (c: FlowCondition) => holds(c, all(), person, out.tagIds, follows);
         handle = (d.logic === 'or' ? list.some(test) : list.every(test)) ? 'true' : 'false';
         break;
       }

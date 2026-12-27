@@ -21,6 +21,8 @@ export interface SimState {
   visited: string[];
   /** Quanto o relógio do teste já andou, em milissegundos: pular uma espera de 3 dias conta como 3 dias. */
   ahead: number;
+  /** A pessoa do teste segue a conta? Começa que não, para dar para ver o pedido. */
+  follows: boolean;
 }
 
 const PERSON: FlowPerson = {
@@ -30,7 +32,7 @@ const PERSON: FlowPerson = {
 
 export const startSim = (platform: FlowPerson['platform'], accountId: string): SimState => ({
   person: { ...PERSON, platform, accountId, ...(platform === 'whatsapp' ? { username: null, phone: '+5511900000000' } : {}) },
-  vars: {}, wait: null, lines: [], visited: [], ahead: 0,
+  vars: {}, wait: null, lines: [], visited: [], ahead: 0, follows: false,
 });
 
 export interface SimNames {
@@ -60,6 +62,15 @@ async function walk(flow: FlowGraph, sim: SimState, start: FlowNode | null, vars
       for (const [label, value] of Object.entries(answers)) note(`No card: ${label}: ${value}`);
       return 'created';
     },
+    async follows() {
+      if (sim.person.platform !== 'instagram') return null;
+      if (!sim.person.lastInboundAt) {
+        note('Ainda não dá para saber se a pessoa segue: ela só comentou. Vale como quem segue.');
+        return null;
+      }
+      note(sim.follows ? 'A pessoa segue a conta.' : 'A pessoa não segue a conta.');
+      return sim.follows;
+    },
     onEvent(e) {
       if (e.kind === 'blocked_window') note(sim.person.lastInboundAt ? 'Esta mensagem não sairia: passaram 24 horas desde a última mensagem da pessoa.' : 'Esta mensagem não sairia: quem só comentou recebe uma mensagem até responder.');
       if (e.kind === 'invalid') note('A resposta não está no formato pedido.');
@@ -79,6 +90,7 @@ async function walk(flow: FlowGraph, sim: SimState, start: FlowNode | null, vars
     wait: r.wait,
     lines,
     ahead: sim.ahead,
+    follows: sim.follows,
     visited: [...new Set([...sim.visited, ...r.events.filter((e) => e.kind === 'node' && e.nodeId).map((e) => e.nodeId!)])],
   };
 }

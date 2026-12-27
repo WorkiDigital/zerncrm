@@ -221,6 +221,7 @@ export function registerZerncrmTools(server: McpServer): void {
               escreve: z.string().min(1).max(1000).optional(),
               comenta: z.string().min(1).max(1000).optional().describe('Comentário em um post do Instagram.'),
               toca: z.string().min(1).max(40).optional().describe('Nome de uma opção que o robô mostrou.'),
+              segue: z.boolean().optional().describe('Daqui em diante a pessoa segue (true) ou não segue (false) a conta. O ensaio começa com quem não segue.'),
               espera: z.boolean().optional().describe('Pula o tempo de espera ou o prazo da resposta.'),
             }),
           )

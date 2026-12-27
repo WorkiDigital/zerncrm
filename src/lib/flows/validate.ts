@@ -157,7 +157,14 @@ export function validateFlow(nodes: FlowNode[], edges: FlowEdge[], known: FlowKn
         break;
       case 'condition':
         if (!d.conditions?.length) add('error', `“${nodeName(n)}” está sem regra.`, n);
+        if (d.conditions?.some((c) => c.field === 'follows')) {
+          const at = moments.get(n.id);
+          if (onlyWhatsapp) add('error', `“${nodeName(n)}”: “Segue a conta” só existe no Instagram.`, n);
+          else if (at?.has('comment') || at?.has('used'))
+            add('warning', `“${nodeName(n)}”: quem só comentou passa como quem segue. O Instagram só informa depois que a pessoa responde no Direct: coloque antes uma mensagem com botão.`, n);
+        }
         for (const c of d.conditions ?? []) {
+          if (c.field === 'follows') continue;
           if (c.field === 'tag' && !known.tagIds.has(c.value)) add('error', `“${nodeName(n)}”: escolha a etiqueta.`, n);
           else if (c.op !== 'exists' && c.op !== 'notExists' && !c.value.trim()) add('error', `“${nodeName(n)}” tem uma regra sem valor.`, n);
           if (c.field.startsWith('field:') && !fieldsSet.has(c.field.slice(6))) add('warning', `“${nodeName(n)}” usa um campo que este fluxo não guarda.`, n);

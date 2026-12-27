@@ -98,6 +98,12 @@ export function TestPanel({ flow, ctx, onVisited, onClose }: { flow: FlowGraph; 
         <div ref={end} />
       </div>
       <div className="space-y-2 p-3">
+        {platform === 'instagram' && flow.nodes.some((n) => n.type === 'condition' && n.data.conditions?.some((c) => c.field === 'follows')) && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={sim.follows} onChange={(e) => setSim({ ...sim, follows: e.target.checked })} />
+            A pessoa segue a conta
+          </label>
+        )}
         {sim.wait?.wakeAt && (
           <Button variant="outline" className="h-11 w-full" disabled={busy} onClick={() => void run((s) => simWait(flow, s, ctx.names))}>
             <FastForward /> {sim.wait.waiting === 'time' ? 'Pular a espera' : 'A pessoa não respondeu'}
@@ -123,7 +129,7 @@ export function TestPanel({ flow, ctx, onVisited, onClose }: { flow: FlowGraph; 
           size="sm"
           className={cn('h-10 text-muted-foreground', sim.lines.length === 0 && 'invisible')}
           onClick={() => {
-            setSim(fresh());
+            setSim({ ...fresh(), follows: sim.follows });
             setText(trigger?.keywords?.[0]?.value ?? 'Oi');
             onVisited([]);
           }}

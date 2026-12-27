@@ -122,6 +122,9 @@ describe('consultar fluxos pelo assistente', () => {
     await expect(testarFluxo(ctx(), { fluxo: 'Live', passos: [{ escreve: 'live' }, { toca: 'Outra' }] })).rejects.toThrow(/Passo 2: não há a opção "Outra"/);
     await expect(testarFluxo(ctx(), { fluxo: 'Live', passos: [{ escreve: 'live', toca: 'x' }] })).rejects.toThrow(/use um só/);
     await expect(testarFluxo(ctx(), { fluxo: 'Live', passos: [{ espera: true }] })).rejects.toThrow(/não está esperando/);
+    // “segue” só muda a pessoa do ensaio: pode vir sozinho ou junto de um passo.
+    await expect(testarFluxo(ctx(), { fluxo: 'Live', passos: [{ segue: true }, { segue: false, escreve: 'live' }] })).resolves.toMatchObject({ canal: expect.any(String) });
+    await expect(testarFluxo(ctx(), { fluxo: 'Live', passos: [{}] })).rejects.toThrow(/use um só/);
   });
 
   it('só administrador', async () => {

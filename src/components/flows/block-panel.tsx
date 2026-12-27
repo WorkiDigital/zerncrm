@@ -229,7 +229,7 @@ const OPS: [ConditionOp, string][] = [
   ['lt', 'é menor que'],
 ];
 
-function ConditionForm({ d, set, ctx, fields }: { d: FlowNodeData; set: (p: FlowNodeData) => void; ctx: FlowContext; fields: { key: string; label: string }[] }) {
+function ConditionForm({ d, set, ctx, fields, whatsapp }: { d: FlowNodeData; set: (p: FlowNodeData) => void; ctx: FlowContext; fields: { key: string; label: string }[]; whatsapp: boolean }) {
   const list = d.conditions ?? [];
   return (
     <>
@@ -254,6 +254,7 @@ function ConditionForm({ d, set, ctx, fields }: { d: FlowNodeData; set: (p: Flow
                 <option value="message">Última resposta</option>
                 <option value="tag">Etiqueta</option>
                 <option value="platform">Canal</option>
+                {(!whatsapp || c.field === 'follows') && <option value="follows">Segue a conta (Instagram)</option>}
                 <option value="name">Nome</option>
                 {fields.map((f) => (
                   <option key={f.key} value={`field:${f.key}`}>
@@ -272,6 +273,16 @@ function ConditionForm({ d, set, ctx, fields }: { d: FlowNodeData; set: (p: Flow
                   </select>
                 </Field>
                 <TagField ctx={ctx} value={c.value} onChange={(value) => upd({ value })} empty="Escolha a etiqueta" />
+              </>
+            ) : c.field === 'follows' ? (
+              <>
+                <Field label="Regra">
+                  <select className={fieldClass} value={c.op === 'notEquals' ? 'notEquals' : 'equals'} onChange={(e) => upd({ op: e.target.value as ConditionOp })}>
+                    <option value="equals">Segue a conta</option>
+                    <option value="notEquals">Não segue a conta</option>
+                  </select>
+                </Field>
+                <Note>O Instagram só informa quem segue depois que a pessoa responde no Direct. Quando não dá para saber, ela vale como quem segue.</Note>
               </>
             ) : c.field === 'platform' ? (
               <Field label="É">
@@ -401,7 +412,7 @@ export function BlockPanel({ node: n, nodes, edges, ctx, flowId, issues, onChang
       )}
       {n.type === 'commentReply' && <TextField label="Resposta pública" value={d.text ?? ''} onChange={(text) => set({ text })} />}
       {n.type === 'delay' && <Duration label="Tempo" data={d} onChange={set} />}
-      {n.type === 'condition' && <ConditionForm d={d} set={set} ctx={ctx} fields={fields} />}
+      {n.type === 'condition' && <ConditionForm d={d} set={set} ctx={ctx} fields={fields} whatsapp={whatsapp} />}
       {n.type === 'split' && (
         <>
           {(d.paths ?? []).map((p, i) => (

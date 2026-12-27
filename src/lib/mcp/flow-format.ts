@@ -33,7 +33,7 @@ export const blockData = z.strictObject({
   unit: z.enum(['seconds', 'minutes', 'hours', 'days']).optional(),
   text: text(1000).optional().describe('commentReply: resposta pública no comentário.'),
   logic: z.enum(['and', 'or']).optional().describe('condition: todas as regras ou qualquer uma.'),
-  conditions: z.array(z.strictObject({ field: text(60), op: z.enum(['equals', 'notEquals', 'contains', 'exists', 'notExists', 'gt', 'lt']), value: text(500) })).max(10).optional().describe('condition: field é message, name, platform, tag (value é o id da etiqueta) ou field:<código>.'),
+  conditions: z.array(z.strictObject({ field: text(60), op: z.enum(['equals', 'notEquals', 'contains', 'exists', 'notExists', 'gt', 'lt']), value: text(500) })).max(10).optional().describe('condition: field é message, name, platform, tag (value é o id da etiqueta), follows (segue a conta no Instagram; op equals ou notEquals, value vazio) ou field:<código>. follows só dá resposta depois que a pessoa responde no Direct; antes disso vale como quem segue.'),
   paths: z.array(z.strictObject({ id: text(40), name: text(40), weight: z.number().min(0).max(100) })).max(6).optional().describe('split: caminhos do teste A/B; a soma dos pesos é 100.'),
   field: text(40).optional().describe('setField: código do campo. Sem isto, sai do fieldLabel.'),
   fieldLabel: text(60).optional().describe('setField: nome do campo. É assim que a resposta aparece no card.'),

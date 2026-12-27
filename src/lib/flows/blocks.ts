@@ -25,7 +25,7 @@ export const BLOCK_HELP: Record<NodeType, string> = {
   question: 'Envia a pergunta e espera a pessoa responder.',
   commentReply: 'Responde em público, embaixo do comentário da pessoa.',
   delay: 'Segura o fluxo por minutos, horas ou dias.',
-  condition: 'Separa o caminho conforme a resposta, uma etiqueta ou um campo guardado.',
+  condition: 'Separa o caminho conforme a resposta, uma etiqueta, um campo guardado ou se a pessoa segue a conta.',
   split: 'Divide as pessoas em caminhos diferentes para comparar.',
   goTo: 'Continua em outro fluxo que esteja no ar.',
   setField: 'Guarda a última resposta da pessoa. Se for telefone ou e-mail, confere o formato.',
@@ -240,6 +240,7 @@ export function blockSummary(n: FlowNode, names: Names): string {
     case 'delay':
       return durationLabel(d.amount, d.unit);
     case 'condition':
+      if (d.conditions?.length === 1 && d.conditions[0].field === 'follows') return d.conditions[0].op === 'notEquals' ? 'Não segue a conta' : 'Segue a conta';
       return `${d.conditions?.length ?? 0} ${d.conditions?.length === 1 ? 'regra' : 'regras'}`;
     case 'split':
       return (d.paths ?? []).map((p) => `${p.weight}%`).join(' / ');

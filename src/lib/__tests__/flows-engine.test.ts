@@ -20,7 +20,7 @@ const person = (p: Partial<FlowPerson> = {}): FlowPerson => ({
 const deps = (): { [K in keyof FlowDeps]: ReturnType<typeof vi.fn> } & FlowDeps =>
   ({
     now: vi.fn(() => NOW), random: vi.fn(() => 0.5), sleep: vi.fn(async () => {}), send: vi.fn(async () => {}), privateReply: vi.fn(async () => {}),
-    commentReply: vi.fn(async () => {}), makeLead: vi.fn(async () => 'created'),
+    commentReply: vi.fn(async () => {}), makeLead: vi.fn(async () => 'created'), follows: vi.fn(async () => null),
   }) as never;
 const msg = (text: string) => ({ messages: [{ text }] });
 const inbound = (p: Partial<FlowInbound> = {}): FlowInbound => ({
@@ -165,6 +165,20 @@ describe('outros blocos', () => {
     expect(await go({ conditions: [{ field: 'message', op: 'contains', value: 'preco' }] })).toBe('sim');
     expect(await go({ logic: 'or', conditions: [{ field: 'field:cidade', op: 'exists', value: '' }, { field: 'platform', op: 'equals', value: 'instagram' }] })).toBe('sim');
     expect(await go({ conditions: [{ field: 'field:cidade', op: 'exists', value: '' }] })).toBe('nao');
+  });
+  it.each([
+    [true, 'equals', 'sim'], [false, 'equals', 'nao'], [null, 'equals', 'sim'],
+    [true, 'notEquals', 'nao'], [false, 'notEquals', 'sim'], [null, 'notEquals', 'nao'],
+  ] as const)('segue a conta: %s com %s vai pelo %s (sem saber, vale como quem segue)', async (answer, op, out) => {
+    const d = deps();
+    d.follows.mockResolvedValue(answer);
+    await run([n('c', 'condition', { conditions: [{ field: 'follows', op, value: '' }] }), n('s', 'message', msg('sim')), n('x', 'message', msg('nao'))], ['c>s>true', 'c>x>false'], person(), d);
+    expect(d.send.mock.calls[0][0].text).toBe(out);
+  });
+  it('só pergunta à Zernio se a pessoa segue quando alguma regra pede', async () => {
+    const d = deps();
+    await run([n('c', 'condition', { conditions: [{ field: 'platform', op: 'equals', value: 'instagram' }] })], [], person(), d);
+    expect(d.follows).not.toHaveBeenCalled();
   });
   it('espera curta roda na hora; a longa vai para o relógio', async () => {
     const short = await run([n('d', 'delay', { amount: 5, unit: 'seconds' }), n('m', 'message', msg('oi'))], ['d>m']);

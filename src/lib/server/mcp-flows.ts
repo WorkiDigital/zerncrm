@@ -221,7 +221,7 @@ export interface TestarFluxoArgs {
   fluxo: string;
   versao?: Which;
   canal?: FlowPlatform;
-  passos: { escreve?: string; comenta?: string; toca?: string; espera?: boolean }[];
+  passos: { escreve?: string; comenta?: string; toca?: string; espera?: boolean; segue?: boolean }[];
 }
 
 const shown = (l: SimLine, platform: FlowPlatform) => {
@@ -246,7 +246,11 @@ export async function testarFluxo(ctx: McpContext, args: TestarFluxoArgs) {
   let sim: SimState = startSim(platform, account ?? '');
   for (const [i, step] of args.passos.entries()) {
     const where = `Passo ${i + 1}`;
-    if (Object.values(step).filter((v) => v !== undefined && v !== false).length !== 1) throw new McpToolError(`${where}: use um só entre escreve, comenta, toca e espera.`);
+    const { segue, ...act } = step;
+    if (segue !== undefined) sim = { ...sim, follows: segue };
+    const acts = Object.values(act).filter((v) => v !== undefined && v !== false).length;
+    if (!acts && segue !== undefined) continue;
+    if (acts !== 1) throw new McpToolError(`${where}: use um só entre escreve, comenta, toca e espera.`);
     if (step.espera) {
       if (!sim.wait?.wakeAt) throw new McpToolError(`${where}: o fluxo não está esperando nenhum prazo neste ponto.`);
       sim = await simWait(flow, sim, c.names);
