@@ -213,6 +213,8 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
     };
     const entry = findEntry(flows, event, first);
     const tapped = entry?.handle !== undefined;
+    // No meio de um fluxo, compartilhar um post ou marcar a conta em um story não responde a pergunta.
+    if (session && event.shared) return (did = 'still_waiting');
     if (session && event.kind === 'message' && !tapped) {
       const back = resumeFrom(session.flow, session, { text: event.text });
       if (back) {

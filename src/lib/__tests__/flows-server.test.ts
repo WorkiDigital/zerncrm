@@ -66,6 +66,14 @@ describe('mensagem que chega', () => {
     expect(d.calls.find((c) => c.name === 'flow_make_lead')?.args.p_data).toMatchObject({ flowId: F, stageId: 'S', phone: '+5511900000000', tagIds: ['T'] });
     expect(d.committed()[0]).toMatchObject({ fields: { telefone: '11900000000' }, session: { id: 'S1', version: 2, status: 'done' } });
   });
+  it('compartilhar um post no meio da pergunta não responde nem encerra; a resposta seguinte vale', async () => {
+    const session = { id: 'S1', nodeId: 'q', waiting: 'reply', vars: {}, flow: flow() };
+    const d = db([ok({ session })]);
+    expect(await handleInbound(d.client, 'tk', event({ text: '', shared: true }))).toBe('still_waiting');
+    expect(d.committed()).toEqual([{}]);
+    expect(await handleInbound(d.client, 'tk', event({ text: '(11) 90000-0000' }))).toBe('resumed');
+    expect(d.committed()[1]).toMatchObject({ fields: { telefone: '11900000000' } });
+  });
   it('parada em um botão, a palavra de um fluxo começa de novo; outro texto continua esperando', async () => {
     const menu = flow({
       id: G, nodes: [node('t', 'trigger'), node('m', 'message', { messages: [{ text: 'Escolha' }], options: [{ id: 'a', title: 'Agendar' }] }), node('x', 'message', { messages: [{ text: 'ok' }] })],

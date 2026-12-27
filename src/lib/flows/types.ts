@@ -152,6 +152,8 @@ export interface FlowInbound {
   text: string;
   /** Código do botão tocado. */
   payload: string | null;
+  /** Menção em story ou publicação compartilhada, sem texto: não é resposta a uma pergunta. */
+  shared?: true;
   at: string;
   commentId?: string;
   postId?: string;

@@ -223,6 +223,17 @@ describe('aviso da Zernio no formato do motor', () => {
     expect(tap).toMatchObject({ payload: 'zf:x', text: 'Opção' });
     expect(Number.isNaN(Date.parse(wa!.at))).toBe(false);
   });
+  it('aviso vazio do Instagram é ignorado; compartilhar e marcar não contam como resposta; áudio e botão contam', () => {
+    const from = (message: object, metadata?: object) =>
+      inboundFromWebhook({ id: 'e', event: 'message.received', account, metadata, message: { id: 'm', platform: 'instagram', direction: 'incoming', sender: { id: 'u1', username: 'pessoa' }, ...message } });
+    // O formato que chegou em 26/12/2026, um segundo depois do telefone.
+    expect(from({ attachments: [{ type: 'template', payload: { generic: { elements: [] } } }] }, { noRenderableContent: true })).toBeNull();
+    expect(from({ attachments: [{ type: 'share', originalType: 'story_mention' }] }, { isStoryMention: true })).toMatchObject({ shared: true, text: '' });
+    expect(from({ attachments: [{ type: 'video', originalType: 'ig_reel' }] })).toMatchObject({ shared: true });
+    expect(from({ attachments: [{ type: 'audio' }] })?.shared).toBeUndefined();
+    expect(from({ text: 'olha esse', attachments: [{ type: 'share', originalType: 'ig_post' }] })?.shared).toBeUndefined();
+    expect(from({ attachments: [] }, { noRenderableContent: true, postbackPayload: 'zf' })).toMatchObject({ payload: 'zf' });
+  });
   it('comentário em transmissão ao vivo não começa fluxo', () => {
     expect(inboundFromWebhook({ event: 'comment.received', account, comment: { id: 'c', isLive: true, platform: 'instagram', text: 'oi', author: { id: 'u1', username: 'pessoa' } } })).toBeNull();
   });

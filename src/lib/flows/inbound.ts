@@ -4,6 +4,8 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const now = () => new Date().toISOString();
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
+const SHARES = new Set(['share', 'story_mention', 'ig_post', 'ig_reel', 'ig_story', 'reel']);
+
 /**
  * Aviso da Zernio (mensagem recebida ou comentário) no formato do motor. Null para o que não interessa:
  * mensagem nossa, canal sem suporte, ou alguém que é a própria conta (evita o robô falar sozinho).
@@ -57,6 +59,13 @@ export function inboundFromWebhook(event: unknown): FlowInbound | null {
   if (!conversationId) return null;
   const digits = (str(sender.phoneNumber) || str(sender.id)).replace(/\D/g, '');
   const meta = obj(root.metadata);
+  // interactiveId: botão ou item da lista tocado no WhatsApp.
+  const payload = str(meta.quickReplyPayload) || str(meta.postbackPayload) || str(meta.interactiveId) || str(meta.callbackData) || null;
+  const silent = !str(m.text).trim() && !payload;
+  // O Instagram às vezes manda um aviso sem conteúdo nenhum logo depois da resposta: não é a pessoa falando.
+  if (silent && meta.noRenderableContent === true) return null;
+  const files = Array.isArray(m.attachments) ? m.attachments.map(obj) : [];
+  const shared = silent && files.length > 0 && files.every((f) => SHARES.has(str(f.type)) || SHARES.has(str(f.originalType)));
   return {
     eventId: eventId ?? (str(m.id) ? `message:${str(m.id)}` : null),
     kind: 'message',
@@ -67,8 +76,8 @@ export function inboundFromWebhook(event: unknown): FlowInbound | null {
     name: str(sender.name) || str(conversation.participantName) || null,
     phone: platform === 'whatsapp' && digits.length >= 8 ? `+${digits}` : null,
     text: str(m.text),
-    // interactiveId: botão ou item da lista tocado no WhatsApp.
-    payload: str(meta.quickReplyPayload) || str(meta.postbackPayload) || str(meta.interactiveId) || str(meta.callbackData) || null,
+    payload,
+    ...(shared ? { shared } : {}),
     at: str(m.sentAt) || str(root.timestamp) || now(),
   };
 }
