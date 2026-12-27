@@ -1,5 +1,6 @@
 'use client';
 
+import { BellRing } from 'lucide-react';
 import { PlatformIcon } from '@/components/platform-icon';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -11,7 +12,8 @@ import {
   initials,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { Tag } from '@/lib/crm-types';
+import type { Lead, Tag } from '@/lib/crm-types';
+import { describeRadar, radarState } from '@/lib/radar';
 import type { Conversation } from '@/lib/types';
 import { TagChip } from '@/components/pipeline/lead-tags';
 import { isVerifiedType, XVerifiedBadge } from './verified-badge';
@@ -22,6 +24,7 @@ export function ConversationRow({
   allAccountsMode,
   onSelect,
   tags = [],
+  calledLead,
 }: {
   conversation: Conversation;
   isSelected: boolean;
@@ -29,6 +32,8 @@ export function ConversationRow({
   allAccountsMode: boolean;
   onSelect: (conv: Conversation) => void;
   tags?: Tag[];
+  /** Lead desta conversa, quando o robô chamou a equipe e ninguém respondeu. */
+  calledLead?: Lead;
 }) {
   const name = conversationDisplayName(conversation);
   const unread = Boolean(conversation.unreadCount);
@@ -54,6 +59,8 @@ export function ConversationRow({
         ? formatPhonePretty(conversation.accountUsername)
         : `@${conversation.accountUsername}`
       : null;
+
+  const called = calledLead ? describeRadar(radarState(calledLead)) : null;
 
   return (
     <button
@@ -105,6 +112,12 @@ export function ConversationRow({
           </span>
           {unread && <span className="ml-auto size-2 flex-none rounded-full bg-primary" />}
         </div>
+        {called && (
+          <div className={cn('mt-0.5 flex items-center gap-1 text-xs font-medium', called.tone === 'red' ? 'text-destructive' : 'text-[var(--chat-warning-fg)]')} title={called.title}>
+            <BellRing className="size-3.5 flex-none" aria-hidden />
+            <span className="truncate">{called.text}</span>
+          </div>
+        )}
         {tags.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
             {tags.slice(0, 3).map((t) => (

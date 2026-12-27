@@ -27,7 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { classifyApiError } from '@/components/error-screens';
 import { useConversations } from '@/hooks/useConversations';
-import { useLeadConversations, useLeads, useTags, useTagsByLead } from '@/hooks/useCrm';
+import { useLeadConversations, useLeads, useStages, useTags, useTagsByLead } from '@/hooks/useCrm';
 import type { Tag } from '@/lib/crm-types';
 import type { ApiError } from '@/lib/api-client';
 import type { LeadConversationLink } from '@/lib/lead-conversations';
@@ -215,6 +215,18 @@ export function ConversationListPane({
     }
     return map;
   }, [leads, leadLinks, tagsByLead]);
+  // Conversas em que o robô chamou a equipe e ninguém respondeu, só de leads em andamento.
+  const { data: stages } = useStages();
+  const calledByConversation = useMemo(() => {
+    const open = new Set((stages ?? []).filter((s) => s.kind === 'open').map((s) => s.id));
+    const called = new Map((leads ?? []).filter((l) => l.team_called_at && open.has(l.stage_id)).map((l) => [l.id, l]));
+    const map = new Map([...called.values()].map((l) => [conversationKey({ id: l.conversation_id, accountId: l.account_id }), l]));
+    for (const link of leadLinks) {
+      const lead = called.get(link.lead_id);
+      if (lead) map.set(conversationKey({ id: link.conversation_id, accountId: link.account_id }), lead);
+    }
+    return map;
+  }, [leads, leadLinks, stages]);
   const conversations = useMemo(
     () =>
       filters.tag
@@ -439,6 +451,7 @@ export function ConversationListPane({
                     }
                     allAccountsMode={filters.account === ''}
                     tags={tagsByConversation.get(conversationKey(conv))}
+                    calledLead={calledByConversation.get(conversationKey(conv))}
                     onSelect={handleSelect}
                   />
                 </li>
