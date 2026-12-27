@@ -12,8 +12,8 @@ import { McpToolError, norm, type McpContext } from '@/lib/mcp/tools';
 import { UUID, dbFail, needAdmin, needSend, needWrite } from '@/lib/mcp/write-tools';
 import { fetchMessageAccounts } from '@/lib/server/settings';
 import { listTemplates } from '@/lib/server/templates';
-import { listInstagramPosts } from '@/lib/server/instagram-posts';
-import { hasApiKey, zernioFetch } from '@/lib/server/zernio';
+import { listInstagramPosts, NO_COMMENTS_ACCESS } from '@/lib/server/instagram-posts';
+import { hasApiKey } from '@/lib/server/zernio';
 import { bodyOf, usableInFlow, variablesOf } from '@/lib/whatsapp/template-draft';
 
 /**
@@ -119,9 +119,10 @@ export async function opcoesParaFluxos(ctx: McpContext) {
   const [c, team] = await Promise.all([loadContext(ctx), ctx.db.from('team_members').select('user_id, email, full_name, approved')]);
   dbFail(team.error, 'ler a equipe');
   const instagram = c.accounts.filter((a) => a.platform === 'instagram');
-  const posts = await Promise.all(instagram.map(async (a) => (await listInstagramPosts(a._id).catch(() => null))?.posts.map((p) => ({ id: p.id, accountId: a._id, legenda: p.caption, url: p.url, publicado_em: p.at ? formatDateTimePt(p.at) : '' })) ?? []));
-  // TEMPORÁRIO: mede se a chave pode consultar quem segue. Sai no próximo commit.
-  await Promise.all(instagram.map((a) => zernioFetch(`/v1/accounts/${a._id}/follow-status/0`).catch(() => null)));
+  const lists = await Promise.all(instagram.map(async (a) => ({ accountId: a._id, page: await listInstagramPosts(a._id).catch(() => null) })));
+  const posts = lists.flatMap(({ accountId, page }) =>
+    page && page !== 'denied' ? page.posts.map((p) => ({ id: p.id, accountId, legenda: p.caption, url: p.url, publicado_em: p.at ? formatDateTimePt(p.at) : '' })) : [],
+  );
   const people = (team.data ?? []) as { user_id: string; email: string; full_name: string | null; approved: boolean }[];
   return {
     ...(c.zernioOk ? {} : { aviso: 'A Zernio não respondeu agora: contas e modelos podem estar faltando.' }),
@@ -131,7 +132,8 @@ export async function opcoesParaFluxos(ctx: McpContext) {
     responsaveis: people.filter((p) => p.approved).map((p) => ({ id: p.user_id, nome: memberName(p) })),
     fluxos: c.flows.map((f) => ({ id: f.id, nome: f.name, situacao: SITUATION(f) })),
     modelos_aprovados: (c.templates ?? []).filter(usableInFlow).map((t) => ({ accountId: c.whatsapp, name: t.name, language: t.language, body: bodyOf(t), variaveis: variablesOf(bodyOf(t)).length })),
-    posts_do_instagram: posts.flat(),
+    posts_do_instagram: posts,
+    ...(lists.some((l) => l.page === 'denied') ? { aviso_posts: NO_COMMENTS_ACCESS } : {}),
     tipos_de_bloco: (Object.keys(TYPE_LABEL) as NodeType[]).map((type) => ({ tipo: type, nome: TYPE_LABEL[type], para_que: BLOCK_HELP[type] })),
     regras: [
       'Todo fluxo tem pelo menos um bloco trigger, ligado ao primeiro bloco. Pode haver mais de um: por exemplo, um para comentário e outro para mensagem.',

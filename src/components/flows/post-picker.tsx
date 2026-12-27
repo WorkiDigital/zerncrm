@@ -34,7 +34,7 @@ export function PostPicker({ accountId, value, onChange }: { accountId: string; 
   if (list.isError) {
     return (
       <div className="space-y-2">
-        <p className="text-[13px] text-muted-foreground">Não foi possível carregar os posts agora. {value.length > 0 && 'O que já estava marcado continua valendo.'}</p>
+        <p className="text-[13px] text-muted-foreground">{list.error.message} {value.length > 0 && 'O que já estava marcado continua valendo.'}</p>
         <Button type="button" variant="outline" size="sm" className="h-10" onClick={() => void list.refetch()}>
           Tentar de novo
         </Button>

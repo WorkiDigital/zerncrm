@@ -66,7 +66,7 @@ export function useInstagramPosts(accountId: string) {
     initialPageParam: '',
     queryFn: async ({ pageParam }): Promise<{ posts: InstagramPost[]; next: string | null }> => {
       const res = await fetch(`/api/instagram/posts?${new URLSearchParams({ accountId, ...(pageParam ? { cursor: pageParam } : {}) })}`);
-      if (!res.ok) throw new Error('posts');
+      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Não foi possível carregar os posts agora.');
       return res.json();
     },
     getNextPageParam: (last) => last.next ?? undefined,

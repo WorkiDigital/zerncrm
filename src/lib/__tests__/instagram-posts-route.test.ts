@@ -41,5 +41,7 @@ describe('posts do Instagram para o começo do fluxo', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     upstream.mockResolvedValue(new Response('', { status: 503 }));
     expect((await get()).status).toBe(502);
+    upstream.mockResolvedValue(new Response('', { status: 403 }));
+    expect(await (await get()).json()).toEqual({ error: expect.stringContaining('área de comentários') });
   });
 });
