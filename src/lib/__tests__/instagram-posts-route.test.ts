@@ -26,15 +26,19 @@ describe('posts do Instagram para o começo do fluxo', () => {
   });
   it('devolve o que a tela usa e o código da próxima página', async () => {
     upstream.mockResolvedValue(Response.json({
-      posts: [{ id: '1', message: 'Linha um\nlinha dois', permalink: 'https://instagram.com/p/x', picture: 'https://cdn/x.jpg', createdTime: '2026-12-22T13:02:55.000Z', likeCount: 3 }],
+      data: [
+        { id: '1', content: 'Linha um\nlinha dois', permalink: 'https://instagram.com/p/x', picture: 'https://cdn/x.jpg', createdTime: '2026-12-22T13:02:55.000Z', likeCount: 3 },
+        { id: 'AD:instagram', isAd: true, content: 'Nome do anúncio' },
+      ],
       pagination: { hasMore: true, nextCursor: 'abc' },
     }));
     expect(await (await get('accountId=IG&cursor=c1')).json()).toEqual({
       posts: [{ id: '1', caption: 'Linha um linha dois', url: 'https://instagram.com/p/x', image: 'https://cdn/x.jpg', at: '2026-12-22T13:02:55.000Z' }], next: 'abc',
     });
-    expect(String(upstream.mock.calls[0][0])).toContain('/v1/accounts/IG/posts?limit=24&cursor=c1');
+    expect(String(upstream.mock.calls[0][0])).toContain('/v1/inbox/comments?accountId=IG&platform=instagram&limit=24&cursor=c1');
   });
   it('Zernio fora do ar: erro claro', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     upstream.mockResolvedValue(new Response('', { status: 503 }));
     expect((await get()).status).toBe(502);
   });

@@ -13,7 +13,7 @@ import { UUID, dbFail, needAdmin, needSend, needWrite } from '@/lib/mcp/write-to
 import { fetchMessageAccounts } from '@/lib/server/settings';
 import { listTemplates } from '@/lib/server/templates';
 import { listInstagramPosts } from '@/lib/server/instagram-posts';
-import { hasApiKey } from '@/lib/server/zernio';
+import { hasApiKey, zernioFetch } from '@/lib/server/zernio';
 import { bodyOf, usableInFlow, variablesOf } from '@/lib/whatsapp/template-draft';
 
 /**
@@ -120,6 +120,8 @@ export async function opcoesParaFluxos(ctx: McpContext) {
   dbFail(team.error, 'ler a equipe');
   const instagram = c.accounts.filter((a) => a.platform === 'instagram');
   const posts = await Promise.all(instagram.map(async (a) => (await listInstagramPosts(a._id).catch(() => null))?.posts.map((p) => ({ id: p.id, accountId: a._id, legenda: p.caption, url: p.url, publicado_em: p.at ? formatDateTimePt(p.at) : '' })) ?? []));
+  // TEMPORÁRIO: mede se a chave pode consultar quem segue. Sai no próximo commit.
+  await Promise.all(instagram.map((a) => zernioFetch(`/v1/accounts/${a._id}/follow-status/0`).catch(() => null)));
   const people = (team.data ?? []) as { user_id: string; email: string; full_name: string | null; approved: boolean }[];
   return {
     ...(c.zernioOk ? {} : { aviso: 'A Zernio não respondeu agora: contas e modelos podem estar faltando.' }),
