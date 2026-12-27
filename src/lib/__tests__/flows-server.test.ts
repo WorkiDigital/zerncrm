@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const zernioFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/zernio', () => ({ zernioFetch }));
+const pushToTeam = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/server/push-team', () => ({ pushToTeam }));
 
 import { handleInbound, humanReplied, runDue, sendBody } from '@/lib/server/flows';
 import type { FlowGraph, FlowInbound, FlowNode, FlowPerson } from '@/lib/flows/types';
@@ -47,6 +49,8 @@ const ok = (over: object = {}) => ({ status: 'ok', person: person(), first: fals
 const sent = () => zernioFetch.mock.calls.map(([path, init]) => ({ path, ...JSON.parse(init.body) }));
 
 beforeEach(() => {
+  pushToTeam.mockReset();
+  pushToTeam.mockResolvedValue({ sent: 1, removed: 0, failed: 0 });
   zernioFetch.mockReset();
   zernioFetch.mockImplementation(async () => Response.json({ success: true }));
 });
@@ -311,5 +315,29 @@ describe('registro para o painel de Resultados', () => {
     const d = db([ok({ flows: [mute], session: { ...session, flow: mute } })]);
     expect(await handleInbound(d.client, 'tk', event({ text: 'tem outra data?' }))).toBe('still_waiting');
     expect(d.committed()).toEqual([{ events: [{ flowId: F, nodeId: 'q', kind: 'unknown', detail: 'tem outra data?' }] }]);
+  });
+});
+
+describe('robô chama a equipe', () => {
+  const calls = flow({ nodes: [node('t', 'trigger', { trigger: 'keyword', keywords: [{ value: 'curso', match: 'contains' }] }), node('h', 'handoff')], edges: [link('t', 'h')] });
+  it('avisa os celulares depois de gravar, no canal da conversa', async () => {
+    const d = db([ok({ flows: [calls] })]);
+    await handleInbound(d.client, 'tk', event());
+    expect(pushToTeam).toHaveBeenCalledTimes(1);
+    expect(pushToTeam.mock.calls[0].slice(1)).toEqual(['tk', expect.objectContaining({ title: '🙋 Pessoa Teste precisa de atendimento', body: 'quero o curso' }), 'instagram']);
+  });
+  it('aviso que falha não derruba o fluxo, e conversa normal não avisa', async () => {
+    pushToTeam.mockRejectedValueOnce(new Error('push fora'));
+    const d = db([ok({ flows: [calls] })]);
+    expect(await handleInbound(d.client, 'tk', event())).toBe('started');
+    pushToTeam.mockClear();
+    await handleInbound(db([ok()]).client, 'tk', event());
+    expect(pushToTeam).not.toHaveBeenCalled();
+  });
+  it('também quando o prazo acaba e o próximo bloco é a equipe', async () => {
+    const late = flow({ nodes: [node('q', 'question', { amount: 1, unit: 'hours' }), node('h', 'handoff')], edges: [link('q', 'h', 'timeout')] });
+    const d = db([], [{ person: person(), session: { id: 'S1', nodeId: 'q', waiting: 'reply', vars: {}, flow: late } }]);
+    await runDue(d.client, 'tk');
+    expect(pushToTeam.mock.calls[0][2]).toMatchObject({ body: 'O robô passou a conversa para a equipe.' });
   });
 });

@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { after, NextResponse } from 'next/server';
 import { inboundFromWebhook } from '@/lib/flows/inbound';
-import { buildPushPayload, verifyZernioSignature, type PushPayload } from '@/lib/push';
+import { buildPushPayload, verifyZernioSignature } from '@/lib/push';
 import { handleInbound, runDue } from '@/lib/server/flows';
-import { pushConfigured, sendPush, type PushTarget } from '@/lib/server/push';
+import { pushToTeam } from '@/lib/server/push-team';
 import { saveLeads, sessionlessDb } from '@/lib/server/server-leads';
 import { leadFromWebhook } from '@/lib/webhook-lead';
 
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
   }
 
   // Uma coisa não derruba a outra: o lead é gravado mesmo se o push falhar, e o contrário.
-  const [lead, push] = await Promise.all([saveLead(db, token, event), notify(db, token, payload)]);
+  const [lead, push] = await Promise.all([saveLead(db, token, event), pushToTeam(db, token, payload)]);
   flows();
   if (!push) return NextResponse.json({ error: 'Não foi possível ler os aparelhos.', lead }, { status: 500 });
   return NextResponse.json({ ok: true, lead, ...push });
@@ -76,23 +76,4 @@ async function saveLead(db: SupabaseClient, token: string, event: unknown): Prom
     console.error('webhook: lead não gravado', err instanceof Error ? err.message : err);
     return 'error';
   }
-}
-
-async function notify(
-  db: SupabaseClient,
-  token: string,
-  payload: PushPayload,
-): Promise<{ sent: number; removed: number; failed: number } | null> {
-  const none = { sent: 0, removed: 0, failed: 0 };
-  if (!pushConfigured()) return none;
-  // Mensagem recebida é atividade nova: quem foi excluído e escreveu de novo volta ao CRM, então avisa.
-  const { data, error } = await db.rpc('push_webhook_targets', { p_token: token });
-  if (error) return null;
-  const targets = (data ?? []) as PushTarget[];
-  if (!targets.length) return none;
-  const result = await sendPush(targets, payload);
-  if (result.gone.length) {
-    await db.rpc('push_webhook_prune', { p_token: token, p_endpoints: result.gone });
-  }
-  return { sent: result.sent, removed: result.gone.length, failed: result.failed };
 }

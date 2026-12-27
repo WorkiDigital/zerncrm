@@ -15,7 +15,7 @@ export function RadarBadge({ lead, className }: { lead: Lead; className?: string
   const state = radarState(lead);
   const label = describeRadar(state);
   if (!state || !label) return null;
-  const Icon = state.kind === 'waiting' ? BellRing : Snowflake;
+  const Icon = state.kind === 'cooling' ? Snowflake : BellRing;
   return (
     <span
       title={label.title}
@@ -32,8 +32,8 @@ export function RadarBadge({ lead, className }: { lead: Lead; className?: string
 }
 
 const CHIPS: { value: Exclude<RadarFilter, ''>; label: string; title: string; key: keyof RadarCounts }[] = [
-  { value: 'waiting', label: 'Esperando resposta', title: 'O lead escreveu há 1 h ou mais e ninguém respondeu', key: 'waiting' },
-  { value: 'late', label: 'Críticos', title: 'Esperando há 24 h ou mais, ou sem retorno há 7 dias ou mais', key: 'late' },
+  { value: 'waiting', label: 'Esperando resposta', title: 'O robô chamou a equipe, ou o lead escreveu há 1 h ou mais, e ninguém respondeu', key: 'waiting' },
+  { value: 'late', label: 'Críticos', title: 'O robô chamou a equipe há 1 h ou mais, esperando há 24 h ou mais, ou sem retorno há 7 dias ou mais', key: 'late' },
   { value: 'cooling', label: 'Esfriando', title: 'Nossa última mensagem tem 2 dias ou mais e o lead não voltou', key: 'cooling' },
 ];
 

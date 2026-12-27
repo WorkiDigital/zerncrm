@@ -40,7 +40,7 @@ const PAGE = 1000;
 
 /** Colunas da lista. Sem o texto da última mensagem: o conteúdo da conversa só sai em `verLead`. */
 const LIST_COLUMNS =
-  'id, name, phone, username, platform, stage_id, owner_id, source, form_answers, deal_value, closed_reason, call_at, date_type_id, next_action, next_action_at, last_message_at, last_direction, stage_changed_at, created_at';
+  'id, name, phone, username, platform, stage_id, owner_id, source, form_answers, deal_value, closed_reason, call_at, date_type_id, next_action, next_action_at, last_message_at, last_direction, team_called_at, stage_changed_at, created_at';
 
 type ListLead = Pick<
   Lead,
@@ -61,6 +61,7 @@ type ListLead = Pick<
   | 'next_action_at'
   | 'last_message_at'
   | 'last_direction'
+  | 'team_called_at'
   | 'stage_changed_at'
   | 'created_at'
 >;
@@ -458,7 +459,7 @@ export async function leadsQuePrecisamDeAtencao(ctx: McpContext, args: AtencaoAr
   for (const lead of leads) {
     if (base.stageById.get(lead.stage_id)?.kind !== 'open') continue;
     const state = radarState(lead, ctx.now);
-    if (state?.kind === 'waiting') waiting.push({ lead, ms: state.ms, late: state.level === 'late' });
+    if (state?.kind === 'waiting' || state?.kind === 'called') waiting.push({ lead, ms: state.ms, late: state.level === 'late' });
     if (state?.kind === 'cooling') cooling.push({ lead, ms: state.ms, late: state.level === 'late' });
     if (lead.next_action_at) {
       const due = Date.parse(lead.next_action_at);
@@ -477,7 +478,7 @@ export async function leadsQuePrecisamDeAtencao(ctx: McpContext, args: AtencaoAr
       acoes_atrasadas: overdue.length,
     },
     regra:
-      'Esperando: a última mensagem é do lead há 1 h ou mais (crítico com 24 h). Esfriando: a última é da equipe há 2 dias ou mais (crítico com 7 dias). Só leads em etapas em andamento.',
+      'Esperando: a última mensagem é do lead há 1 h ou mais (crítico com 24 h), ou o robô chamou a equipe e ninguém respondeu (crítico com 1 h). Esfriando: a última é da equipe há 2 dias ou mais (crítico com 7 dias). Só leads em etapas em andamento.',
     criticos: tipo === 'todos' || tipo === 'criticos' ? show(critical) : null,
     esperando_resposta: tipo === 'todos' || tipo === 'esperando' ? show(byLongest(waiting)) : null,
     esfriando: tipo === 'todos' || tipo === 'esfriando' ? show(byLongest(cooling)) : null,

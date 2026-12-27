@@ -277,6 +277,7 @@ export type LeadPatch = Partial<
     | 'date_type_id'
     | 'next_action'
     | 'next_action_at'
+    | 'team_called_at'
   >
 >;
 

@@ -4,6 +4,8 @@ import { entryStart, findEntry, nextNode, startsByWord } from '@/lib/flows/match
 import { BACK_WORDS, forChannel, LIST_BUTTON, MEDIA_BURST_MS, MEDIA_REPLY, STOP_REPLY, STOP_WORDS } from '@/lib/flows/message';
 import { FlowBusy, isQueued, needsText, optionTitle, replyEvent, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
 import { durationMs, type FlowEvent, type FlowGraph, type FlowInbound, type FlowNode, type FlowPerson } from '@/lib/flows/types';
+import { teamCallPayload } from '@/lib/push';
+import { pushToTeam } from '@/lib/server/push-team';
 import { zernioFetch } from '@/lib/server/zernio';
 import { buildCtaUrlBody, buildListBody } from '@/lib/whatsapp/interactive';
 
@@ -241,6 +243,11 @@ const outcomeRow = (o: Outcome, sessionId: string | null) => ({
   },
 });
 
+/** O robô passou a pessoa para a equipe: avisa nos celulares. Falha aqui não desfaz nada. */
+async function callTeam(db: SupabaseClient, token: string, person: FlowPerson, said: string) {
+  await pushToTeam(db, token, teamCallPayload(person, said), person.platform).catch((err) => console.error('flows: aviso à equipe', err));
+}
+
 /** Uma mensagem ou um comentário que chegou. Devolve o que fez, para o registro. */
 export async function handleInbound(db: SupabaseClient, token: string, event: FlowInbound): Promise<string> {
   let begin: Begin = { status: 'busy' };
@@ -337,6 +344,7 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
   } finally {
     // Sempre solta a pessoa, mesmo se algo falhou no caminho.
     await commit(db, token, person, result);
+    if (result.handoff) await callTeam(db, token, person, event.text);
   }
 }
 
@@ -386,7 +394,9 @@ export async function runDue(db: SupabaseClient, token: string, limit = 5): Prom
       } catch (err) {
         console.error('flows: relógio', err instanceof Error ? err.message : err);
       } finally {
-        await commit(db, token, person, result).catch((err) => console.error('flows:', err));
+        await commit(db, token, person, result)
+          .then(() => (result.handoff ? callTeam(db, token, person, '') : undefined))
+          .catch((err) => console.error('flows:', err));
       }
     }),
   );

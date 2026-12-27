@@ -64,7 +64,7 @@ export function leadMatches(lead: Lead, f: LeadFilters, ctx: FilterContext): boo
     if (campaign !== f.campaign) return false;
   }
   const open = ctx.openStageIds.has(lead.stage_id);
-  if (f.waiting && !(open && lead.last_direction === 'incoming')) return false;
+  if (f.waiting && !(open && (lead.last_direction === 'incoming' || lead.team_called_at))) return false;
   if (f.overdue && !(open && dueState(lead.next_action_at, ctx.now) === 'overdue')) return false;
   if (f.window && !(open && matchesWindowFilter(freeWindow(lead, ctx.now), f.window))) return false;
   if (f.radar && !(open && matchesRadarFilter(radarState(lead, ctx.now), f.radar))) return false;

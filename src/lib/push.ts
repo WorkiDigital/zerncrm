@@ -12,7 +12,7 @@ export interface PushPayload {
   tag: string;
   /** Para onde o toque na notificação leva. */
   url: string;
-  /** Teste: aparece mesmo com o CRM aberto na frente. */
+  /** Aparece mesmo com o CRM aberto na frente: teste e robô chamando a equipe. */
   force?: boolean;
 }
 
@@ -70,6 +70,21 @@ function mediaBody(message: Record<string, unknown>): string {
 export function senderPhone(event: unknown): string {
   const sender = obj(obj(obj(event).message).sender);
   return (str(sender.id) || str(sender.username)).replace(/\D/g, '');
+}
+
+/** Notificação de quando o robô passa a pessoa para a equipe. Substitui o aviso comum da mesma conversa. */
+export function teamCallPayload(
+  person: { name: string | null; username: string | null; phone: string | null; accountId: string; conversationId: string },
+  said: string,
+): PushPayload {
+  const name = person.name?.trim() || person.username?.trim() || person.phone || 'Uma pessoa';
+  return {
+    title: `🙋 ${truncate(name, 40)} precisa de atendimento`,
+    body: said.trim() ? truncate(said) : 'O robô passou a conversa para a equipe.',
+    tag: `conv:${person.conversationId}`,
+    url: conversationUrl(person.accountId, person.conversationId),
+    force: true,
+  };
 }
 
 /**

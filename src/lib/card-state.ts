@@ -32,7 +32,7 @@ const NONE: CardAlert = { level: null, text: '', alert: false };
 
 /**
  * Resume o estado do cartão em UMA linha e UMA cor. Ordem: o mais urgente ganha
- * (espera crítica, ação ou data marcada atrasada, janela grátis por fechar, espera em
+ * (robô chamou a equipe, espera crítica, ação ou data marcada atrasada, janela grátis por fechar, espera em
  * atenção, ação de hoje). Sem
  * alerta, mostra o próximo compromisso em cinza. Só vale para leads em andamento.
  */
@@ -46,10 +46,13 @@ export function cardAlert(
   const dateName = dateType?.name ?? 'Call';
   const dateOnly = dateType?.date_only ?? false;
 
-  const radar = describeRadar(radarState(lead, now));
+  const state = radarState(lead, now);
+  const radar = describeRadar(state);
   const action = lead.next_action ? dueState(lead.next_action_at, now) : null;
   const call = lead.call_at ? dueState(lead.call_at, now, dateOnly) : null;
 
+  // Alguém prometido pelo robô vem antes de tudo.
+  if (radar && state?.kind === 'called') return { level: radar.tone, text: radar.text, alert: true };
   if (radar?.tone === 'red') return { level: 'red', text: radar.text, alert: true };
   if (action === 'overdue') return { level: 'red', text: `${lead.next_action} · atrasada`, alert: true };
   if (call === 'overdue') {

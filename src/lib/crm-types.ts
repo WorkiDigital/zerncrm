@@ -73,6 +73,8 @@ export interface Lead {
   first_reply_at: string | null;
   engaged_at: string | null;
   last_direction: 'incoming' | 'outgoing' | null;
+  /** O robô chamou a equipe nesta hora e ninguém respondeu ainda. */
+  team_called_at?: string | null;
   messages_synced_at: string | null;
   ledger_synced_at: string | null;
   /** Lead ID da Meta (formulário do anúncio), achado pelo telefone. */
