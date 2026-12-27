@@ -30,6 +30,8 @@ export interface BoardHandle {
   /** Ponto do quadro no meio do que está na tela. */
   center: () => { x: number; y: number };
   focus: (id: string) => void;
+  /** Mostra o desenho inteiro, depois de organizar. */
+  fit: () => void;
 }
 
 interface Extra {
@@ -173,6 +175,7 @@ function Board({ ref, nodes, edges, selectedId, onSelect, onMoveStart, onMove, o
   const context = useMemo(() => ({ names, people, issues, visited, linked }), [names, people, issues, visited, linked]);
 
   useImperativeHandle(ref, () => ({
+    fit: () => void flow.fitView({ maxZoom: 1, padding: 0.08, duration: 300 }),
     center: () => {
       const r = document.querySelector('[data-flow-board]')!.getBoundingClientRect();
       const p = flow.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Copy, History, MoreHorizontal, Play, Plus, Power, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Copy, History, MoreHorizontal, Play, Plus, Power, Trash2, Undo2, Workflow } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/confirm-dialog';
 import { BlockPanel } from '@/components/flows/block-panel';
@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { loadFlowDraft, loadLiveVersion, saveFlowDraft, useFlowActions, useFlowStats, type FlowContext, type FlowDraft } from '@/hooks/useFlows';
 import { Autosave, signature, type SaveState } from '@/lib/flows/autosave';
 import { BLOCK_COLOR, BLOCK_W, cleanEdges, connect, DRAG_TYPE, freeSpot, lastInLine, MORE_BLOCKS, newBlock, PALETTE } from '@/lib/flows/blocks';
+import { arrange } from '@/lib/flows/layout';
 import { TYPE_LABEL, type FlowEdge, type FlowNode, type FlowNodeData, type NodeType } from '@/lib/flows/types';
 import { outputsOf, validateFlow, type FlowIssue } from '@/lib/flows/validate';
 import { cn } from '@/lib/utils';
@@ -180,6 +181,14 @@ export function FlowEditor({ draft, ctx, onReload }: { draft: FlowDraft; ctx: Fl
     setMode('edit');
     setSelected(block.id);
     if (!at) requestAnimationFrame(() => requestAnimationFrame(() => board.current?.focus(block.id)));
+  }
+  /** Só muda os lugares; o Desfazer volta tudo como estava. */
+  function organize() {
+    const at = arrange(doc.nodes, doc.edges);
+    if (doc.nodes.every((n) => at.get(n.id)?.x === n.position.x && at.get(n.id)?.y === n.position.y)) return board.current?.fit();
+    change((d) => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, position: at.get(n.id) ?? n.position })) }));
+    requestAnimationFrame(() => requestAnimationFrame(() => board.current?.fit()));
+    toast.success('Blocos organizados. O Desfazer volta como estava.');
   }
   const setData = (id: string, data: FlowNodeData) =>
     change((d) => {
@@ -364,6 +373,9 @@ export function FlowEditor({ draft, ctx, onReload }: { draft: FlowDraft; ctx: Fl
             onRemoveNode={removeNode}
             onDropBlock={addBlock}
           />
+          <Button variant="outline" className="absolute top-3 right-3 h-10 bg-[var(--chat-surface)] shadow-sm" onClick={organize} disabled={save === 'conflict' || doc.nodes.length < 2} title="Arruma os blocos em colunas. Não muda textos nem ligações.">
+            <Workflow /> Organizar
+          </Button>
           <p className="pointer-events-none absolute bottom-3 left-4 hidden max-w-md text-xs leading-normal text-muted-foreground lg:block">
             Mova os blocos pelo corpo. Puxe a bolinha dourada até outro bloco para ligar.
           </p>
