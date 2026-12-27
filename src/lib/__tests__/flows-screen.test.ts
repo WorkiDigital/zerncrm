@@ -230,7 +230,9 @@ describe('aviso da Zernio no formato do motor', () => {
     expect(from({ attachments: [{ type: 'template', payload: { generic: { elements: [] } } }] }, { noRenderableContent: true })).toBeNull();
     expect(from({ attachments: [{ type: 'share', originalType: 'story_mention' }] }, { isStoryMention: true })).toMatchObject({ shared: true, text: '' });
     expect(from({ attachments: [{ type: 'video', originalType: 'ig_reel' }] })).toMatchObject({ shared: true });
+    expect(from({ attachments: [{ type: 'audio' }] })).toMatchObject({ media: true });
     expect(from({ attachments: [{ type: 'audio' }] })?.shared).toBeUndefined();
+    expect(from({ text: 'meu rosto', attachments: [{ type: 'image' }] })?.media).toBeUndefined();
     expect(from({ text: 'olha esse', attachments: [{ type: 'share', originalType: 'ig_post' }] })?.shared).toBeUndefined();
     expect(from({ attachments: [] }, { noRenderableContent: true, postbackPayload: 'zf' })).toMatchObject({ payload: 'zf' });
   });

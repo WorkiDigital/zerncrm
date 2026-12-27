@@ -66,6 +66,13 @@ const WINDOW_MS = 24 * 3_600_000;
 /** Espera curta roda na hora; a longa vai para o relógio, que confere de minuto em minuto. */
 const INLINE_MS = 20_000;
 
+/** A pergunta espera texto: tem opções, ou a resposta vai ser guardada. Pergunta que pede uma foto para a equipe fica de fora. */
+export function needsText(flow: Pick<FlowGraph, 'nodes' | 'edges'>, nodeId: string): boolean {
+  const node = flow.nodes.find((n) => n.id === nodeId);
+  if (node?.type !== 'question') return false;
+  return (node.data.options ?? []).some((o) => o.title.trim()) || nextNode(flow, nodeId)?.type === 'setField';
+}
+
 /** O que uma Condição pode conferir sobre a pessoa. */
 export function varsOf(person: FlowPerson, fields: Record<string, string>, vars: Record<string, string>): Record<string, string> {
   const name = (person.name ?? '').trim();

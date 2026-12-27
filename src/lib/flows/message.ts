@@ -7,6 +7,11 @@ export const STOP_WORDS = new Set(['sair', 'parar', 'pare', 'stop', 'descadastra
 export const BACK_WORDS = new Set(['voltar', 'start']);
 export const STOP_REPLY = 'Pronto, você não vai mais receber mensagens automáticas. Para voltar a receber, escreva VOLTAR.';
 
+/** A pessoa respondeu uma pergunta com áudio ou foto. */
+export const MEDIA_REPLY = 'Não consigo ouvir áudio nem ver foto por aqui. Pode escrever?';
+/** Várias fotos mandadas juntas chegam como mensagens separadas: dentro deste tempo valem por uma. */
+export const MEDIA_BURST_MS = 20_000;
+
 /** Acima disso, as opções não cabem em botões no WhatsApp. */
 export const WA_BUTTONS = 3;
 /** Linhas que cabem na lista de tocar do WhatsApp. */

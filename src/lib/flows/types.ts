@@ -154,6 +154,8 @@ export interface FlowInbound {
   payload: string | null;
   /** Menção em story ou publicação compartilhada, sem texto: não é resposta a uma pergunta. */
   shared?: true;
+  /** Só áudio, foto, vídeo ou arquivo, sem texto. */
+  media?: true;
   at: string;
   commentId?: string;
   postId?: string;

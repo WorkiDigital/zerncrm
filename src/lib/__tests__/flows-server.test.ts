@@ -74,6 +74,51 @@ describe('mensagem que chega', () => {
     expect(await handleInbound(d.client, 'tk', event({ text: '(11) 90000-0000' }))).toBe('resumed');
     expect(d.committed()[1]).toMatchObject({ fields: { telefone: '11900000000' } });
   });
+  describe('áudio ou foto no lugar da resposta', () => {
+    const media = event({ text: '', media: true });
+    const waiting = (vars: Record<string, string> = {}, f = flow()) => ({ session: { id: 'S1', nodeId: 'q', waiting: 'reply', vars, flow: f } });
+    const ago = (s: number) => ({ comentario: 'live', pediu_texto_em: new Date(Date.now() - s * 1000).toISOString() });
+
+    it('na primeira vez pede para escrever e continua na mesma pergunta, com o prazo de novo', async () => {
+      const f = flow();
+      f.nodes[1].data.amount = 10;
+      f.nodes[1].data.unit = 'minutes';
+      const d = db([ok(waiting({ comentario: 'live' }, f))]);
+      expect(await handleInbound(d.client, 'tk', media)).toBe('asked_text');
+      expect(sent()).toEqual([{ path: '/v1/inbox/conversations/u1/messages', accountId: 'IG', message: 'Não consigo ouvir áudio nem ver foto por aqui. Pode escrever?' }]);
+      const r = d.committed()[0] as unknown as { session: { wakeAt: string; vars: object } };
+      expect(r).toMatchObject({ events: [{ kind: 'sent', nodeId: 'q' }], session: { id: 'S1', version: 3, status: 'waiting', nodeId: 'q', waiting: 'reply', vars: { comentario: 'live', pediu_texto_em: expect.any(String) } } });
+      expect(Date.parse(r.session.wakeAt) - Date.now()).toBeGreaterThan(590_000);
+    });
+    it('fotos mandadas juntas valem por uma; a segunda vez depois do pedido passa para a equipe, sem outra mensagem', async () => {
+      const burst = db([ok(waiting(ago(5)))]);
+      expect(await handleInbound(burst.client, 'tk', media)).toBe('still_waiting');
+      expect(burst.committed()).toEqual([{}]);
+      const d = db([ok(waiting(ago(40)))]);
+      expect(await handleInbound(d.client, 'tk', media)).toBe('handoff');
+      expect(d.committed()[0]).toMatchObject({ handoff: true, events: [{ kind: 'handoff' }], session: { id: 'S1', status: 'done' } });
+      expect(zernioFetch).not.toHaveBeenCalled();
+    });
+    it('quem escreve depois do pedido segue o fluxo, e a conta zera', async () => {
+      const d = db([ok(waiting(ago(40)))]);
+      expect(await handleInbound(d.client, 'tk', event({ text: '(11) 90000-0000' }))).toBe('resumed');
+      const r = d.committed()[0] as unknown as { fields: object; session: { vars: object } };
+      expect(r.fields).toEqual({ telefone: '11900000000' });
+      expect(r.session.vars).not.toHaveProperty('pediu_texto_em');
+    });
+    it('fora de um fluxo não responde, e pergunta que pede foto para a equipe aceita a foto', async () => {
+      expect(await handleInbound(db([ok()]).client, 'tk', media)).toBe('ignored');
+      const photo = flow({ nodes: [node('t', 'trigger'), node('q', 'question', { messages: [{ text: 'Mande uma foto.' }] }), node('h', 'handoff')], edges: [link('t', 'q'), link('q', 'h')] });
+      expect(await handleInbound(db([ok(waiting({}, photo))]).client, 'tk', media)).toBe('resumed');
+      expect(zernioFetch).not.toHaveBeenCalled();
+    });
+    it('se o pedido não sair, registra a falha e continua esperando', async () => {
+      zernioFetch.mockImplementation(async () => Response.json({ error: 'x' }, { status: 500 }));
+      const d = db([ok(waiting())]);
+      expect(await handleInbound(d.client, 'tk', media)).toBe('asked_text');
+      expect(d.committed()[0]).toMatchObject({ events: [{ kind: 'failed' }], session: { status: 'waiting' } });
+    });
+  });
   it('parada em um botão, a palavra de um fluxo começa de novo; outro texto continua esperando', async () => {
     const menu = flow({
       id: G, nodes: [node('t', 'trigger'), node('m', 'message', { messages: [{ text: 'Escolha' }], options: [{ id: 'a', title: 'Agendar' }] }), node('x', 'message', { messages: [{ text: 'ok' }] })],

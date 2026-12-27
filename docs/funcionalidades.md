@@ -106,6 +106,7 @@ Quem só preencheu o formulário do anúncio, sem conversar, vira um card em "No
 - **Publicar** confere o fluxo antes: erro impede, aviso só alerta. Quem está no meio termina na versão em que começou.
 - **Atendente e robô:** quando alguém da equipe responde pelo CRM, os fluxos param naquela conversa por 24 horas. O botão **Devolver ao robô**, na conversa, desfaz.
 - **Mensagem sem conteúdo** do Instagram é ignorada, e compartilhar um post ou marcar a conta em um story no meio de uma pergunta não conta como resposta: o fluxo continua esperando.
+- **Áudio ou foto no lugar da resposta:** o robô escreve "Não consigo ouvir áudio nem ver foto por aqui. Pode escrever?" e continua esperando. Na segunda vez seguida, passa a conversa para a equipe. Vale nas perguntas com opções ou com a resposta guardada; pergunta que pede uma foto para a equipe não muda.
 - **PARAR** ou **SAIR** tira a pessoa de todos os fluxos; **VOLTAR** traz de volta.
 - **Resultados:** entradas, leads, mensagens e quantas pessoas passaram em cada bloco.
 - **Telefone digitado:** se o número já é de outro card, ou de um contato excluído, esse outro contato não muda. Quem digitou ganha o próprio card, com o número em **Respostas** ("Telefone informado") e o aviso para confirmar com a pessoa. O mesmo vale quando o número é diferente do que já está no card.

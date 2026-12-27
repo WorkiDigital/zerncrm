@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { plain } from '@/lib/flows/fields';
 import { entryStart, findEntry, nextNode, startsByWord } from '@/lib/flows/match';
-import { BACK_WORDS, forChannel, LIST_BUTTON, STOP_REPLY, STOP_WORDS } from '@/lib/flows/message';
-import { optionTitle, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
-import type { FlowEvent, FlowGraph, FlowInbound, FlowNode, FlowPerson } from '@/lib/flows/types';
+import { BACK_WORDS, forChannel, LIST_BUTTON, MEDIA_BURST_MS, MEDIA_REPLY, STOP_REPLY, STOP_WORDS } from '@/lib/flows/message';
+import { needsText, optionTitle, resumeFrom, runFlow, type FlowDeps, type FlowRunResult, type OutMessage } from '@/lib/flows/run';
+import { durationMs, type FlowEvent, type FlowGraph, type FlowInbound, type FlowNode, type FlowPerson } from '@/lib/flows/types';
 import { zernioFetch } from '@/lib/server/zernio';
 import { buildCtaUrlBody, buildListBody } from '@/lib/whatsapp/interactive';
 
@@ -25,6 +25,8 @@ type Begin =
   | { status: 'ok'; person: FlowPerson; first: boolean; flows: FlowGraph[]; session: SessionRow | null };
 
 const BUSY_TRIES = 25;
+/** Quando o robô pediu para a pessoa escrever, no lugar do áudio ou da foto. */
+const MEDIA_AT = 'pediu_texto_em';
 const MAX_JUMPS = 5;
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -215,10 +217,36 @@ export async function handleInbound(db: SupabaseClient, token: string, event: Fl
     const tapped = entry?.handle !== undefined;
     // No meio de um fluxo, compartilhar um post ou marcar a conta em um story não responde a pergunta.
     if (session && event.shared) return (did = 'still_waiting');
+    // Áudio ou foto no lugar da resposta: pede para escrever e continua esperando; na segunda vez, passa para a equipe.
+    if (session?.waiting === 'reply' && event.media && needsText(session.flow, session.nodeId)) {
+      const asked = Date.parse(session.vars[MEDIA_AT] ?? '');
+      if (Date.now() - asked < MEDIA_BURST_MS) return (did = 'still_waiting');
+      const at = { flowId: session.flow.id, nodeId: session.nodeId };
+      const row = { id: session.id, flowId: session.flow.id, version: session.flow.version };
+      if (asked) {
+        result = { handoff: true, events: [{ ...at, kind: 'handoff', detail: 'Respondeu duas vezes com áudio ou foto.' }], session: { ...row, status: 'done' } };
+        return (did = 'handoff');
+      }
+      const failure = await depsFor(db, token, person, () => session.flow)
+        .send({ text: MEDIA_REPLY })
+        .then(() => null, (err: unknown) => (err instanceof Error ? err.message : String(err)));
+      const node = session.flow.nodes.find((n) => n.id === session.nodeId);
+      const ms = durationMs(node?.data.amount, node?.data.unit);
+      result = {
+        events: [failure ? { ...at, kind: 'failed', detail: failure } : { ...at, kind: 'sent' }],
+        // O prazo da pergunta recomeça: a pessoa acabou de receber o pedido.
+        session: {
+          ...row, status: 'waiting', nodeId: session.nodeId, waiting: 'reply', wakeAt: ms ? new Date(Date.now() + ms).toISOString() : null,
+          vars: { ...session.vars, [MEDIA_AT]: new Date().toISOString() },
+        },
+      };
+      return (did = 'asked_text');
+    }
     if (session && event.kind === 'message' && !tapped) {
       const back = resumeFrom(session.flow, session, { text: event.text });
       if (back) {
-        const vars = { ...session.vars, ...base, mensagem: optionTitle(session.flow, session.nodeId, event.text) ?? event.text };
+        const vars: Record<string, string> = { ...session.vars, ...base, mensagem: optionTitle(session.flow, session.nodeId, event.text) ?? event.text };
+        delete vars[MEDIA_AT];
         result = outcomeRow(await runAll(db, token, { flow: session.flow, person, vars, start: back.start, started: false }, flows), session.id);
         return (did = 'resumed');
       }

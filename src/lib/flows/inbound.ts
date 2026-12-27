@@ -77,7 +77,7 @@ export function inboundFromWebhook(event: unknown): FlowInbound | null {
     phone: platform === 'whatsapp' && digits.length >= 8 ? `+${digits}` : null,
     text: str(m.text),
     payload,
-    ...(shared ? { shared } : {}),
+    ...(shared ? { shared } : silent && files.length > 0 ? { media: true } : {}),
     at: str(m.sentAt) || str(root.timestamp) || now(),
   };
 }
