@@ -146,11 +146,18 @@ export function answersOf(flow: Pick<FlowGraph, 'nodes'>, fields: Record<string,
 
 const wordsOf = (text: string) => plain(text).split(/[^a-z0-9]+/).filter(Boolean);
 
+/** Palavras que não mudam o sentido de uma escolha: "às 13h, por favor" é "13h". Na dúvida, a palavra fica de fora desta lista. */
+const LINKING = new Set(
+  ('a o as os um uma e de do da dos das no na nos nas em ao aos para pra pro por com eu me mim meu minha que quero queria gostaria ' +
+    'prefiro escolho acho seria pode ser posso consigo vou esta ta otimo perfeito mesmo favor sim ok oi ola bom boa dia tarde noite obrigado obrigada horario hora horas melhor fica').split(' '),
+);
+
 /**
  * Botão que a pessoa escolheu, tocando ou escrevendo: o título, o número, parte do título ("sim" para "Quero sim")
  * ou o título no meio da frase. Na dúvida entre dois botões, nenhum.
+ * Com `strict`, o título no meio da frase só vale se o resto for palavra de ligação: "quero reservar mas estou grávida" não é "Quero reservar".
  */
-export function chosenOption(data: FlowNodeData, text: string): string | null {
+export function chosenOption(data: FlowNodeData, text: string, strict = false): string | null {
   const said = plain(text);
   const taps = (data.options ?? []).filter((o) => !o.url);
   const exact = taps.find((o) => plain(o.title) === said) ?? (/^\d{1,2}$/.test(said) ? taps[Number(said) - 1] : undefined);
@@ -163,7 +170,23 @@ export function chosenOption(data: FlowNodeData, text: string): string | null {
     if (!title.length || mine.includes('nao') !== title.includes('nao')) return false;
     return mine.every((w) => title.includes(w)) || title.every((w) => mine.includes(w));
   });
-  return close.length === 1 ? close[0].id : null;
+  if (close.length !== 1) return null;
+  const title = wordsOf(close[0].title);
+  return strict && !mine.every((w) => title.includes(w) || LINKING.has(w)) ? null : close[0].id;
+}
+
+/**
+ * O botão escolhido na pergunta. Se a frase traz outro assunto, ela segue inteira por “Outra resposta”, onde o fluxo a lê.
+ * Sem essa saída, ou se ela leva ao mesmo lugar que o botão, vale o título no meio da frase, para ninguém ficar sem resposta.
+ */
+function pickedOption(flow: Pick<FlowGraph, 'nodes' | 'edges'>, nodeId: string, text: string): string | null {
+  const data = flow.nodes.find((n) => n.id === nodeId)?.data;
+  if (!data) return null;
+  const sure = chosenOption(data, text, true);
+  if (sure) return sure;
+  const loose = chosenOption(data, text);
+  const other = nextNode(flow, nodeId);
+  return loose && (!other || nextNode(flow, nodeId, optionHandle(loose))?.id === other.id) ? loose : null;
 }
 
 /** O bloco de mensagem espera a pessoa quando tem botão de resposta e alguma saída ligada, seja a do botão ou “Outra resposta”. */
@@ -418,10 +441,9 @@ export async function runFlow(input: {
 }
 
 /** O nome do botão que a pessoa escolheu, para guardar “R$ 20 a 40 mil” e não “2”. */
-export const optionTitle = (flow: Pick<FlowGraph, 'nodes'>, nodeId: string, text: string): string | null => {
-  const data = flow.nodes.find((n) => n.id === nodeId)?.data;
-  const id = data && chosenOption(data, text);
-  return (id && data.options?.find((o) => o.id === id)?.title) || null;
+export const optionTitle = (flow: Pick<FlowGraph, 'nodes' | 'edges'>, nodeId: string, text: string): string | null => {
+  const id = pickedOption(flow, nodeId, text);
+  return (id && flow.nodes.find((n) => n.id === nodeId)?.data.options?.find((o) => o.id === id)?.title) || null;
 };
 
 const PHRASE_MAX = 120;
@@ -465,7 +487,7 @@ export function resumeFrom(
   }
   if (wait.waiting === 'time') return null;
   if (node.type === 'message' || waitsForOption(flow, node.id)) {
-    const picked = chosenOption(node.data, reply.text);
+    const picked = pickedOption(flow, node.id, reply.text);
     const branch = picked && nextNode(flow, node.id, optionHandle(picked));
     if (branch) return { start: branch, timedOut: false };
     // Escreveu outra coisa, ou o botão não leva a lugar nenhum: segue a saída normal, se houver; senão continua esperando.

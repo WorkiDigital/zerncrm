@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fieldSlug, parseField } from '@/lib/flows/fields';
 import { findEntry, keywordHit, optionPayload } from '@/lib/flows/match';
-import { chosenOption, resumeFrom, runFlow, type FlowDeps } from '@/lib/flows/run';
+import { chosenOption, optionTitle, resumeFrom, runFlow, type FlowDeps } from '@/lib/flows/run';
 import type { FlowEdge, FlowGraph, FlowInbound, FlowNode, FlowNodeData, FlowPerson, NodeType } from '@/lib/flows/types';
 import { validateFlow } from '@/lib/flows/validate';
 
@@ -276,6 +276,38 @@ describe('botão respondido por escrito', () => {
     expect(pick(['Quero'], 'não quero')).toBeNull();
     expect(pick(['Quero sim'], 'quanto custa?')).toBeNull();
     expect(pick(['Quero sim'], '👍')).toBeNull();
+  });
+});
+
+describe('frase que contém o nome de um botão', () => {
+  const ask = (...titles: string[]) => n('q', 'question', { ...msg('?'), options: titles.map((title, i) => ({ id: `o${i}`, title })) });
+  const text = n('t', 'condition', { conditions: [] });
+  const go = (f: FlowGraph, said: string) => ({ to: resumeFrom(f, { nodeId: 'q', waiting: 'reply' }, { text: said })?.start?.id ?? null, title: optionTitle(f, 'q', said) });
+  const areas = flow([ask('Lábios', 'Rugas', 'Outra área'), n('a', 'message'), text], ['q>a>opt:o0', 'q>a>opt:o1', 'q>a>opt:o2', 'q>t']);
+  const horas = flow([ask('9h', '13h', '17h'), n('a', 'message'), text], ['q>a>opt:o0', 'q>a>opt:o1', 'q>a>opt:o2', 'q>t']);
+  const reserva = flow([ask('Quero reservar', 'Preciso pensar', 'Tenho uma dúvida'), n('a', 'message'), text], ['q>a>opt:o0', 'q>a>opt:o1', 'q>a>opt:o2', 'q>t']);
+
+  it('com outro assunto junto, a frase inteira segue para “Outra resposta”', () => {
+    for (const [f, said] of [
+      [areas, 'fiz os lábios ontem e está roxo'], [areas, 'estou com muita dor nas rugas que apliquei'], [horas, 'às 13h comecei a ficar com febre'],
+      [horas, '17h não consigo'], [reserva, 'quero reservar mas estou grávida'], [reserva, 'tenho uma dúvida, estou com muita dor'],
+    ] as const) expect(go(f, said), said).toEqual({ to: 't', title: null });
+  });
+  it('só com palavras de ligação, continua valendo como o botão', () => {
+    for (const [f, said, title] of [
+      [horas, '13h', '13h'], [horas, 'às 13h, por favor', '13h'], [horas, 'pode ser 9h', '9h'], [horas, 'prefiro o horário das 17h', '17h'], [horas, '2', '13h'], [horas, '13h está ótimo', '13h'],
+      [areas, 'os lábios', 'Lábios'], [areas, 'quero lábios', 'Lábios'], [areas, 'RUGAS!', 'Rugas'],
+      [reserva, 'sim, quero reservar', 'Quero reservar'], [reserva, 'eu quero reservar, obrigada', 'Quero reservar'], [reserva, 'reservar', 'Quero reservar'],
+    ] as const) expect(go(f, said), said).toEqual({ to: 'a', title });
+  });
+  it('dois botões na mesma frase: nenhum', () => {
+    expect(go(areas, 'lábios e rugas')).toEqual({ to: 't', title: null });
+  });
+  it('sem saída para texto, ou com a mesma saída dos botões, vale o nome no meio da frase: ninguém fica sem resposta', () => {
+    const presa = flow([ask('Curso', 'Agenda'), n('a', 'message')], ['q>a>opt:o0', 'q>a>opt:o1']);
+    expect(go(presa, 'queria saber mais do curso de vocês')).toEqual({ to: 'a', title: 'Curso' });
+    const guarda = flow([ask('Até R$ 20 mil', 'R$ 20 a 40 mil'), n('a', 'setField', { field: 'x' })], ['q>a>opt:o0', 'q>a>opt:o1', 'q>a']);
+    expect(go(guarda, 'hoje eu faturo R$ 20 a 40 mil por mês')).toEqual({ to: 'a', title: 'R$ 20 a 40 mil' });
   });
 });
 
