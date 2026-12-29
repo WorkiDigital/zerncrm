@@ -6,10 +6,11 @@ import { toast } from 'sonner';
 import { useAccounts } from '@/hooks/useAccounts';
 import { usePipelines, useStages, useTags } from '@/hooks/useCrm';
 import { useTemplates } from '@/hooks/useTemplates';
+import { apiFetch } from '@/lib/api-client';
 import { SaveConflict } from '@/lib/flows/autosave';
 import { accountLabel, flowContextOf, type FlowListItem } from '@/lib/flows/context';
 import { stepsOf, type FlowResults } from '@/lib/flows/results';
-import type { FlowEdge, FlowNode, InstagramPost } from '@/lib/flows/types';
+import type { AdCampaign, FlowEdge, FlowNode, InstagramPost } from '@/lib/flows/types';
 import { createClient } from '@/lib/supabase/client';
 
 export type { FlowListItem };
@@ -71,6 +72,17 @@ export function useInstagramPosts(accountId: string) {
       if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Não foi possível carregar os posts agora.');
       return res.json();
     },
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+}
+
+/** Campanhas de mensagem da conta de anúncios, para escolher quais começam o fluxo. */
+export function useAdCampaigns(platform?: string) {
+  return useInfiniteQuery({
+    queryKey: ['flows', 'ads', platform ?? ''],
+    staleTime: 5 * 60_000,
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => apiFetch<{ campaigns: AdCampaign[]; next: number | null }>(`/api/ads/campaigns?${new URLSearchParams({ page: String(pageParam), ...(platform ? { platform } : {}) })}`),
     getNextPageParam: (last) => last.next ?? undefined,
   });
 }
@@ -234,6 +246,26 @@ export function useFlowContext() {
   }, [stages.data, pipelines.data, tags.data, list.data, accounts, loadingAccounts, templates]);
 }
 export type FlowContext = ReturnType<typeof useFlowContext>;
+
+/** Fluxos no ar que a equipe pode iniciar nesta conversa. Só carrega quando a janela abre. */
+export function useStartFlow(accountId: string, conversationId: string, open: boolean) {
+  const queryClient = useQueryClient();
+  const path = `/api/conversations/${encodeURIComponent(conversationId)}/flow`;
+  const flows = useQuery({
+    queryKey: ['flows', 'startable', accountId],
+    enabled: open,
+    staleTime: 30_000,
+    queryFn: () => apiFetch<{ flows: { id: string; name: string }[] }>(`${path}?${new URLSearchParams({ accountId })}`).then((r) => r.flows),
+  });
+  const start = useMutation({
+    mutationFn: (flowId: string) =>
+      apiFetch<{ status: 'started' | 'queued' }>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId, flowId }) }),
+    onSuccess: (r) => toast.success(r.status === 'queued' ? 'Fluxo iniciado. A mensagem sai em instantes.' : 'Fluxo iniciado. O robô assumiu a conversa.'),
+    onError: (err) => toast.error(message(err, 'Não foi possível iniciar o fluxo')),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.robot(accountId, conversationId) }),
+  });
+  return { flows, start };
+}
 
 /** O robô está quieto nesta conversa porque alguém da equipe respondeu? */
 export function useRobotPause(accountId?: string, conversationId?: string) {
