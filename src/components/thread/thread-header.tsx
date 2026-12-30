@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { ArrowLeft, ExternalLink, Search } from 'lucide-react';
-import { PLATFORM_LABELS, PlatformIcon } from '@/components/platform-icon';
+import { PLATFORM_LABELS } from '@/components/platform-icon';
 import { isVerifiedType, XVerifiedBadge } from '@/components/conversation-list/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ export function ThreadHeader({
   const lastActive = conversation.updatedTime ? formatRelativeTime(conversation.updatedTime) : null;
 
   return (
-    <header className="flex h-16 flex-none items-center gap-3 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-3 md:h-[72px] md:px-5">
+    <header className="flex h-14 flex-none items-center gap-2.5 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-3">
       <Button
         variant="ghost"
         size="icon"
@@ -44,7 +44,7 @@ export function ThreadHeader({
       >
         <ArrowLeft className="size-4" />
       </Button>
-      <Avatar className="size-10 flex-none md:size-12">
+      <Avatar className="size-9 flex-none">
         {conversation.participantPicture && (
           <AvatarImage src={conversation.participantPicture} alt="" referrerPolicy="no-referrer" />
         )}
@@ -56,20 +56,19 @@ export function ThreadHeader({
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <h2 className="flex items-center gap-1.5 truncate text-base font-semibold tracking-tight">
+        <h2 className="flex items-center gap-1 truncate text-sm font-medium">
           <span className="truncate">{name}</span>
           {isVerifiedType(conversation.participantVerifiedType) && (
             <XVerifiedBadge type={conversation.participantVerifiedType} />
           )}
         </h2>
-        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
-            <PlatformIcon platform={conversation.platform} className="size-3.5 flex-none" />
-            <span className="hidden flex-none sm:inline">{PLATFORM_LABELS[conversation.platform]}</span>
-            {contactSub && <span className="hidden sm:inline">·</span>}
+        {(contactSub || lastActive) && (
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
             {contactSub && <span className="truncate">{contactSub}</span>}
-            {contactSub && lastActive && <span>·</span>}
-            {lastActive && <span className="flex-none">Atividade {lastActive}</span>}
+            {contactSub && lastActive && <span className="max-[359px]:hidden">·</span>}
+            {lastActive && <span className="flex-none max-[359px]:hidden">Atividade {lastActive}</span>}
           </p>
+        )}
       </div>
       <div className="flex flex-none items-center gap-1.5">
         {onToggleSearch && (

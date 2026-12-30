@@ -583,7 +583,7 @@ export function Composer({
 
   if (internalNote && noteLead) {
     return (
-      <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 md:px-5">
+      <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3">
         {modeBar}
         <form
           className="space-y-2 rounded-xl border border-[var(--inbox-selected-border)] bg-[var(--inbox-selected)] p-3"
@@ -605,7 +605,7 @@ export function Composer({
 
   if (outside24h) {
     return (
-      <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 md:px-5">
+      <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3">
         {modeBar}
         <div className="space-y-3 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-warning-bg)] p-3">
           <p className="text-xs text-[var(--chat-warning-fg)]">
@@ -629,7 +629,7 @@ export function Composer({
   }
 
   return (
-    <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 md:px-5">
+    <footer className="flex-none space-y-2 border-t border-[var(--chat-border)] bg-[var(--chat-surface)] p-3">
       {modeBar}
       {/* Drop overlay: purely visual; the document-level listeners do the work. */}
       {dragging && (
@@ -641,7 +641,7 @@ export function Composer({
       )}
 
       {replyingTo && !recordingVoice && (
-        <div className="mx-auto flex max-w-2xl items-center gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-3 py-1.5">
+        <div className="flex items-center gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-3 py-1.5">
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium">
               Respondendo a{' '}
@@ -667,7 +667,7 @@ export function Composer({
 
       {/* Staged attachment preview chip */}
       {attachment && !recordingVoice && (
-        <div className="mx-auto max-w-2xl">
+        <div>
           <div className="relative inline-block">
             {attachment.file.type.startsWith('video/') ? (
               <video
@@ -714,7 +714,7 @@ export function Composer({
         />
       )}
 
-      <div className="mx-auto flex max-w-2xl items-end gap-2">
+      <div className="flex items-end gap-1 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-input)] px-2 py-1.5">
         {/* While recording a voice note, the recorder takes over the whole
             bar; the text input + other controls collapse. */}
         {!recordingVoice && (
@@ -762,7 +762,7 @@ export function Composer({
               }}
               placeholder="Digite uma mensagem…"
               aria-label="Mensagem"
-              className="max-h-36 min-h-0 w-full resize-none rounded-lg border border-input bg-background px-4 py-2.5 text-base shadow-none field-sizing-fixed focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+              className="max-h-36 min-h-0 w-full resize-none border-0 bg-transparent px-2 py-1.5 text-base shadow-none field-sizing-fixed focus-visible:ring-0 sm:text-sm"
             />
 
             {showReplies && (
@@ -803,7 +803,7 @@ export function Composer({
                 size="icon"
                 title="Inserir emoji"
                 aria-label="Inserir emoji"
-                className="size-10 shrink-0 rounded-lg bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
               >
                 <SmilePlus className="size-4" />
               </Button>
@@ -839,7 +839,7 @@ export function Composer({
                   disabled={sending}
                   title="Anexar"
                   aria-label="Anexar"
-                  className="size-10 shrink-0 rounded-lg bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
                 >
                   <Paperclip className="size-4" />
                 </Button>
@@ -883,7 +883,7 @@ export function Composer({
               disabled={sending}
               title="Anexar"
               aria-label="Anexar"
-              className="size-10 shrink-0 rounded-lg bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
             >
               <Paperclip className="size-4" />
             </Button>
@@ -897,28 +897,6 @@ export function Composer({
           />
         )}
 
-        {/* Respostas salvas: mesmo atalho do "/", só que por clique. */}
-        {!recordingVoice && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              setShowReplies((prev) => !prev);
-              if (showReplies) setSlashFilter(null);
-            }}
-            title="Respostas salvas"
-            aria-label="Respostas salvas"
-            className={cn(
-              'size-10 shrink-0 rounded-lg transition-colors',
-              showReplies
-                ? 'bg-accent text-foreground'
-                : 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground',
-            )}
-          >
-            <FileText className="size-4" />
-          </Button>
-        )}
-
         {!recordingVoice && (
           <Button
             size="icon"
@@ -926,7 +904,7 @@ export function Composer({
             disabled={(!text.trim() && !attachment) || sending || !!sendBlockedUntil}
             aria-label="Enviar mensagem"
             title={sendBlockedMessage ?? undefined}
-            className="size-10 shrink-0 rounded-lg bg-[var(--inbox-action-bg)] text-[var(--inbox-action-fg)] hover:opacity-90"
+            className="size-8 shrink-0 rounded-lg"
           >
             {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>

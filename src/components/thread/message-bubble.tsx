@@ -282,10 +282,10 @@ export function MessageBubble({
             onTouchMove={cancelPress}
             onTouchCancel={cancelPress}
             className={cn(
-              'relative max-w-[88%] rounded-xl border border-[var(--chat-border)] text-foreground shadow-xs transition-shadow sm:max-w-[75%]',
+              'relative max-w-[85%] rounded-lg text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] transition-shadow sm:max-w-[70%] dark:text-[#e9edef]',
               outgoing ? 'bg-[var(--wa-out)]' : 'bg-[var(--wa-in)]',
-              tail && (outgoing ? 'rounded-br-sm' : 'rounded-bl-sm'),
-              photoOnly ? 'p-1' : 'px-3 py-2.5',
+              tail && (outgoing ? 'wa-tail wa-tail-out rounded-tr-none' : 'wa-tail wa-tail-in rounded-tl-none'),
+              photoOnly ? 'p-1' : 'px-[9px] py-[6px]',
               hasTouchMenu && '[@media(hover:none)]:select-none',
               highlighted && 'ring-2 ring-primary/70',
             )}
@@ -335,7 +335,7 @@ export function MessageBubble({
 
             {msg.message?.trim() && (
               <div className="relative">
-                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                <p className="whitespace-pre-wrap break-words text-[14.2px] leading-[19px]">
                   {msg.message}
                   {inlineMeta && (
                     <span

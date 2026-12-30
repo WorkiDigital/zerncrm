@@ -262,12 +262,6 @@ button,
   --inbox-unread: #227b54;
   --inbox-action-bg: #282a25;
   --inbox-action-fg: #fff;
-  --wa-bg: #f6f5f1;
-  --wa-in: #fff;
-  --wa-out: #e4f0e6;
-  --wa-meta: #607061;
-  --wa-chip: #fff;
-  --wa-chip-fg: #687067;
 }
 .dark .crm-inbox {
   --chat-canvas: #171a17;
@@ -281,12 +275,6 @@ button,
   --inbox-unread: #227b54;
   --inbox-action-bg: #c5a565;
   --inbox-action-fg: #242823;
-  --wa-bg: #171a17;
-  --wa-in: #252c25;
-  --wa-out: #254433;
-  --wa-meta: #aab8aa;
-  --wa-chip: #252c25;
-  --wa-chip-fg: #aab8aa;
 }
 
 /* Brand tokens are applied once at the root. The palette is orthogonal to

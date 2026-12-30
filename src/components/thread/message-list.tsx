@@ -14,7 +14,7 @@ import { MessageBubble, type MessageBubbleProps } from './message-bubble';
 function SystemPill({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div className={cn('flex items-center justify-center', className)}>
-      <span className="rounded-lg border border-[var(--chat-border)] bg-[var(--wa-chip)] px-3 py-1 text-xs text-[var(--wa-chip-fg)] shadow-xs">
+      <span className="rounded-lg bg-[var(--wa-chip)] px-3 py-1 text-[12.5px] text-[var(--wa-chip-fg)] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
         {children}
       </span>
     </div>
@@ -159,7 +159,7 @@ export function MessageList({
   return (
     <div className="wa-wallpaper flex min-h-0 flex-1 flex-col">
     <div ref={containerRef} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-[1050px] px-3 py-5 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[900px] px-3 py-3 sm:px-4">
         {isLoading ? (
           [56, 40, 72, 48, 64].map((width, i) => (
             <div key={i} className={cn('mt-2 flex', i % 2 === 1 ? 'justify-end' : 'justify-start')}>
@@ -234,7 +234,7 @@ export function MessageList({
                     // a centered system pill, not a chat bubble.
                     <SystemPill className="my-2">{msg.message || '📞 Ligação'}</SystemPill>
                   ) : (
-                    <div className={firstInRun ? 'mt-4' : 'mt-1'}>
+                    <div className={firstInRun ? 'mt-2.5' : 'mt-[2px]'}>
                     <MessageBubble
                       msg={msg}
                       tail={firstInRun}
