@@ -570,15 +570,36 @@ export async function openwaSendMedia(
   | { ok: false; status: number; error: string; code?: string; retryAfterSeconds?: number }
 > {
   if (!openwaConfigured()) return { ok: false, status: 503, error: 'Canal WhatsApp Business não configurado.' };
-  const base64 = Buffer.from(await file.arrayBuffer()).toString('base64');
+  let base64 = Buffer.from(await file.arrayBuffer()).toString('base64');
+  let mimetype = file.type || undefined;
+  let filename = file.name || undefined;
+  // Mensagem de voz só toca no WhatsApp em Ogg/Opus. O Chrome grava MP4 (ou WebM) e o envio do
+  // gateway não converte nada sozinho, então a conversão é pedida antes.
+  if (kind === 'audio' && opts?.ptt && !mimetype?.startsWith('audio/ogg')) {
+    const converted = await sessionFetch(sessionId, '/media/convert/voice', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ base64 }),
+    });
+    if (!converted.ok) {
+      console.error('Conversão da mensagem de voz falhou:', converted.status, await converted.text());
+      return {
+        ok: false,
+        status: converted.status,
+        error: 'Não foi possível converter o áudio para o WhatsApp. A mensagem não foi enviada.',
+      };
+    }
+    ({ base64, mimetype } = (await converted.json()) as { base64: string; mimetype: string });
+    filename = 'voz.ogg';
+  }
   const res = await sessionFetch(sessionId, `/messages/${MEDIA_ENDPOINT[kind]}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       chatId,
       base64,
-      mimetype: file.type || undefined,
-      filename: file.name || undefined,
+      mimetype,
+      filename,
       caption: opts?.caption || undefined,
       ...(kind === 'audio' && opts?.ptt ? { ptt: true } : {}),
     }),

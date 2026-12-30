@@ -14,8 +14,9 @@ import { Button } from '@/components/ui/button';
  * timer, a live waveform driven by the real mic amplitude, and a send button.
  *
  * Format note: we record in the most WhatsApp-friendly container the browser
- * supports (mp4/AAC on Safari, ogg/Opus on Firefox, webm/Opus on Chrome); the
- * server transcodes webm to a WhatsApp-native container.
+ * supports (mp4 on Safari and recent Chrome, ogg/Opus on Firefox, webm/Opus on
+ * older Chrome). On the unofficial channel the server converts to ogg/Opus
+ * before sending (see openwaSendMedia).
  */
 
 const WAVEFORM_BARS = 32;

@@ -64,6 +64,36 @@ describe('envio de mídia pelo WhatsApp Business (OpenWA)', () => {
     expect(calls[0].body).toMatchObject({ ptt: true });
   });
 
+  it('nota de voz em MP4 é convertida para Ogg/Opus antes do envio', async () => {
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      calls.push({ path, body: JSON.parse(String(init?.body)) });
+      if (path.endsWith('/media/convert/voice')) return Response.json({ base64: 'T2dn', mimetype: 'audio/ogg; codecs=opus' });
+      return Response.json({ messageId: 'wa-sent-1' });
+    });
+    const { openwaSendMedia } = await import('@/lib/server/openwa');
+    const file = new File([new Uint8Array([1])], 'voice.m4a', { type: 'audio/mp4' });
+
+    await openwaSendMedia('s1', chatId, 'audio', file, { ptt: true });
+
+    expect(calls.map((c) => c.path)).toEqual(['/api/sessions/s1/media/convert/voice', '/api/sessions/s1/messages/send-audio']);
+    expect(calls[1].body).toMatchObject({ base64: 'T2dn', mimetype: 'audio/ogg; codecs=opus', ptt: true });
+  });
+
+  it('se a conversão falha, não envia o áudio', async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      calls.push({ path: new URL(String(input)).pathname, body: undefined });
+      return new Response('disabled', { status: 503 });
+    });
+    const { openwaSendMedia } = await import('@/lib/server/openwa');
+    const file = new File([new Uint8Array([1])], 'voice.m4a', { type: 'audio/mp4' });
+
+    const sent = await openwaSendMedia('s1', chatId, 'audio', file, { ptt: true });
+
+    expect(sent).toMatchObject({ ok: false, status: 503 });
+    expect(calls).toHaveLength(1);
+  });
+
   it('anexo sem instância do OpenWA segue cru pra Zernio', async () => {
     const { POST } = await import('@/app/api/conversations/[conversationId]/messages/route');
     const form = new FormData();
