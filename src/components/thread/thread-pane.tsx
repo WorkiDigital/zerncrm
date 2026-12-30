@@ -8,6 +8,7 @@ import { ArrowLeft, Bot, Loader2, MessageSquare, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Composer } from '@/components/composer/composer';
 import { BlockMenu } from '@/components/thread/block-menu';
+import { CallLinkMenu } from '@/components/thread/call-link-menu';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -365,6 +366,10 @@ export function ThreadPane({
               <Button variant="ghost" size="icon" className="text-muted-foreground" onClick={() => setFlowOpen(true)} title="Iniciar fluxo" aria-label="Iniciar fluxo">
                 <Bot className="size-4" />
               </Button>
+            )}
+            {/* Não oficial não disca: o botão envia um link de chamada. Grupo fica de fora. */}
+            {conversation.platform === 'whatsapp' && isUnofficialAccount(conversation.accountId) && !conversation.isGroup && !!me && canSend(me) && (
+              <CallLinkMenu key={conversation.id} conversation={conversation} onSent={() => void refreshHead()} />
             )}
             {isWhatsAppThread && (
               <>

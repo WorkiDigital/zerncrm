@@ -35,6 +35,8 @@ Limites conhecidos: o valor em R$ é escondido na tela, não no banco; lead sem 
 - **WhatsApp não oficial (OpenWA, QR code):** texto, foto, vídeo, áudio (inclusive nota de voz gravada no navegador) e arquivo de qualquer tipo, mais link de chamada de voz ou vídeo (gerado e mandado como texto na conversa). Sem janela de 24h, templates, localização, contato ou mensagens interativas — isso é só da API oficial (Zernio).
 - **Visual da conversa:** cores clássicas do WhatsApp (fundo bege com desenhos, balão verde para o que a equipe envia, com "rabicho"), cabeçalho compacto com nome, telefone e última atividade, e campo de mensagem em uma barra única.
 - **Barra de mensagem:** emoji, anexo, áudio e enviar, no computador e no celular. As respostas salvas não têm botão: digitar "/" abre a lista. Em telas com menos de 360 px o cabeçalho mostra só o telefone.
+- **Botão de ligar (WhatsApp não oficial):** o telefone no cabeçalho envia um link de chamada de voz ou de vídeo na conversa. Esse canal não disca direto. Não aparece em grupos.
+- **Áudio que não carrega:** o CRM tenta de novo sozinho três vezes (após 2, 5 e 10 segundos). Se ainda falhar, mostra "Tentar de novo" e o download.
 
 ## Pipeline (`/pipeline`)
 

@@ -30,6 +30,8 @@ export function isInlineImage(att: Attachment): boolean {
 
 const BAR_COUNT = 36;
 const RATES = [1, 1.5, 2];
+// O arquivo pode ainda não estar pronto quando a mensagem acaba de chegar: tenta de novo antes de desistir.
+const RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
 
 // Only one voice note plays at a time, like in WhatsApp.
 let activeAudio: HTMLAudioElement | null = null;
@@ -66,6 +68,8 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
   const [duration, setDuration] = useState(0);
   const [rate, setRate] = useState(1);
   const [failed, setFailed] = useState(false);
+  const retries = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heights = useMemo(() => barHeights(src), [src]);
 
   useEffect(() => {
@@ -74,6 +78,7 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
     // listeners (server-rendered <audio>), so read what is already there.
     if (audio && audio.readyState >= 1 && Number.isFinite(audio.duration)) setDuration(audio.duration);
     return () => {
+      if (retryTimer.current) clearTimeout(retryTimer.current);
       if (audio && activeAudio === audio) {
         audio.pause();
         activeAudio = null;
@@ -81,13 +86,33 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
     };
   }, []);
 
+  const handleError = () => {
+    const delay = RETRY_DELAYS_MS[retries.current];
+    if (delay === undefined) {
+      setFailed(true);
+      return;
+    }
+    retries.current += 1;
+    if (retryTimer.current) clearTimeout(retryTimer.current);
+    retryTimer.current = setTimeout(() => audioRef.current?.load(), delay);
+  };
+
+  const retry = () => {
+    retries.current = 0;
+    setFailed(false);
+  };
+
   if (failed) {
     return (
-      <a href={safeHref(src)} target="_blank" rel="nofollow noopener noreferrer" className={LINK_ROW}>
+      <div className={LINK_ROW}>
         <Mic className="size-5 shrink-0 text-muted-foreground" />
-        <span className="truncate text-sm">Não foi possível tocar. Baixar áudio</span>
-        <Download className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
-      </a>
+        <button type="button" onClick={retry} className="text-left text-sm underline-offset-2 hover:underline">
+          Não carregou. Tentar de novo
+        </button>
+        <a href={safeHref(src)} target="_blank" rel="nofollow noopener noreferrer" className="ml-auto shrink-0 p-1" title="Baixar áudio" aria-label="Baixar áudio">
+          <Download className="size-3.5 text-muted-foreground" />
+        </a>
+      </div>
     );
   }
 
@@ -104,8 +129,10 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
     activeAudio = audio;
     try {
       await audio.play();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      // Toque interrompido ou barrado pelo navegador não é arquivo com defeito.
+      const name = error instanceof DOMException ? error.name : '';
+      if (name !== 'AbortError' && name !== 'NotAllowedError') handleError();
     }
   };
 
@@ -145,7 +172,7 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
         onDurationChange={(e) => {
           if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration);
         }}
-        onError={() => setFailed(true)}
+        onError={handleError}
       />
 
       <button
