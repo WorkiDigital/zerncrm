@@ -33,7 +33,9 @@ export const isCrmPlatform = (p: string | undefined | null): p is Platform =>
 
 /**
  * WhatsApp da API não oficial (OpenWA, conta "openwa:<sessão>"). Lá não existem
- * janela de 24 horas nem templates, e o CRM por enquanto só envia texto.
+ * janela de 24 horas nem templates, e mensagens interativas/localização/contato não são
+ * suportadas; texto, imagem, vídeo, áudio (inclusive nota de voz), arquivo e link de
+ * chamada funcionam.
  */
 export const isUnofficialAccount = (accountId: string | undefined): boolean =>
   !!accountId?.startsWith('openwa:');

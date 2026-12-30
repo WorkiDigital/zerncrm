@@ -1,7 +1,7 @@
 import { guardConversation } from '@/lib/server/access';
 import { humanReplied } from '@/lib/server/flows';
 import { recordSent } from '@/lib/server/ledger';
-import { openwaListMessages, openwaSendText, openwaSessionIdOf } from '@/lib/server/openwa';
+import { openwaListMessages, openwaSendMedia, openwaSendText, openwaSessionIdOf, type OpenwaMediaKind } from '@/lib/server/openwa';
 import {
   forwardMultipart,
   hasApiKey,
@@ -37,6 +37,14 @@ export async function GET(req: Request, ctx: Ctx) {
   });
 }
 
+/** Tipo do gateway a partir do mime do arquivo enviado (voiceNote força áudio em PTT). */
+function openwaMediaKind(mimeType: string): OpenwaMediaKind {
+  if (mimeType.startsWith('audio/')) return 'audio';
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType.startsWith('video/')) return 'video';
+  return 'document';
+}
+
 function parseJson(text: string): Record<string, unknown> | null {
   try {
     const value: unknown = JSON.parse(text);
@@ -59,6 +67,49 @@ export async function POST(req: Request, ctx: Ctx) {
 
   const contentType = req.headers.get('content-type') ?? '';
   if (contentType.includes('multipart/form-data')) {
+    // Precisa olhar o accountId antes de decidir pra quem mandar; um clone preserva o corpo
+    // original intacto para o encaminhamento cru à Zernio, se não for uma instância do OpenWA.
+    let openwaSession: string | null = null;
+    let form: FormData | null = null;
+    try {
+      form = await req.clone().formData();
+      const id = form.get('accountId');
+      openwaSession = typeof id === 'string' ? openwaSessionIdOf(id) : null;
+    } catch {
+      // Corpo multipart inválido: segue para o encaminhamento cru, que fará sua própria validação.
+    }
+
+    if (openwaSession && form) {
+      accountId = form.get('accountId') as string;
+      const file = form.get('attachment');
+      if (!(file instanceof File)) {
+        return Response.json({ error: 'Anexo ausente.', code: 'invalid_field_value' }, { status: 400 });
+      }
+      const message = form.get('message');
+      const voiceNote = form.get('voiceNote') === 'true';
+      kind = 'media';
+      const sent = await openwaSendMedia(
+        openwaSession,
+        conversationId,
+        voiceNote ? 'audio' : openwaMediaKind(file.type),
+        file,
+        { caption: typeof message === 'string' ? message : undefined, ptt: voiceNote },
+      );
+      if (!sent.ok) {
+        return Response.json(
+          { error: sent.error, code: sent.code ?? 'upstream_error', retryAfterSeconds: sent.retryAfterSeconds },
+          { status: sent.status },
+        );
+      }
+      await recordSent(await createClient(), {
+        messageId: sent.messageId,
+        accountId,
+        conversationId,
+        kind,
+      });
+      return Response.json({ data: { messageId: sent.messageId } });
+    }
+
     upstream = await forwardMultipart({ req, path });
     kind = 'media';
   } else {

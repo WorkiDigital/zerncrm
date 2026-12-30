@@ -32,6 +32,7 @@ Limites conhecidos: o valor em R$ é escondido na tela, não no banco; lead sem 
 - **Painel do lead ao lado da conversa** (ou por botão, em telas menores): etapa, responsável, respostas do formulário, valor, data marcada, próxima ação, etiquetas, notas e jornada.
 - Bloquear e desbloquear contato, e discador de ligações do WhatsApp Business (opcional, por variável de ambiente).
 - O discador, as gavetas de anexo e o diálogo de nova mensagem são carregados sob demanda.
+- **WhatsApp não oficial (OpenWA, QR code):** texto, foto, vídeo, áudio (inclusive nota de voz gravada no navegador) e arquivo de qualquer tipo, mais link de chamada de voz ou vídeo (gerado e mandado como texto na conversa). Sem janela de 24h, templates, localização, contato ou mensagens interativas — isso é só da API oficial (Zernio).
 
 ## Pipeline (`/pipeline`)
 

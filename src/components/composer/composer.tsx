@@ -10,6 +10,7 @@ import {
   MapPin,
   MousePointerClick,
   MessageSquare,
+  Phone,
   StickyNote,
   Paperclip,
   Send,
@@ -138,6 +139,7 @@ export function Composer({
   const extraMounted = useEverOpened(extraMode !== null);
   const [sendingExtra, setSendingExtra] = useState(false);
   const [sendingTemplate, setSendingTemplate] = useState(false);
+  const [sendingCall, setSendingCall] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Limite diário de envio do número (SEND_PACING_LIMITED): hora em que libera de novo.
   const [sendBlockedUntil, setSendBlockedUntil] = useState<number | null>(null);
@@ -174,7 +176,7 @@ export function Composer({
 
   const platform = conversation.platform;
   const unofficial = isUnofficialAccount(conversation.accountId);
-  const canAttach = !unofficial && supportsAttachments(platform);
+  const canAttach = supportsAttachments(platform);
   const whatsapp = isWhatsApp(platform);
   useIdlePreload(preloadDrawers, whatsapp);
 
@@ -203,20 +205,24 @@ export function Composer({
   }, []);
 
   // Validate + stage a file as the pending attachment. Shared by the file
-  // picker and drag-and-drop.
-  const stageAttachment = useCallback((file: File) => {
-    if (!VALID_ATTACHMENT_TYPES.includes(file.type)) {
-      toast.error('Somente imagens JPEG, PNG e GIF e vídeos MP4 são aceitos');
-      return;
-    }
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      toast.error('O arquivo deve ter menos de 25 MB');
-      return;
-    }
-    const prev = attachmentRef.current;
-    if (prev) URL.revokeObjectURL(prev.previewUrl);
-    setAttachment({ file, previewUrl: URL.createObjectURL(file) });
-  }, []);
+  // picker and drag-and-drop. The unofficial (OpenWA) channel sends any file
+  // type as a document, so it skips the image/video allow-list.
+  const stageAttachment = useCallback(
+    (file: File) => {
+      if (!unofficial && !VALID_ATTACHMENT_TYPES.includes(file.type)) {
+        toast.error('Somente imagens JPEG, PNG e GIF e vídeos MP4 são aceitos');
+        return;
+      }
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        toast.error('O arquivo deve ter menos de 25 MB');
+        return;
+      }
+      const prev = attachmentRef.current;
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      setAttachment({ file, previewUrl: URL.createObjectURL(file) });
+    },
+    [unofficial],
+  );
 
   // Drag-and-drop anywhere over the thread: depth-counted enter/leave so
   // nested elements don't flicker the overlay, drop stages the file.
@@ -534,7 +540,35 @@ export function Composer({
     if (ok) template.reset();
   };
 
-  const busy = sending || recordingVoice || sendingInteractive || sendingExtra || sendingTemplate || addNote.isPending;
+  // Link de chamada (só no WhatsApp Business/OpenWA): gera o link e manda como texto na conversa.
+  const sendCallLink = async (type: 'audio' | 'video') => {
+    if (sendingCall) return;
+    setSendingCall(true);
+    try {
+      const res = await apiFetch<{ data: { link: string } }>(
+        `/api/conversations/${encodeURIComponent(conversation.id)}/calls`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accountId: conversation.accountId, type }),
+        },
+      );
+      const label = type === 'video' ? '📹 Chamada de vídeo' : '📞 Chamada de voz';
+      const message = `${label}: ${res.data.link}`;
+      await runSend({
+        stub: makeOptimisticMessage({ conversation, overrides: { message } }),
+        request: () => postJson({ accountId: conversation.accountId, message }),
+        preview: `Você: ${message}`,
+        errorMessage: 'Não foi possível enviar o link de chamada',
+      });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível gerar o link de chamada');
+    } finally {
+      setSendingCall(false);
+    }
+  };
+
+  const busy = sending || recordingVoice || sendingInteractive || sendingExtra || sendingTemplate || sendingCall || addNote.isPending;
   const modeBar = noteLead ? (
     <div role="group" aria-label="Modo de composição" className="flex items-center gap-2">
       <button type="button" disabled={busy} aria-pressed={!internalNote} onClick={() => setNoteMode(false)} className={cn('flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50', !internalNote && 'bg-[var(--chat-input)] text-foreground')}>
@@ -641,13 +675,18 @@ export function Composer({
                 className="max-h-24 rounded-lg border border-[var(--chat-border)]"
                 controls
               />
-            ) : (
+            ) : attachment.file.type.startsWith('image/') ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={attachment.previewUrl}
                 alt="Prévia do anexo"
                 className="max-h-24 rounded-lg border border-[var(--chat-border)]"
               />
+            ) : (
+              <div className="flex max-w-56 items-center gap-2 rounded-lg border border-[var(--chat-border)] bg-muted px-3 py-2 text-sm">
+                <FileText className="size-4 shrink-0 text-muted-foreground" />
+                <span className="truncate">{attachment.file.name}</span>
+              </div>
             )}
             <button
               type="button"
@@ -666,7 +705,7 @@ export function Composer({
         <input
           ref={fileInputRef}
           type="file"
-          accept={ATTACHMENT_ACCEPT}
+          accept={unofficial ? undefined : ATTACHMENT_ACCEPT}
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -812,15 +851,28 @@ export function Composer({
                 <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
                   <FileUp className="size-4" /> Arquivo
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setExtraMode('location')}>
-                  <MapPin className="size-4" /> Localização
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setExtraMode('contact')}>
-                  <User className="size-4" /> Contato
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setInteractiveOpen(true)}>
-                  <MousePointerClick className="size-4" /> Mensagem interativa
-                </DropdownMenuItem>
+                {unofficial ? (
+                  <>
+                    <DropdownMenuItem disabled={sendingCall} onSelect={() => void sendCallLink('audio')}>
+                      <Phone className="size-4" /> Link de chamada de voz
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={sendingCall} onSelect={() => void sendCallLink('video')}>
+                      <Phone className="size-4" /> Link de chamada de vídeo
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <>
+                    <DropdownMenuItem onSelect={() => setExtraMode('location')}>
+                      <MapPin className="size-4" /> Localização
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setExtraMode('contact')}>
+                      <User className="size-4" /> Contato
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setInteractiveOpen(true)}>
+                      <MousePointerClick className="size-4" /> Mensagem interativa
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
@@ -837,7 +889,7 @@ export function Composer({
             </Button>
           ))}
 
-        {whatsapp && !unofficial && (
+        {whatsapp && (
           <VoiceRecorder
             disabled={sending}
             onRecorded={sendVoiceNote}

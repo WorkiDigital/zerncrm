@@ -546,6 +546,67 @@ function friendlyOpenwaError(rawBody: string): { error: string; code?: string; r
   return { error: parsed?.message || rawBody || 'Falha ao enviar pelo WhatsApp Business.', code: parsed?.code };
 }
 
+export type OpenwaMediaKind = 'image' | 'video' | 'audio' | 'document';
+
+const MEDIA_ENDPOINT: Record<OpenwaMediaKind, string> = {
+  image: 'send-image',
+  video: 'send-video',
+  audio: 'send-audio',
+  document: 'send-document',
+};
+
+/** Arquivo (imagem, vídeo, áudio ou documento) de uma instância. Devolve o id da mensagem. */
+export async function openwaSendMedia(
+  sessionId: string,
+  chatId: string,
+  kind: OpenwaMediaKind,
+  file: File,
+  opts?: { caption?: string; ptt?: boolean },
+): Promise<
+  | { ok: true; messageId: string }
+  | { ok: false; status: number; error: string; code?: string; retryAfterSeconds?: number }
+> {
+  if (!openwaConfigured()) return { ok: false, status: 503, error: 'Canal WhatsApp Business não configurado.' };
+  const base64 = Buffer.from(await file.arrayBuffer()).toString('base64');
+  const res = await sessionFetch(sessionId, `/messages/${MEDIA_ENDPOINT[kind]}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      chatId,
+      base64,
+      mimetype: file.type || undefined,
+      filename: file.name || undefined,
+      caption: opts?.caption || undefined,
+      ...(kind === 'audio' && opts?.ptt ? { ptt: true } : {}),
+    }),
+  });
+  if (!res.ok) {
+    const rawBody = await res.text();
+    return { ok: false, status: res.status, ...friendlyOpenwaError(rawBody) };
+  }
+  const data = (await res.json()) as { messageId: string };
+  return { ok: true, messageId: data.messageId };
+}
+
+/** Link de chamada (áudio ou vídeo) do WhatsApp, pra mandar na conversa. */
+export async function openwaCreateCallLink(
+  sessionId: string,
+  type: 'audio' | 'video',
+): Promise<{ ok: true; link: string } | { ok: false; status: number; error: string }> {
+  if (!openwaConfigured()) return { ok: false, status: 503, error: 'Canal WhatsApp Business não configurado.' };
+  const res = await sessionFetch(sessionId, '/calls/link', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ type, startTime: Date.now() }),
+  });
+  if (!res.ok) {
+    const rawBody = await res.text();
+    return { ok: false, status: res.status, error: friendlyOpenwaError(rawBody).error };
+  }
+  const data = (await res.json()) as { link: string };
+  return { ok: true, link: data.link };
+}
+
 /** Envia um texto simples por uma instância. Devolve o id da mensagem (como a Zernio faz). */
 export async function openwaSendText(
   sessionId: string,
