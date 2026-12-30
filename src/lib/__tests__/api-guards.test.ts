@@ -43,6 +43,7 @@ const CASES: Case[] = [
   { label: 'bloquear contato POST', load: () => import('@/app/api/whatsapp/block-users/route'), method: 'POST', guard: 'send', body: { accountId: 'a', users: ['1'] } },
   { label: 'desbloquear contato DELETE', load: () => import('@/app/api/whatsapp/block-users/route'), method: 'DELETE', guard: 'send', body: { accountId: 'a', users: ['1'] } },
   { label: 'ligação POST', load: () => import('@/app/api/whatsapp/calls/route'), method: 'POST', guard: 'send', body: { accountId: 'a' } },
+  { label: 'desligar POST', load: () => import('@/app/api/whatsapp/calls/[callId]/end/route'), method: 'POST', guard: 'send', body: { accountId: 'a' } },
 ];
 
 function makeReq(c: Case): Request {
@@ -157,6 +158,7 @@ describe('rota nova não nasce sem proteção', () => {
     'requireAdmin(',
     'auth.getUser(',
     'verifyZernioSignature(',
+    'tickAllowed(',
   ];
 
   const files = routeFiles(API_DIR).map((f) => ({ rel: relative(API_DIR, f).split('\\').join('/'), text: readFileSync(f, 'utf8') }));
@@ -205,6 +207,18 @@ describe('rota nova não nasce sem proteção', () => {
       configurar_etapa: 'WRITE',
       configurar_etiqueta: 'WRITE',
       enviar_mensagem: 'SEND',
+      listar_fluxos: 'READ_ONLY',
+      ver_fluxo: 'READ_ONLY',
+      resultados_do_fluxo: 'READ_ONLY',
+      opcoes_para_fluxos: 'READ_ONLY',
+      testar_fluxo: 'READ_ONLY',
+      listar_modelos_whatsapp: 'READ_ONLY',
+      devolver_ao_robo: 'WRITE',
+      salvar_fluxo: 'WRITE',
+      tirar_fluxo_do_ar: 'WRITE',
+      salvar_modelo_whatsapp: 'WRITE',
+      publicar_fluxo: 'SEND',
+      enviar_modelo_para_analise: 'SEND',
     });
     expect((server.match(/server\.registerTool\(/g) ?? []).length).toBe(registered.length);
     // Quem altera ou envia não se declara "só leitura".
@@ -221,10 +235,24 @@ describe('rota nova não nasce sem proteção', () => {
     const write = readFileSync(join(process.cwd(), 'src/lib/mcp/write-tools.ts'), 'utf8');
     expect(write).not.toMatch(/zernio/i);
     const exported = [...write.matchAll(/export async function (\w+)\(ctx: McpContext[^)]*\) \{\n([^\n]*)\n/g)];
-    expect(exported.map((m) => m[1]).sort()).toEqual(['configurarEtapa', 'configurarEtiqueta', 'configurarPipeline', 'etiquetarLead', 'moverLead']);
+    expect(exported.map((m) => m[1]).sort()).toEqual(['configurarEtapa', 'configurarEtiqueta', 'configurarPipeline', 'devolverAoRobo', 'etiquetarLead', 'moverLead']);
     for (const m of exported) expect(m[2].trim(), m[1]).toBe('await needWrite(ctx);');
     const deletes = [...write.matchAll(/from\('(\w+)'\)\s*\.delete\(/g)].map((m) => m[1]);
     expect(deletes).toEqual(['lead_tags']);
+
+    // Fluxos e modelos: só administrador; cada uma confere a sua chave antes de tudo. O único rascunho
+    // que sai do banco é o do modelo que acabou de ir para a Meta.
+    const KEY: Record<string, string> = {
+      salvarFluxo: 'needWrite', tirarFluxoDoAr: 'needWrite', salvarModeloWhatsapp: 'needWrite', publicarFluxo: 'needSend', enviarModeloParaAnalise: 'needSend',
+    };
+    const extra = ['mcp-flows.ts', 'mcp-templates.ts'].map((f) => readFileSync(join(process.cwd(), 'src/lib/server', f), 'utf8')).join('\n');
+    const tools = [...extra.matchAll(/export async function (\w+)\(ctx: McpContext[^)]*\) \{\n([^\n]*)\n([^\n]*)\n/g)];
+    expect(tools.length).toBe(11);
+    for (const [, name, first, second] of tools) {
+      if (KEY[name]) expect(first.trim(), name).toMatch(new RegExp(`^await ${KEY[name]}\\(ctx`));
+      expect(KEY[name] ? second : first, name).toContain('needAdmin(ctx');
+    }
+    expect([...extra.matchAll(/from\('(\w+)'\)\s*\.delete\(/g)].map((m) => m[1])).toEqual(['whatsapp_template_drafts']);
 
     // O envio confere a própria chave e a permissão antes de chamar a Zernio.
     const send = readFileSync(join(process.cwd(), 'src/lib/server/mcp-send.ts'), 'utf8');
@@ -233,10 +261,18 @@ describe('rota nova não nasce sem proteção', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it('só o webhook fica fora do middleware, e ele confere a assinatura', () => {
+  it('só os webhooks ficam fora do middleware: um confere a assinatura, um o token da ligação e um o segredo do relógio', () => {
     const webhook = files.find((f) => f.rel === 'webhooks/zernio/route.ts');
     expect(webhook?.text).toContain('verifyZernioSignature(');
+    const media = files.find((f) => f.rel === 'webhooks/call-media/route.ts');
+    // O token é conferido antes de abrir a conexão.
+    expect(media!.text.indexOf('if (!topic) return')).toBeGreaterThan(0);
+    expect(media!.text.indexOf('if (!topic) return')).toBeLessThan(media!.text.indexOf('return upgradeWebSocket('));
+    // Relógio dos fluxos: o segredo é conferido antes de rodar qualquer coisa.
+    const tick = files.find((f) => f.rel === 'webhooks/flows-tick/route.ts')!;
+    expect(tick.text.indexOf('if (!(await tickAllowed(')).toBeGreaterThan(0);
+    expect(tick.text.indexOf('if (!(await tickAllowed(')).toBeLessThan(tick.text.indexOf('await drainDue('));
     const publicRoutes = files.filter((f) => f.rel.startsWith('webhooks/'));
-    expect(publicRoutes.map((f) => f.rel)).toEqual(['webhooks/zernio/route.ts']);
+    expect(publicRoutes.map((f) => f.rel).sort()).toEqual(['webhooks/call-media/route.ts', 'webhooks/flows-tick/route.ts', 'webhooks/zernio/route.ts']);
   });
 });

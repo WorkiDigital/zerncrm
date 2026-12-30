@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, Blocks, Funnel, Users, BookUser, Settings, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, SquareKanban, LogOut, Blocks, Funnel, Users, BookUser, Settings, ChevronDown, Workflow } from 'lucide-react';
 import { AppMenu } from '@/components/app-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UsagePill } from '@/components/usage/usage-meter';
@@ -12,24 +12,30 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useLoginBrandSettings } from '@/hooks/useBrand';
 import { useMe } from '@/hooks/useCrm';
+import { DEFAULT_LOGIN_TITLE } from '@/lib/brand';
 import { canViewResults } from '@/lib/crm-access';
 import { cn } from '@/lib/utils';
 
-type Page = 'inbox' | 'pipeline' | 'contacts' | 'results' | 'funnel' | 'team' | 'settings';
+type Page = 'inbox' | 'pipeline' | 'contacts' | 'results' | 'flows' | 'funnel' | 'team' | 'settings';
 
 const TITLES: Record<Page, string> = {
   inbox: 'Conversas',
   pipeline: 'Pipeline',
   contacts: 'Contatos',
   results: 'Dashboard',
-  funnel: 'Configurar funil',
+  flows: 'Flows',
+  funnel: 'Funil e automações',
   team: 'Equipe',
   settings: 'Integrações',
 };
 
 export function CrmNav({ active, children }: { active: Page; children?: React.ReactNode }) {
   const { data: me } = useMe();
+  // O mesmo nome da tela de entrada. Enquanto carrega fica vazio, para não piscar o nome antigo.
+  const brand = useLoginBrandSettings();
+  const brandName = brand.data?.title ?? (brand.isError ? DEFAULT_LOGIN_TITLE : '');
   const link = (page: Page) =>
     cn(
       'gap-1.5 text-muted-foreground',
@@ -37,12 +43,11 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
     );
 
   return (
-    <header className={cn('flex h-14 flex-none items-center gap-1 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-4', (active === 'inbox' || active === 'settings') && 'h-16 lg:gap-1.5 lg:px-5')}>
-      <span className={cn('mr-2 flex flex-none items-center gap-2 text-base font-semibold tracking-tight', (active === 'inbox' || active === 'settings') && 'lg:mr-4 lg:text-lg')}>
-        {(active === 'inbox' || active === 'settings') && <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-[var(--inbox-action-bg)] text-lg font-bold text-[var(--inbox-action-fg)]">Z</span>}
-        {active === 'inbox' || active === 'settings' ? 'ZernCRM' : 'Zerncrm'}
+    <header className="flex h-14 flex-none items-center gap-1 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-4">
+      <span className="mr-2 min-w-0 truncate text-base font-semibold tracking-tight" title={brandName}>
+        {brandName}
       </span>
-      <span className="text-sm text-muted-foreground md:hidden">{TITLES[active]}</span>
+      <span className="flex-none text-sm text-muted-foreground md:hidden">{TITLES[active]}</span>
       {/* Conversas, Pipeline e Contatos não têm título visível: este é só para leitor de tela. */}
       {(active === 'inbox' || active === 'pipeline' || active === 'contacts') && (
         <h1 className="sr-only">{TITLES[active]}</h1>
@@ -66,6 +71,13 @@ export function CrmNav({ active, children }: { active: Page; children?: React.Re
         <Button variant="ghost" size="sm" asChild className={cn(link('results'), 'hidden md:inline-flex')}>
           <Link href="/resultados">
             <LayoutDashboard /> Dashboard
+          </Link>
+        </Button>
+      )}
+      {me?.role === 'admin' && (
+        <Button variant="ghost" size="sm" asChild className={cn(link('flows'), 'hidden lg:inline-flex')}>
+          <Link href="/flows">
+            <Workflow /> Flows
           </Link>
         </Button>
       )}

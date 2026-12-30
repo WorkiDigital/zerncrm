@@ -296,7 +296,7 @@ function LiveLists() {
     const open = new Set((stages.data ?? []).filter((s) => s.kind === 'open').map((s) => s.id));
     const live = (leads.data ?? []).filter((l) => open.has(l.stage_id));
     const waiting = live
-      .filter((l) => l.last_direction === 'incoming' && l.last_message_at)
+      .filter((l) => (l.last_direction === 'incoming' || l.team_called_at) && l.last_message_at)
       .sort((a, b) => (a.last_message_at ?? '').localeCompare(b.last_message_at ?? ''));
     const actions = live
       .filter((l) => l.next_action_at && dueState(l.next_action_at) !== 'later')

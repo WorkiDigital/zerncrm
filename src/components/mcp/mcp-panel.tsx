@@ -116,9 +116,10 @@ function ToolList({ s }: { s: McpSwitches }) {
   return (
     <Disclosure
       title="O que o assistente pode fazer"
-      hint="Consultar, alterar dados e enviar mensagens, e o que ele nunca faz"
+      hint="Consultar, alterar, enviar e publicar, e o que ele nunca faz"
+      badge={<span className="rounded bg-muted px-2 py-1 text-xs">{MCP_TOOLS.length} ferramentas</span>}
     >
-      <div className="divide-y divide-[var(--chat-border)] rounded-lg border border-[var(--chat-border)]">
+      <div className="mt-2 divide-y divide-[var(--chat-border)] rounded-lg border border-[var(--chat-border)]">
         {KINDS.map((kind) => {
           const on = kindEnabled(kind, s);
           return (
@@ -237,14 +238,14 @@ export function McpPanel() {
     });
 
   const toggleSend = async (next: boolean) => {
-    if (!next) return change({ allow_send: false }, 'Envio de mensagens desligado');
+    if (!next) return change({ allow_send: false }, 'Envio e publicação desligados');
     const ok = await ask({
-      title: 'Deixar o assistente enviar mensagens?',
+      title: 'Deixar o assistente enviar e publicar?',
       description:
-        'Ele vai poder mandar texto de verdade aos leads, pelo WhatsApp e pelo Instagram, em nome de quem estiver conectado. É orientado a confirmar o destinatário e o texto antes, mas uma mensagem enviada não volta. Você pode desligar aqui a qualquer momento.',
+        'Ele vai poder mandar texto de verdade aos leads, publicar fluxos que respondem clientes e mandar modelos para a Meta, em nome de quem estiver conectado. É orientado a confirmar antes, mas o que foi enviado não volta. Você pode desligar aqui a qualquer momento.',
       confirmLabel: 'Ligar envio',
     });
-    if (ok) change({ allow_send: true }, 'Envio de mensagens ligado');
+    if (ok) change({ allow_send: true }, 'Envio e publicação ligados');
   };
 
   const header = (
@@ -307,14 +308,14 @@ export function McpPanel() {
               />
               <Switch
                 label="Pode alterar dados"
-                hint="Mover leads de etapa, etiquetar, criar e renomear pipelines, etapas e etiquetas. Não exclui nada."
+                hint="Mover e etiquetar leads, organizar pipelines, etapas e etiquetas, montar fluxos e modelos em rascunho e tirar um fluxo do ar. Não exclui nada."
                 checked={s.allow_write}
                 disabled={busy || !s.enabled}
                 onChange={(next) => change({ allow_write: next }, next ? 'Alterações ligadas' : 'Alterações desligadas')}
               />
               <Switch
-                label="Pode enviar mensagens aos leads"
-                hint="Texto de verdade pelo WhatsApp e pelo Instagram. Uma mensagem enviada não volta."
+                label="Pode enviar e publicar"
+                hint="Mandar mensagem a um lead, pôr um fluxo no ar e mandar um modelo para a Meta. O que foi enviado não volta."
                 checked={s.allow_send}
                 disabled={busy || !s.enabled}
                 onChange={(next) => void toggleSend(next)}

@@ -1,4 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { conversationUrl } from './conversation-url';
+
+export { conversationUrl };
 
 /** Regras puras das notificações push: assinatura do webhook da Zernio e texto da notificação. */
 
@@ -9,12 +12,11 @@ export interface PushPayload {
   tag: string;
   /** Para onde o toque na notificação leva. */
   url: string;
-  /** Teste: aparece mesmo com o CRM aberto na frente. */
+  /** Aparece mesmo com o CRM aberto na frente: teste e robô chamando a equipe. */
   force?: boolean;
 }
 
 const BODY_MAX = 120;
-const ID_24 = /^[0-9a-f]{24}$/i;
 
 /** Confere a assinatura v1: HMAC-SHA256 (hex) do corpo cru com o segredo do webhook. */
 export function verifyZernioSignature(rawBody: string, header: string | null | undefined, secret: string): boolean {
@@ -70,10 +72,19 @@ export function senderPhone(event: unknown): string {
   return (str(sender.id) || str(sender.username)).replace(/\D/g, '');
 }
 
-/** Endereço da conversa no CRM (`/?conversation=<conta>:<conversa>`). Sem conta conhecida, abre o início. */
-export function conversationUrl(accountId: string, conversationId: string): string {
-  if (!ID_24.test(accountId) || !conversationId) return '/';
-  return `/?conversation=${encodeURIComponent(`${accountId}:${conversationId}`)}`;
+/** Notificação de quando o robô passa a pessoa para a equipe. Substitui o aviso comum da mesma conversa. */
+export function teamCallPayload(
+  person: { name: string | null; username: string | null; phone: string | null; accountId: string; conversationId: string },
+  said: string,
+): PushPayload {
+  const name = person.name?.trim() || person.username?.trim() || person.phone || 'Uma pessoa';
+  return {
+    title: `🙋 ${truncate(name, 40)} precisa de atendimento`,
+    body: said.trim() ? truncate(said) : 'O robô passou a conversa para a equipe.',
+    tag: `conv:${person.conversationId}`,
+    url: conversationUrl(person.accountId, person.conversationId),
+    force: true,
+  };
 }
 
 /**

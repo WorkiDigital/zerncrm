@@ -1,0 +1,800 @@
+[
+ {
+  "name": "appointment_reminder_2",
+  "suggested": "lembrete_consulta",
+  "use": "Lembra a data marcada",
+  "group": "Consultas",
+  "header": "Você tem um compromisso próximo",
+  "body": "Olá, {{1}}.\n\nEste é um lembrete sobre o seu próximo compromisso com a {{2}} em {{3}} às {{4}}.\n\nEstamos ansiosos por te ver!",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nossa equipe",
+   "12/01/2027",
+   "14h"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver detalhes"
+   }
+  ]
+ },
+ {
+  "name": "appointment_reschedule_1",
+  "suggested": "consulta_reagendada",
+  "use": "Avisa que a consulta mudou de data",
+  "group": "Consultas",
+  "header": "Sua consulta foi reagendada",
+  "body": "Olá, {{1}}.\n\nSeu próximo compromisso com {{2}} foi reagendado para {{3}} às {{4}}.\n\nEstamos ansiosos por te ver!",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "a nossa equipe",
+   "14/01/2027",
+   "15h"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver detalhes"
+   }
+  ]
+ },
+ {
+  "name": "payment_confirmation_1",
+  "suggested": "pagamento_recebido",
+  "use": "Confirmação de pagamento",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Oi, {{1}},\n\nRecebemos seu pagamento de {{2}} para o {{3}}. \n\nAgradecemos seu pagamento.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "R$ 1.200,00",
+   "curso presencial de janeiro"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver detalhes de pagamento"
+   }
+  ]
+ },
+ {
+  "name": "payment_reminder_1",
+  "suggested": "lembrete_pagamento",
+  "use": "Lembrete antes do vencimento",
+  "group": "Pagamentos",
+  "header": "Pagamento em breve",
+  "body": "Olá, {{1}}.\n\nSeu pagamento de {{2}} deve ser vencido em {{3}}.\n\nPor favor ignore esta mensagem se você já pagou.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "R$ 450,00",
+   "10/01/2027"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Pagar agora"
+   }
+  ]
+ },
+ {
+  "name": "payment_failed_2",
+  "suggested": "pagamento_nao_processado",
+  "use": "Pagamento que não passou",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Oi, {{1}},\n\nNão foi possível processar o pagamento de {{2}} para o {{3}}. \n\nAtualize sua forma de pagamento ou entre em contato conosco para receber assistência.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "R$ 450,00",
+   "curso presencial de janeiro"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver conta"
+   },
+   {
+    "type": "phone_number",
+    "text": "Ligue para nós"
+   }
+  ]
+ },
+ {
+  "name": "order_confirm_auto_schedule",
+  "suggested": "confirmar_horario",
+  "use": "Pedido feito com horário para confirmar",
+  "group": "Pedidos e entregas",
+  "header": "",
+  "body": "Olá, {{1}}, seu pedido {{2}} foi feito com sucesso! Agendámos um compromisso para {{3}} na sua localização preferida. Por favor confirme se este horário funciona para você.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "de avaliação",
+   "12/01/2027 às 14h"
+  ],
+  "buttons": [
+   {
+    "type": "quick_reply",
+    "text": "Confirmar"
+   },
+   {
+    "type": "quick_reply",
+    "text": "Reagendar"
+   }
+  ]
+ },
+ {
+  "name": "payment_confirmation_3",
+  "suggested": "confirmacao_pagamento_resumo",
+  "use": "Confirmação de pagamento em lista",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Confirmação de pagamento:\n\nConta: {{1}}\nValor: {{2}}\nData: {{3}}\n\nThank you and have a nice day.",
+  "footer": "",
+  "examples": [
+   "Cartão de crédito",
+   "R$ 1.200,00",
+   "26/12/2026"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver detalhes"
+   }
+  ]
+ },
+ {
+  "name": "payment_confirmation_4",
+  "suggested": "pagamento_aprovado",
+  "use": "Pagamento do pedido aprovado",
+  "group": "Pagamentos",
+  "header": "Pedido aprovado",
+  "body": "Olá {{1}},\n\nSeu pagamento de {{2}} para pedido {{3}} foi aprovado.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "R$ 1.200,00",
+   "nº 1042"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Detalhes do pedido"
+   }
+  ]
+ },
+ {
+  "name": "payment_failed_1",
+  "suggested": "falha_pagamento_conta",
+  "use": "Falha no pagamento, com a conta",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Oi, {{1}}. Ocorreu uma falha no seu pagamento recente de {{2}} para a conta {{3}}. \n\nVerifique sua conta e tente novamente.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "R$ 450,00",
+   "Curso Presencial"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver conta"
+   }
+  ]
+ },
+ {
+  "name": "payment_failed_3",
+  "suggested": "pagamento_rejeitado",
+  "use": "Pagamento rejeitado, em lista",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Seu pagamento foi rejeitado. \n\nConta: {{1}}\nValor: {{2}}\nData: {{3}}\n\nVerifique sua conta e tente novamente.",
+  "footer": "",
+  "examples": [
+   "Cartão de crédito",
+   "R$ 450,00",
+   "26/12/2026"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver conta"
+   }
+  ]
+ },
+ {
+  "name": "payment_action_required_3",
+  "suggested": "pagamento_ligue",
+  "use": "Cobrança programada que falhou",
+  "group": "Pagamentos",
+  "header": "Não foi possível processar o pagamento",
+  "body": "Não foi possível processar seu pagamento programado de {{1}} para o {{2}}. \n\nPara assistência, entre em contato pelo telefone {{3}}.",
+  "footer": "",
+  "examples": [
+   "R$ 450,00",
+   "curso presencial de janeiro",
+   "(11) 95555-0100"
+  ],
+  "buttons": [
+   {
+    "type": "phone_number",
+    "text": "Ligue para nós"
+   }
+  ]
+ },
+ {
+  "name": "payment_notice_2",
+  "suggested": "aviso_cobranca",
+  "use": "Agradece o pagamento e informa a data",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Agradecemos pelo pagamento no valor de {{1}}. \n\nA {{2}} será feita no dia {{3}}.",
+  "footer": "",
+  "examples": [
+   "R$ 450,00",
+   "cobrança no seu cartão",
+   "10/01/2027"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "payment_reminder_2",
+  "suggested": "pague_ate",
+  "use": "Lembrete com consequência do atraso",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Seu pagamento de {{1}} deve ser feito até {{2}}. \n\nPague agora para evitar a {{3}}.\n\nCaso já tenha pagado, ignore esta mensagem.",
+  "footer": "",
+  "examples": [
+   "R$ 450,00",
+   "10/01/2027",
+   "cobrança por atraso"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Pagar agora"
+   }
+  ]
+ },
+ {
+  "name": "auto_pay_reminder_3",
+  "suggested": "debito_programado",
+  "use": "Aviso de débito no cartão",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Lembrete: \n\nSeu pagamento programado para o cartão {{1}} com final {{2}} está previsto para {{3}}. \n\nAtenciosamente,",
+  "footer": "",
+  "examples": [
+   "de crédito",
+   "1234",
+   "10/01/2027"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "purchase_receipt_1",
+  "suggested": "recibo_compra",
+  "use": "Recibo de compra em PDF",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Agradecemos a compra no valor de {{1}} em {{2}}. Seu {{3}} em PDF está em anexo.",
+  "footer": "",
+  "examples": [
+   "R$ 1.200,00",
+   "Rua Exemplo, 100, São Paulo",
+   "comprovante"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "purchase_receipt_2",
+  "suggested": "recibo_cartao",
+  "use": "Recibo de compra no cartão",
+  "group": "Pagamentos",
+  "header": "",
+  "body": "Agradecemos por usar seu cartão de {{1}} na {{2}}. Seu {{3}} está em anexo no formato PDF.",
+  "footer": "",
+  "examples": [
+   "crédito",
+   "Empresa Exemplo",
+   "comprovante"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "statement_available_1",
+  "suggested": "extrato_disponivel",
+  "use": "Extrato pronto para consulta",
+  "group": "Pagamentos",
+  "header": "Extrato disponível",
+  "body": "Oi, {{1}}, \n\nSeu extrato de {{2}} para a conta com final {{3}} já está disponível. \n\nClique abaixo para ver o extrato.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "dezembro",
+   "1234"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver extrato"
+   }
+  ]
+ },
+ {
+  "name": "recharge_successful",
+  "suggested": "recarga_feita",
+  "use": "Recarga de celular feita",
+  "group": "Pagamentos",
+  "header": "Recarga com sucesso",
+  "body": "Olá, {{1}}, sua recarga móvel de {{2}} foi bem-sucedida! Seu novo saldo é de {{3}}.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "R$ 30,00",
+   "R$ 42,00"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "order_management_2",
+  "suggested": "pedido_confirmado_detalhes",
+  "use": "Pedido confirmado, com previsão",
+  "group": "Pedidos e entregas",
+  "header": "Encomenda confirmada",
+  "body": "Olá, {{1}}, a tua encomenda está confirmada e o número da tua encomenda é {{2}}.\n\nEntrega estimada: {{3}}.\n\nVamos dar seguimento a mais detalhes à medida que preparamos a sua encomenda para envio.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "05/01/2027"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver detalhes da encomenda"
+   }
+  ]
+ },
+ {
+  "name": "order_management_3",
+  "suggested": "pedido_recebido",
+  "use": "Pedido recebido, com previsão",
+  "group": "Pedidos e entregas",
+  "header": "Encomenda confirmada",
+  "body": "Olá, {{1}}, recebemos o seu pedido.\n\nO número do seu pedido é {{2}}.\n\nEntrega estimada: {{3}}.\n\nClique abaixo para gerenciar seu pedido.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "05/01/2027"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Gerir encomenda"
+   }
+  ]
+ },
+ {
+  "name": "order_management_6",
+  "suggested": "pedido_em_processamento",
+  "use": "Pedido em processamento",
+  "group": "Pedidos e entregas",
+  "header": "Encomenda confirmada",
+  "body": "Olá, {{1}}.\n\nA tua encomenda {{2}} foi feita com sucesso com a {{3}} e está a ser processada.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "Empresa Exemplo"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver pedido"
+   }
+  ]
+ },
+ {
+  "name": "order_canceled_1",
+  "suggested": "pedido_cancelado",
+  "use": "Pedido cancelado com reembolso",
+  "group": "Pedidos e entregas",
+  "header": "Pedido cancelado",
+  "body": "{{1}}, seu pedido {{2}} foi cancelado com sucesso. \n\nO reembolso será processado em {{3}} dias úteis. \n\nAtenciosamente,",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "7"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Ver detalhes do pedido"
+   }
+  ]
+ },
+ {
+  "name": "order_delay_2",
+  "suggested": "item_sem_estoque",
+  "use": "Item fora de estoque",
+  "group": "Pedidos e entregas",
+  "header": "Item(ns) fora de estoque",
+  "body": "Oi, {{1}}, \n\nO(s) item(ns) do seu pedido recente {{2}} estão indisponíveis. Você receberá um aviso quando for(em) enviado(s). \n\nSe não quiser esperar, clique abaixo para {{3}} seu pedido. \n\nPedimos desculpas pela inconveniência.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "cancelar"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Gerenciar pedido"
+   }
+  ]
+ },
+ {
+  "name": "order_pick_up_1",
+  "suggested": "retirada_cheguei",
+  "use": "Retirada com aviso de chegada",
+  "group": "Pedidos e entregas",
+  "header": "Pronto para recolha!",
+  "body": "Olá, {{1}}, seu pedido {{2}} está pronto para retirada em {{3}}.\nQuando chegar, toque no botão abaixo e nós levamos seu pedido até você.\nVejo-te em breve!",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "Rua Exemplo, 100, São Paulo"
+  ],
+  "buttons": [
+   {
+    "type": "quick_reply",
+    "text": "Cheguei"
+   }
+  ]
+ },
+ {
+  "name": "order_pick_up_4",
+  "suggested": "retirada_com_link",
+  "use": "Retirada com documento e link",
+  "group": "Pedidos e entregas",
+  "header": "É hora de retirar seu pedido",
+  "body": "Olá {{1}},\n\nSeu pedido {{2}} está agora pronto para retirada em {{3}}.\n\nPor favor, lembre-se de trazer um documento de identidade com foto.\n\nAté breve!",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "Rua Exemplo, 100, São Paulo"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Detalhes do pedido"
+   }
+  ]
+ },
+ {
+  "name": "order_pick_up_no_cta_4",
+  "suggested": "retirada_sem_botao",
+  "use": "Retirada com documento, sem botão",
+  "group": "Pedidos e entregas",
+  "header": "É hora de retirar seu pedido",
+  "body": "Olá {{1}},\n\nSeu pedido {{2}} está agora pronto para retirada em {{3}}.\n\nPor favor, lembre-se de trazer um documento de identidade com foto.\n\nAté breve!",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "Rua Exemplo, 100, São Paulo"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "shipment_confirmation_1",
+  "suggested": "pedido_enviado",
+  "use": "Pedido enviado, com rastreio",
+  "group": "Pedidos e entregas",
+  "header": "Pedido enviado",
+  "body": "Olá, {{1}}, seu pedido foi enviado!\n\nSeu número de rastreamento é {{2}}.\n\nA entrega estimada é {{3}}.",
+  "footer": "Continuaremos a fornecer atualizações sobre este envio até que seja entregue.",
+  "examples": [
+   "Mariana",
+   "BR123456789XX",
+   "05/01/2027"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Monitorizar o envio"
+   }
+  ]
+ },
+ {
+  "name": "delivery_update_1",
+  "suggested": "pedido_a_caminho",
+  "use": "Pedido a caminho",
+  "group": "Pedidos e entregas",
+  "header": "",
+  "body": "Olá, {{1}}, seu pedido {{2}} está a caminho e deve chegar em breve.\n\nEntrega estimada: {{3}}\n\nVamos fornecer uma atualização quando a tua encomenda for entregue.",
+  "footer": "Um adulto deve estar em casa para aceitar este pacote.",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "hoje, até as 18h"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Rastrear pedido"
+   }
+  ]
+ },
+ {
+  "name": "delivery_confirmation_3",
+  "suggested": "pedido_entregue",
+  "use": "Pedido entregue",
+  "group": "Pedidos e entregas",
+  "header": "",
+  "body": "{{1}}, seu pedido {{2}} foi entregue em {{3}}.\n\nClique abaixo se você precisa devolver ou substituir algum item.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "05/01/2027"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Iniciar devolução"
+   }
+  ]
+ },
+ {
+  "name": "delivery_failed_1",
+  "suggested": "entrega_nao_realizada",
+  "use": "Tentativa de entrega sem sucesso",
+  "group": "Pedidos e entregas",
+  "header": "Não foi possível entregar seu pedido",
+  "body": "Oi, {{1}}, \n\nTentamos entregar seu pedido em {{2}}, mas não tivemos sucesso. \n\nFale conosco pelo telefone {{3}} para agendarmos a entrega. \n\nAtenciosamente,",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "05/01/2027",
+   "(11) 95555-0100"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Gerenciar entrega"
+   },
+   {
+    "type": "phone_number",
+    "text": "Ligue para nós"
+   }
+  ]
+ },
+ {
+  "name": "address_update",
+  "suggested": "endereco_atualizado",
+  "use": "Endereço de entrega atualizado",
+  "group": "Pedidos e entregas",
+  "header": "Atualização de endereço",
+  "body": "Olá, {{1}}, seu endereço de entrega foi atualizado com sucesso para {{2}}. Contacte {{3}} para quaisquer dúvidas.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "Rua Exemplo, 100, São Paulo",
+   "contato@exemplo.com.br"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "return_confirmation_1",
+  "suggested": "devolucao_em_analise",
+  "use": "Devolução em processamento",
+  "group": "Pedidos e entregas",
+  "header": "",
+  "body": "Olá, {{1}}, obrigado por devolveres os produtos da tua encomenda {{2}}.\n\nEstamos atualmente a processar a tua devolução e vamos notificar-te sobre o teu estado de {{3}}.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "nº 1042",
+   "reembolso"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Gerir encomenda"
+   }
+  ]
+ },
+ {
+  "name": "return_confirmation_2",
+  "suggested": "devolucao_concluida",
+  "use": "Devolução concluída",
+  "group": "Pedidos e entregas",
+  "header": "Devolução recebida",
+  "body": "Recebemos um ou mais itens do seu pedido {{1}}. \n\nSua devolução foi concluída e processamos o {{2}} no valor de {{3}}. \n\nAgradecemos por comprar conosco.",
+  "footer": "",
+  "examples": [
+   "nº 1042",
+   "reembolso",
+   "R$ 450,00"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Gerenciar pedido"
+   }
+  ]
+ },
+ {
+  "name": "fraud_alert_3",
+  "suggested": "cobranca_suspeita",
+  "use": "Cobrança suspeita",
+  "group": "Segurança e avisos",
+  "header": "",
+  "body": "Oi, {{1}},\n\nDetectamos uma cobrança {{2}} na conta do seu {{3}}. \n\nVerifique os detalhes dessa transação.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "suspeita",
+   "cartão de crédito"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Verificar transação"
+   }
+  ]
+ },
+ {
+  "name": "fraud_alert_4",
+  "suggested": "transacao_suspeita",
+  "use": "Transação suspeita no cartão",
+  "group": "Segurança e avisos",
+  "header": "Transação suspeita",
+  "body": "Olá, {{1}},\n\nDetectamos uma transação suspeita no seu cartão da {{2}} com final {{3}}.\n\nVerifique se foi você.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "conta principal",
+   "1234"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Verificar transação"
+   }
+  ]
+ },
+ {
+  "name": "fraud_awareness_1",
+  "suggested": "alerta_golpe",
+  "use": "Orientação contra golpes",
+  "group": "Segurança e avisos",
+  "header": "",
+  "body": "Detetámos um aumento na {{1}}. Para proteger seu cartão que termina em {{2}}, considere atualizar seu PIN. Clique abaixo para ver o passo a passo. Não clique em links não oficiais. {{3}} nunca lhe enviará mensagens SMS a pedir informações pessoais ou dados bancários.",
+  "footer": "",
+  "examples": [
+   "fraude com cartões",
+   "1234",
+   "Empresa Exemplo"
+  ],
+  "buttons": [
+   {
+    "type": "url",
+    "text": "Guia de Segurança"
+   }
+  ]
+ },
+ {
+  "name": "health_emergency_2",
+  "suggested": "emergencia_saude_area",
+  "use": "Emergência sanitária por área",
+  "group": "Segurança e avisos",
+  "header": "",
+  "body": "Uma emergência sanitária devido a {{1}} foi declarada na área {{2}}. Atualizações ao vivo disponíveis no nosso site {{3}}.",
+  "footer": "",
+  "examples": [
+   "surto de dengue",
+   "central",
+   "https://exemplo.com.br"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "service_disruption",
+  "suggested": "manutencao_programada",
+  "use": "Manutenção programada",
+  "group": "Segurança e avisos",
+  "header": "",
+  "body": "Caro cliente, temos atualizações de rede agendadas para {{1}} entre {{2}} e {{3}}. Você pode sofrer interrupção temporária no serviço. Obrigado pela compreensão.",
+  "footer": "",
+  "examples": [
+   "10/01/2027",
+   "02h",
+   "04h"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "installation_complete",
+  "suggested": "instalacao_concluida",
+  "use": "Instalação concluída",
+  "group": "Segurança e avisos",
+  "header": "Instalação concluída",
+  "body": "Olá, {{1}}, a sua instalação {{2}} está concluída! O nosso técnico configurou a tua ligação, e agora estás pronto para entrar online. Se tiver algum problema, não hesite em responder ou contactar {{3}} para obter ajuda.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "de internet fibra",
+   "contato@exemplo.com.br"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "device_recovery",
+  "suggested": "devolucao_aparelho",
+  "use": "Devolução de aparelho",
+  "group": "Segurança e avisos",
+  "header": "Devolução do dispositivo",
+  "body": "Olá, {{1}}, a tua ligação de banda larga foi desligada. Para devolveres o teu dispositivo, segue estes passos:\n{{2}}\nVocê também pode entrar em contato conosco em {{3}} para obter ajuda.",
+  "footer": "",
+  "examples": [
+   "Mariana",
+   "Leve o aparelho até a loja",
+   "contato@exemplo.com.br"
+  ],
+  "buttons": []
+ },
+ {
+  "name": "phone_deactivation_reminder_01",
+  "suggested": "linha_sera_cancelada",
+  "use": "Linha de celular a ser cancelada",
+  "group": "Segurança e avisos",
+  "header": "",
+  "body": "Olá!\nSeu número {{1}} - {{2}} - poderá ser cancelado em {{3}} por falta de recarga.\nVocê pode fazer uma recarga para evitar o cancelamento.\n\nSe você já realizou a recarga, desconsidere esta mensagem. Obrigado!",
+  "footer": "",
+  "examples": [
+   "Operadora Exemplo",
+   "11955550100",
+   "janeiro"
+  ],
+  "buttons": [
+   {
+    "type": "quick_reply",
+    "text": "Fazer recarga"
+   },
+   {
+    "type": "quick_reply",
+    "text": "Não tenho interesse"
+   }
+  ]
+ },
+ {
+  "name": "warranty_alert_1",
+  "suggested": "garantia_ativa",
+  "use": "Garantia ativa",
+  "group": "Segurança e avisos",
+  "header": "",
+  "body": "Obrigado por sua compra de {{1}}. Sua garantia está ativa a partir de {{2}}. Nossos {{3}} estão abaixo, para sua referência.",
+  "footer": "",
+  "examples": [
+   "um aparelho portátil",
+   "26/12/2026",
+   "manuais do produto"
+  ],
+  "buttons": []
+ }
+]

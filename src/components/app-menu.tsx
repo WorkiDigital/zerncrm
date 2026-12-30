@@ -11,6 +11,7 @@ import {
   Funnel,
   Users,
   BookUser,
+  Workflow,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -59,6 +60,13 @@ export function AppMenu() {
           <DropdownMenuItem asChild>
             <Link href="/resultados">
               <LayoutDashboard /> Dashboard
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {admin && (
+          <DropdownMenuItem asChild>
+            <Link href="/flows">
+              <Workflow /> Flows
             </Link>
           </DropdownMenuItem>
         )}

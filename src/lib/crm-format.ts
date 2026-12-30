@@ -1,6 +1,8 @@
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
+/** No navegador vale o fuso da pessoa. O servidor roda em UTC e responde ao assistente (MCP): lá vale o de Brasília. */
+const TIME_ZONE = typeof window === 'undefined' ? 'America/Sao_Paulo' : undefined;
 
 /** Short relative time in Portuguese: "agora", "5 min", "3 h", "2 d", "12/03". */
 export function timeAgoPt(iso: string | null | undefined, now: Date = new Date()): string {
@@ -12,7 +14,7 @@ export function timeAgoPt(iso: string | null | undefined, now: Date = new Date()
   if (diff < HOUR) return `${Math.floor(diff / MIN)} min`;
   if (diff < DAY) return `${Math.floor(diff / HOUR)} h`;
   if (diff < 7 * DAY) return `${Math.floor(diff / DAY)} d`;
-  return then.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  return then.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: TIME_ZONE });
 }
 
 export function formatDateTimePt(iso: string): string {
@@ -21,6 +23,7 @@ export function formatDateTimePt(iso: string): string {
     month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: TIME_ZONE,
   });
 }
 

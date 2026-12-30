@@ -17,9 +17,16 @@ function deny(status: number, error: string): Response {
 /** Quem está chamando a rota (sessão do Supabase) e a linha dele na equipe. Só pessoas aprovadas passam. */
 export async function getAccess(): Promise<Access | Response> {
   const db = await createClient();
-  const { data: userData } = await db.auth.getUser();
-  if (!userData.user) return deny(401, 'Sessão expirada. Entre de novo.');
-  const { data } = await db.from('team_members').select('*').eq('user_id', userData.user.id).maybeSingle();
+  // O id sai do token, conferido aqui mesmo. Com ele, a sessão e a linha da equipe são lidas ao mesmo tempo,
+  // e não uma depois da outra. A sessão continua sendo conferida: quem foi desconectado não passa.
+  const { data: token } = await db.auth.getClaims();
+  const id = token?.claims?.sub;
+  if (!id) return deny(401, 'Sessão expirada. Entre de novo.');
+  const [{ data: userData }, { data }] = await Promise.all([
+    db.auth.getUser(),
+    db.from('team_members').select('*').eq('user_id', id).maybeSingle(),
+  ]);
+  if (userData.user?.id !== id) return deny(401, 'Sessão expirada. Entre de novo.');
   const member = data as TeamMember | null;
   if (!member || !member.approved) return deny(403, 'Seu acesso ainda não foi aprovado.');
   return { db, member };
@@ -59,7 +66,11 @@ export async function guardConversation(
   if (conversationId && !seesAllLeads(member)) {
     // A regra de leads do banco já esconde os de outros responsáveis.
     const { data } = await db.from('leads').select('id').eq('conversation_id', conversationId).limit(1);
-    if (!data?.length) return deny(403, 'Esta conversa pertence a outro responsável.');
+    if (!data?.length) {
+      // Pode ser a segunda conversa do lead (Direct + WhatsApp): vale a mesma regra do banco.
+      const { data: link } = await db.from('lead_conversations').select('lead_id').eq('conversation_id', conversationId).limit(1);
+      if (!link?.length) return deny(403, 'Esta conversa pertence a outro responsável.');
+    }
   }
   return null;
 }
@@ -74,8 +85,11 @@ export async function visibleConversationIds(): Promise<Set<string> | null | Res
   const access = await getAccess();
   if (access instanceof Response) return access;
   if (seesAllLeads(access.member)) return null;
-  const { data } = await access.db.from('leads').select('conversation_id').limit(5000);
-  return new Set((data ?? []).map((r: { conversation_id: string }) => r.conversation_id));
+  const [own, links] = await Promise.all([
+    access.db.from('leads').select('conversation_id').limit(5000),
+    access.db.from('lead_conversations').select('conversation_id').limit(5000),
+  ]);
+  return new Set([...(own.data ?? []), ...(links.data ?? [])].map((r: { conversation_id: string }) => r.conversation_id));
 }
 
 /** Conta (accountId) que a chamada informa: na URL, no JSON ou no formulário. */

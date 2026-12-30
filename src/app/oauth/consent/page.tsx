@@ -140,13 +140,13 @@ function ConsentCard() {
             <div className="space-y-2 text-sm">
               <p className="font-medium">Com o seu login, o aplicativo vai poder:</p>
               <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                <li>Ler os leads, o pipeline, as metas e os resultados que você já vê no CRM.</li>
+                <li>Ler os leads, o pipeline, as metas, os resultados, os fluxos e os modelos que você já vê no CRM.</li>
                 <li>
-                  Mover leads de etapa, etiquetar e criar ou renomear pipelines, etapas e etiquetas, até onde o seu acesso
-                  permite.{switchNote(details.switches, 'allow_write')}
+                  Mover e etiquetar leads, organizar pipelines, etapas e etiquetas e montar fluxos e modelos em rascunho, até onde
+                  o seu acesso permite.{switchNote(details.switches, 'allow_write')}
                 </li>
                 <li>
-                  Enviar mensagens aos leads pelo WhatsApp e pelo Instagram, se o administrador deixar ligado.
+                  Enviar mensagens aos leads, publicar fluxos e mandar modelos para a Meta, se o administrador deixar ligado.
                   {switchNote(details.switches, 'allow_send')}
                 </li>
               </ul>

@@ -102,6 +102,29 @@ beforeEach(() => {
   state.usedTokens = [];
 });
 
+describe('/api/mcp: escuta de mudanças', () => {
+  // Sem isto o Claude deixa um pedido aberto até o corte de 60 s e abre outro em seguida, o dia inteiro.
+  it('não promete avisar mudança de ferramentas, e a escuta fecha na hora', async () => {
+    const V = '2026-07-28';
+    const { POST } = await import('@/app/api/mcp/route');
+    const modern = async (method: string, params: Record<string, unknown>) => {
+      const res = await POST(
+        new Request('https://crm.test/api/mcp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: 'Bearer token-bom', 'mcp-protocol-version': V, 'mcp-method': method },
+          body: JSON.stringify({
+            jsonrpc: '2.0', id: 1, method,
+            params: { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': V, 'io.modelcontextprotocol/clientInfo': { name: 't', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} } },
+          }),
+        }),
+      );
+      return Promise.race([res.text(), new Promise<string>((r) => setTimeout(() => r('ABERTA'), 1500))]);
+    };
+    expect(JSON.parse(await modern('server/discover', {})).result.capabilities.tools).toEqual({ listChanged: false });
+    expect(await modern('subscriptions/listen', { notifications: { toolsListChanged: true } })).not.toBe('ABERTA');
+  });
+});
+
 describe('/api/mcp: login', () => {
   it('sem token responde 401 e aponta a descoberta OAuth', async () => {
     const res = await rpc('tools/list', {});
@@ -134,37 +157,49 @@ describe('/api/mcp: protocolo', () => {
     const res = await rpc('initialize', INIT, 'token-bom');
     expect(res.status).toBe(200);
     expect((res.body?.result?.serverInfo as { name: string }).name).toBe('zerncrm');
-    expect((res.body?.result?.serverInfo as { version: string }).version).toBe('1.1.0');
+    expect((res.body?.result?.serverInfo as { version: string }).version).toBe('1.2.0');
     const instructions = String(res.body?.result?.instructions);
     expect(instructions).toContain('enviar_mensagem manda um texto de verdade');
     expect(instructions).toContain('confirme com ela o destinatário e o texto exato');
   });
 
-  it('lista as doze ferramentas, cada uma marcada pelo que faz', async () => {
+  it('lista as ferramentas, cada uma marcada pelo que faz', async () => {
     const res = await rpc('tools/list', {}, 'token-bom');
     expect(res.status).toBe(200);
     type Listed = { name: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean } };
     const tools = res.body?.result?.tools as Listed[];
     const names = (pick: (t: Listed) => boolean) => tools.filter(pick).map((t) => t.name).sort();
-    expect(tools.length).toBe(12);
+    expect(tools.length).toBe(24);
     expect(names((t) => t.annotations?.readOnlyHint === true)).toEqual([
       'buscar_leads',
       'leads_que_precisam_de_atencao',
+      'listar_fluxos',
+      'listar_modelos_whatsapp',
       'metas_do_mes',
+      'opcoes_para_fluxos',
+      'resultados_do_fluxo',
       'resultados_do_periodo',
+      'testar_fluxo',
+      'ver_fluxo',
       'ver_lead',
       'visao_geral',
     ]);
-    // Quem altera se declara como alteração; só o envio sai do CRM.
+    // Quem altera se declara como alteração; só o envio e a publicação saem do CRM.
     expect(names((t) => t.annotations?.readOnlyHint === false && t.annotations?.destructiveHint === true)).toEqual([
       'configurar_etapa',
       'configurar_etiqueta',
       'configurar_pipeline',
+      'devolver_ao_robo',
       'enviar_mensagem',
+      'enviar_modelo_para_analise',
       'etiquetar_lead',
       'mover_lead',
+      'publicar_fluxo',
+      'salvar_fluxo',
+      'salvar_modelo_whatsapp',
+      'tirar_fluxo_do_ar',
     ]);
-    expect(names((t) => t.annotations?.openWorldHint === true)).toEqual(['enviar_mensagem']);
+    expect(names((t) => t.annotations?.openWorldHint === true)).toEqual(['enviar_mensagem', 'enviar_modelo_para_analise', 'publicar_fluxo']);
     for (const tool of tools) expect(tool.name.length).toBeLessThanOrEqual(64);
   });
 
@@ -243,6 +278,15 @@ describe('/api/mcp: protocolo', () => {
     const res = await rpc('tools/call', { name: 'buscar_leads', arguments: { limite: 5000 } }, 'token-bom');
     const failed = res.body?.error !== undefined || (res.body?.result as { isError?: boolean } | undefined)?.isError === true;
     expect(failed).toBe(true);
+  });
+
+  it('campo desconhecido em um bloco é recusado, e quem não é administrador não chega nos fluxos', async () => {
+    const failed = (r: Awaited<ReturnType<typeof rpc>>) => r.body?.error !== undefined || (r.body?.result as { isError?: boolean } | undefined)?.isError === true;
+    const bad = await rpc('tools/call', { name: 'salvar_fluxo', arguments: { nome: 'X', blocos: [{ id: 'a', tipo: 'message', dados: { mensagem: 'oi' } }] } }, 'token-bom');
+    expect(failed(bad)).toBe(true);
+    const good = await rpc('tools/call', { name: 'salvar_fluxo', arguments: { nome: 'X', blocos: [{ id: 'a', tipo: 'message', dados: { messages: [{ text: 'oi' }] } }] } }, 'token-bom');
+    expect((good.body?.result as { content: { text: string }[] }).content[0].text).toBe('Só um administrador pode mexer nos fluxos.');
+    expect((state.db as ReturnType<typeof fakeDb>).writes).toEqual([]);
   });
 
   it('erro inesperado não vaza detalhe interno', async () => {

@@ -83,6 +83,11 @@ export function LiveUpdates() {
     if (enabled) void syncPush().catch(() => {});
   }, [enabled]);
 
+  // Notificações: aparelho já ligado confirma o registro no servidor a cada abertura (conserta cadastro perdido).
+  useEffect(() => {
+    if (enabled) void syncPush().catch(() => {});
+  }, [enabled]);
+
   // Consumo de mensagens: lê da Zernio o que o CRM ainda não viu (recebidas, envios de fora).
   const { sync: syncUsage } = useUsageSync();
   const usageRef = useRef(syncUsage);
@@ -151,6 +156,7 @@ export function LiveUpdates() {
       clearTimeout(timer);
       timer = setTimeout(() => {
         void queryClient.invalidateQueries({ queryKey: crmKeys.leads });
+        void queryClient.invalidateQueries({ queryKey: crmKeys.leadConversations });
         void queryClient.invalidateQueries({ queryKey: crmKeys.stages });
         void queryClient.invalidateQueries({ queryKey: crmKeys.pipelines });
         void queryClient.invalidateQueries({ queryKey: ['crm', 'events'] });
