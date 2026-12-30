@@ -36,7 +36,7 @@ describe('contas e perfis', () => {
   it('três servidores, uma leitura só', async () => {
     for (let i = 0; i < 3; i++) {
       const r = await (await settings()).fetchMessageAccounts();
-      expect(r).toEqual({ accounts: [{ _id: 'WA', platform: 'whatsapp' }], profiles: [{ _id: 'p' }] });
+      expect(r).toEqual({ accounts: [{ _id: 'WA', platform: 'whatsapp', displayName: 'WhatsApp oficial' }], profiles: [{ _id: 'p' }] });
     }
     expect(count('GET /v1/accounts')).toBe(1);
     expect(count('GET /v1/profiles')).toBe(1);

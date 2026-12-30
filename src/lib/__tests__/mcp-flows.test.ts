@@ -75,7 +75,7 @@ beforeEach(() => {
   process.env.ZERNIO_API_KEY = 'zrk_fake';
   upstream = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') return Response.json({ template: { id: 'x' } });
-    if (url.includes('/v1/accounts')) return Response.json({ accounts: [{ _id: 'conta-wa', platform: 'whatsapp', displayName: 'Oficial' }, { _id: 'conta-ig', platform: 'instagram', username: 'conta.teste' }] });
+    if (url.includes('/v1/accounts')) return Response.json({ accounts: [{ _id: 'conta-wa', platform: 'whatsapp', displayName: 'WhatsApp oficial' }, { _id: 'conta-ig', platform: 'instagram', username: 'conta.teste' }] });
     if (url.includes('/v1/profiles')) return Response.json({ profiles: [] });
     return Response.json({ templates: TEMPLATES });
   });
@@ -86,7 +86,7 @@ const posts = () => upstream.mock.calls.filter(([, init]) => (init as RequestIni
 
 describe('consultar fluxos pelo assistente', () => {
   it('lista, abre com as saídas e diz como as opções aparecem', async () => {
-    expect((await listarFluxos(ctx())).fluxos[0]).toMatchObject({ nome: 'Live', situacao: 'rascunho, fora do ar', comeca_com: ['mensagem: live (WhatsApp · Oficial)'], entradas: 3, alterado_em: '26/12, 16:18' });
+    expect((await listarFluxos(ctx())).fluxos[0]).toMatchObject({ nome: 'Live', situacao: 'rascunho, fora do ar', comeca_com: ['mensagem: live (WhatsApp · WhatsApp oficial)'], entradas: 3, alterado_em: '26/12, 16:18' });
     const f = await verFluxo(ctx(), { fluxo: 'live' });
     expect(f).toMatchObject({ id: FLOW, revisao: REV, canais: ['whatsapp'], conferencia: { pode_publicar: true, erros: [] } });
     const q = f.blocos.find((b) => b.id === 'pergunta')!;
@@ -107,7 +107,7 @@ describe('consultar fluxos pelo assistente', () => {
     const o = await opcoesParaFluxos(ctx());
     expect(o.etapas).toEqual([{ id: 's1', nome: 'Vendas › Novo lead' }]);
     expect(o.modelos_aprovados).toEqual([{ accountId: 'conta-wa', name: 'modelo05', language: 'pt_BR', body: TEMPLATES[0].components[0].text, variaveis: 1 }]);
-    expect(o.contas.map((c) => c.nome)).toEqual(['WhatsApp · Oficial', 'Instagram · @conta.teste']);
+    expect(o.contas.map((c) => c.nome)).toEqual(['WhatsApp · WhatsApp oficial', 'Instagram · @conta.teste']);
     expect(o.tipos_de_bloco).toHaveLength(14);
   });
 
