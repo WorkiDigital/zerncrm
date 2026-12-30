@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { buildPushPayload, conversationUrl, senderPhone, senderTitle, truncate, verifyZernioSignature } from '../push';
+import { buildPushPayload, conversationUrl, senderPhone, senderTitle, teamCallPayload, truncate, verifyZernioSignature } from '../push';
 
 const ACC = 'aaaaaaaaaaaaaaaaaaaaaaa1'; // id fictício (24 hex)
 const CONV = 'bbbbbbbbbbbbbbbbbbbbbbb2'; // id fictício (24 hex)
@@ -94,3 +94,15 @@ describe('senderPhone', () => {
   });
 });
 
+
+describe('robô chamando a equipe', () => {
+  const who = { name: 'Tânia', username: null, phone: '+5531', accountId: 'a'.repeat(24), conversationId: 'c1' };
+  it('diz quem é e o que escreveu, na mesma conversa, mesmo com o CRM aberto', () => {
+    expect(teamCallPayload(who, 'Eu quero')).toEqual({
+      title: '🙋 Tânia precisa de atendimento', body: 'Eu quero', tag: 'conv:c1', url: `/?conversation=${'a'.repeat(24)}%3Ac1`, force: true,
+    });
+  });
+  it('sem nome e sem texto ainda faz sentido', () => {
+    expect(teamCallPayload({ ...who, name: ' ', phone: null }, '')).toMatchObject({ title: '🙋 Uma pessoa precisa de atendimento', body: 'O robô passou a conversa para a equipe.' });
+  });
+});

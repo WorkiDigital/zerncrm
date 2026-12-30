@@ -5,21 +5,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Member = Record<string, unknown> | null;
 
 const state = {
+  /** Quem o token diz que é, e quem o servidor de login confirma. Desconectado: o token vale, a sessão não. */
   user: { id: 'u1' } as { id: string } | null,
+  loggedOut: false,
   member: null as Member,
   leadRows: [] as { id?: string; conversation_id?: string }[],
+  linkRows: [] as { conversation_id: string }[],
   accounts: [] as { _id: string; platform: string }[],
   accountsFail: false,
 };
 
 function fakeDb() {
   return {
-    auth: { getUser: async () => ({ data: { user: state.user } }) },
+    auth: {
+      getClaims: async () => ({ data: state.user ? { claims: { sub: state.user.id } } : null }),
+      getUser: async () => ({ data: { user: state.loggedOut ? null : state.user } }),
+    },
     from(table: string) {
       const chain = {
         select: () => chain,
         eq: () => chain,
-        limit: () => Promise.resolve({ data: state.leadRows }),
+        limit: () => Promise.resolve({ data: table === 'lead_conversations' ? state.linkRows : state.leadRows }),
         maybeSingle: () => Promise.resolve({ data: table === 'team_members' ? state.member : null }),
         then: (resolve: (v: unknown) => void) => resolve({ data: state.leadRows }),
       };
@@ -60,6 +66,7 @@ function req(url = 'https://x.test/api/a', init?: RequestInit) {
 
 beforeEach(() => {
   state.user = { id: 'u1' };
+  state.loggedOut = false;
   state.member = { ...base };
   state.leadRows = [];
   state.accounts = [
@@ -75,6 +82,11 @@ describe('getAccess', () => {
     const r = await getAccess();
     expect(r).toBeInstanceOf(Response);
     expect((r as Response).status).toBe(401);
+  });
+
+  it('desconectado pelo servidor, mesmo com o token ainda no prazo, responde 401', async () => {
+    state.loggedOut = true;
+    expect(((await getAccess()) as Response).status).toBe(401);
   });
 
   it('logado mas fora da equipe responde 403', async () => {
@@ -274,5 +286,17 @@ describe('accountIdOf', () => {
     });
     await accountIdOf(r);
     expect(await r.json()).toEqual({ accountId: 'j', text: 'oi' });
+  });
+});
+
+describe('segunda conversa do lead (Direct + WhatsApp)', () => {
+  it('quem só vê os próprios leads abre a segunda conversa do próprio lead', async () => {
+    state.member = { ...base, only_own_leads: true };
+    state.leadRows = [];
+    state.linkRows = [{ conversation_id: 'w1' }];
+    expect(await guardConversation('w1', 'read', req())).toBeNull();
+    expect(await visibleConversationIds()).toEqual(new Set(['w1']));
+    state.linkRows = [];
+    expect(((await guardConversation('w1', 'read', req())) as Response).status).toBe(403);
   });
 });

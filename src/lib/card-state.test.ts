@@ -131,3 +131,18 @@ describe('cardAlert', () => {
     });
   });
 });
+
+describe('robô chamou a equipe', () => {
+  const called = (min: number, patch: Partial<Lead> = {}) =>
+    lead({ team_called_at: new Date(NOW.getTime() - min * 60_000).toISOString(), last_direction: 'outgoing', last_message_at: NOW.toISOString(), ...patch });
+
+  it('avisa na hora, mesmo com a última mensagem sendo a do robô, e fica vermelho depois de 1 h', () => {
+    expect(cardAlert(called(5), true, NOW)).toEqual({ level: 'amber', text: 'Chamou a equipe há 5 min', alert: true });
+    expect(cardAlert(called(75), true, NOW)).toMatchObject({ level: 'red', text: 'Chamou a equipe há 1 h' });
+  });
+  it('vem antes da ação atrasada e some em etapa fechada', () => {
+    const late = { next_action: 'Ligar', next_action_at: new Date(NOW.getTime() - 48 * H).toISOString() };
+    expect(cardAlert(called(5, late), true, NOW).text).toMatch(/Chamou a equipe/);
+    expect(cardAlert(called(5), false, NOW).alert).toBe(false);
+  });
+});

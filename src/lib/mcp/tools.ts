@@ -40,7 +40,7 @@ const PAGE = 1000;
 
 /** Colunas da lista. Sem o texto da última mensagem: o conteúdo da conversa só sai em `verLead`. */
 const LIST_COLUMNS =
-  'id, name, phone, username, platform, stage_id, owner_id, source, form_answers, deal_value, closed_reason, call_at, date_type_id, next_action, next_action_at, last_message_at, last_direction, stage_changed_at, created_at';
+  'id, name, phone, username, platform, stage_id, owner_id, source, form_answers, deal_value, closed_reason, call_at, date_type_id, next_action, next_action_at, last_message_at, last_direction, team_called_at, stage_changed_at, created_at';
 
 type ListLead = Pick<
   Lead,
@@ -61,6 +61,7 @@ type ListLead = Pick<
   | 'next_action_at'
   | 'last_message_at'
   | 'last_direction'
+  | 'team_called_at'
   | 'stage_changed_at'
   | 'created_at'
 >;
@@ -331,6 +332,23 @@ export async function buscarLeads(ctx: McpContext, args: BuscarLeadsArgs) {
 // 3. Ver um lead
 // ---------------------------------------------------------------------------------------------
 
+export interface LeadConversation {
+  account_id: string;
+  conversation_id: string;
+  platform: string;
+}
+
+/** As conversas do lead: a do card e a do outro canal, quando a mesma pessoa fala pelos dois. */
+export async function conversationsOf(
+  db: SupabaseClient,
+  lead: { id: string; platform: string; account_id: string | null; conversation_id: string | null },
+): Promise<LeadConversation[]> {
+  const { data, error } = await db.from('lead_conversations').select('account_id, conversation_id, platform').eq('lead_id', lead.id);
+  fail(error, 'as conversas do lead');
+  const own = lead.account_id && lead.conversation_id && !lead.conversation_id.startsWith('form:') ? [{ account_id: lead.account_id, conversation_id: lead.conversation_id, platform: lead.platform }] : [];
+  return [...new Map([...own, ...((data ?? []) as LeadConversation[])].map((c) => [`${c.account_id}:${c.conversation_id}`, c])).values()];
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function verLead(ctx: McpContext, args: { id: string }) {
@@ -339,14 +357,15 @@ export async function verLead(ctx: McpContext, args: { id: string }) {
 
   const [base, leadRow] = await Promise.all([
     loadBase(ctx.db, true),
-    ctx.db.from('leads').select(`${LIST_COLUMNS}, last_message, first_inbound_at, first_reply_at`).eq('id', id).maybeSingle(),
+    ctx.db.from('leads').select(`${LIST_COLUMNS}, last_message, first_inbound_at, first_reply_at, account_id, conversation_id`).eq('id', id).maybeSingle(),
   ]);
   fail(leadRow.error, 'o lead');
-  const lead = leadRow.data as unknown as (ListLead & Pick<Lead, 'last_message' | 'first_inbound_at' | 'first_reply_at'>) | null;
+  const lead = leadRow.data as unknown as (ListLead & Pick<Lead, 'last_message' | 'first_inbound_at' | 'first_reply_at' | 'account_id' | 'conversation_id'>) | null;
   // Lead de outra pessoa ou de um canal bloqueado: o banco não devolve, e a resposta é a mesma de "não existe".
   if (!lead) throw new McpToolError('Lead não encontrado, ou você não tem acesso a ele.');
 
-  const [notes, events] = await Promise.all([
+  const [conversations, notes, events] = await Promise.all([
+    conversationsOf(ctx.db, lead),
     ctx.db.from('lead_notes').select('body, author_id, created_at').eq('lead_id', id).order('created_at', { ascending: false }).limit(10),
     ctx.db
       .from('lead_events')
@@ -357,6 +376,14 @@ export async function verLead(ctx: McpContext, args: { id: string }) {
   ]);
   fail(notes.error, 'as notas');
   fail(events.error, 'o histórico');
+
+  const robots = await Promise.all(
+    conversations.map(async (c) => {
+      const { data, error } = await ctx.db.rpc('flow_robot_paused', { p_account: c.account_id, p_conversation: c.conversation_id });
+      fail(error, 'a situação do robô');
+      return data ? `${channelOf(c.platform)}: até ${formatDateTimePt(data as string)}` : null;
+    }),
+  );
 
   const stageName = (stageId: string | null) => (stageId ? (base.stageById.get(stageId)?.name ?? 'etapa removida') : null);
   const person = (userId: string | null) => (userId ? (base.ownerName.get(userId) ?? null) : null);
@@ -376,7 +403,10 @@ export async function verLead(ctx: McpContext, args: { id: string }) {
       anuncio: lead.source?.adName,
       formulario: lead.source?.formName,
     }),
-    respostas_do_formulario: answers.length ? Object.fromEntries(answers) : null,
+    // Do formulário da Meta e das perguntas dos fluxos: as duas ficam no mesmo lugar do card.
+    respostas: answers.length ? Object.fromEntries(answers) : null,
+    conversas: conversations.map((c) => channelOf(c.platform)),
+    robo_parado: robots.filter((r) => r !== null),
     notas: ((notes.data ?? []) as { body: string; author_id: string | null; created_at: string }[]).map((n) =>
       compact({ quando: formatDateTimePt(n.created_at), quem: person(n.author_id), texto: n.body }),
     ),
@@ -429,7 +459,7 @@ export async function leadsQuePrecisamDeAtencao(ctx: McpContext, args: AtencaoAr
   for (const lead of leads) {
     if (base.stageById.get(lead.stage_id)?.kind !== 'open') continue;
     const state = radarState(lead, ctx.now);
-    if (state?.kind === 'waiting') waiting.push({ lead, ms: state.ms, late: state.level === 'late' });
+    if (state?.kind === 'waiting' || state?.kind === 'called') waiting.push({ lead, ms: state.ms, late: state.level === 'late' });
     if (state?.kind === 'cooling') cooling.push({ lead, ms: state.ms, late: state.level === 'late' });
     if (lead.next_action_at) {
       const due = Date.parse(lead.next_action_at);
@@ -448,7 +478,7 @@ export async function leadsQuePrecisamDeAtencao(ctx: McpContext, args: AtencaoAr
       acoes_atrasadas: overdue.length,
     },
     regra:
-      'Esperando: a última mensagem é do lead há 1 h ou mais (crítico com 24 h). Esfriando: a última é da equipe há 2 dias ou mais (crítico com 7 dias). Só leads em etapas em andamento.',
+      'Esperando: a última mensagem é do lead há 1 h ou mais (crítico com 24 h), ou o robô chamou a equipe e ninguém respondeu (crítico com 1 h). Esfriando: a última é da equipe há 2 dias ou mais (crítico com 7 dias). Só leads em etapas em andamento.',
     criticos: tipo === 'todos' || tipo === 'criticos' ? show(critical) : null,
     esperando_resposta: tipo === 'todos' || tipo === 'esperando' ? show(byLongest(waiting)) : null,
     esfriando: tipo === 'todos' || tipo === 'esfriando' ? show(byLongest(cooling)) : null,

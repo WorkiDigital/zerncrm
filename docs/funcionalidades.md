@@ -1,6 +1,6 @@
 # Zerncrm: o que o sistema faz
 
-Atualizado em 21/12/2026. Descreve cada parte do sistema como está em `main`. Para a parte técnica (banco, rotas, segurança, instalação), veja [`arquitetura.md`](arquitetura.md).
+Atualizado em 26/12/2026. Descreve cada parte do sistema como está em `main`. Para a parte técnica (banco, rotas, segurança, instalação), veja [`arquitetura.md`](arquitetura.md).
 
 A interface é toda em português (pt-BR). "Pipeline" e "Template" foram mantidos.
 
@@ -53,7 +53,7 @@ Limites conhecidos: o valor em R$ é escondido na tela, não no banco; lead sem 
 - **Excluir (só administrador):** o botão aparece na barra de ações em lote, com confirmação. Apaga o lead com as notas, o histórico, as etiquetas e os registros de envio à Meta, e **não dá para desfazer**. O telefone vai para a lista de bloqueio (veja abaixo); contato do Instagram, que não tem telefone, não entra nela. O que já foi enviado à Meta continua lá.
 - Clicar na linha abre a mesma ficha do lead do Pipeline. As permissões são as mesmas do resto do sistema.
 
-## Configurar funil (`/settings/funil`, só administrador)
+## Funil e automações (`/settings/funil`, só administrador)
 
 - **Etapas:** renomear, trocar a cor e o tipo, reordenar, criar e excluir. A etapa que recebe os leads novos não pode ser excluída; etapa com leads ou histórico também não; sempre existe pelo menos uma de ganho e uma de perda. As regras ficam no banco.
 - **Etiquetas:** renomear, trocar a cor e excluir, com a contagem de leads de cada uma. Qualquer pessoa aprovada cria e aplica etiquetas no painel do lead.
@@ -95,6 +95,79 @@ Avisa a Meta, pela Zernio, quando um lead de anúncio avança no funil, para a c
 
 Quem só preencheu o formulário do anúncio, sem conversar, vira um card em "Novo lead", com as respostas e o Lead ID, sem enviar nenhuma mensagem. Se a pessoa escrever depois, a conversa se encaixa no mesmo card (pelo telefone). O administrador escolhe se todos os formulários viram card ou só os marcados.
 
+## Flows (`/flows`, só administrador)
+
+- **Fluxos:** respostas automáticas montadas com blocos, no Instagram e no WhatsApp. **Criar fluxo** pergunta o nome, o modelo de partida (captura de telefone, enviar link, em branco), quando começa e o que acontece no funil.
+- **Editor:** os blocos são arrastados para o quadro (no celular, tocados em **+ Bloco**) e ligados puxando a bolinha dourada até qualquer parte do outro bloco. O desenho se salva sozinho; se o fluxo mudar em outra janela, o editor avisa em vez de gravar por cima.
+- **Cartões:** cada bloco tem a cor e o ícone do assunto e mostra o conteúdo: o texto da mensagem (até 6 linhas), a mídia, os botões, as regras da condição. Cada botão tem a própria saída. Fluxo com mais de 6 blocos ganha um mapa no canto (só no computador).
+- **Fluxo grande** abre no começo, em tamanho de leitura. Desenho feito com o cartão antigo, menor, abre já com espaço entre os blocos; isso só é gravado se a pessoa mudar algo.
+- **Blocos:** Mensagem, Pergunta, Guardar resposta, Condição, Esperar, Etiqueta, Chamar atendente, Lead no Zerncrm, Responder comentário, Teste A/B, Ir para outro fluxo e Parar de receber.
+- **Pedir de novo:** em Guardar resposta com formato (telefone, e-mail, número ou CPF), um texto opcional para quando a resposta vem errada, de 1 a 5 vezes (padrão 2). O prazo é o da pergunta. Depois disso, segue por "Não é válido". Sem o texto, sai direto por ali.
+- **Pausa entre mensagens:** de 1 a 10 segundos antes de cada mensagem do bloco, a partir da segunda. A soma por rodada vai até 30 segundos.
+- **PDF:** vai como arquivo no WhatsApp e como link no texto no Instagram, que não recebe arquivo.
+- **Palavras que não ativam:** a mensagem ou o comentário com uma delas não começa aquele fluxo; outro fluxo ainda pode atender.
+- **Começos:** palavra em comentário, clique em anúncio de mensagem, palavra na mensagem, primeira mensagem ou qualquer mensagem. O clique em anúncio vale para a primeira mensagem depois do toque, com qualquer texto, e ganha dos outros começos. Dá para limitar marcando campanhas e anúncios em uma lista, ou por parte do nome (que vale também para campanhas novas).
+- **As linhas do quadro** dão a volta nos blocos: nenhuma passa por trás de outro bloco e parece terminar no lugar errado.
+- **Testar** conversa com o desenho da tela, sem enviar nem gravar nada.
+- **Publicar** confere o fluxo antes: erro impede, aviso só alerta. Quem está no meio termina na versão em que começou.
+- **Atendente e robô:** quando alguém da equipe responde pelo CRM, os fluxos param naquela conversa por 24 horas. O botão **Devolver ao robô**, na conversa, desfaz.
+- **Iniciar fluxo:** o botão do robô, no topo da conversa do Instagram (no WhatsApp, no menu de três pontos), põe a pessoa em um fluxo que está no ar. Só aparecem os fluxos em que o administrador marcou “A equipe pode iniciar este fluxo pela conversa”, no começo do fluxo. Serve para quem escreveu algo que nenhum começo reconhece. O fluxo lê a última mensagem da pessoa, e vale até 24 horas depois dela. Quem pediu para sair, ou já está em um fluxo, não recebe.
+- **Chamar atendente** avisa a equipe e para o robô por 24 horas. Com **Deixar os botões funcionando até a equipe responder** marcado, ele só avisa: quem toca em um botão continua o fluxo, e o que a pessoa escreve fica com a equipe. Quando alguém da equipe responde, o robô para como sempre.
+- **Lembrete não sai de madrugada:** prazo de pergunta (ou de chegada no WhatsApp) que vence entre 21h e 8h, horário de Brasília, espera até as 8h. Se até lá as 24 horas da pessoa já tiverem fechado, sai na noite anterior, antes das 21h.
+- **Mensagem sem conteúdo** do Instagram é ignorada, e compartilhar um post ou marcar a conta em um story no meio de uma pergunta não conta como resposta: o fluxo continua esperando.
+- **Fila de envio:** se a Zernio recusar por excesso de mensagens, o robô espera a vez e manda depois, na ordem do fluxo e sem repetir.
+- **Em quais posts:** o começo por comentário vale para todos os posts ou só para os marcados (lista com foto, inclusive os antigos). O anúncio feito a partir de um post marcado também conta. Fluxo com o post marcado ganha do que vale para todos.
+- **Responder comentário:** até 3 textos; o robô sorteia um para cada pessoa.
+- **Condição "Segue a conta" (Instagram):** separa quem segue de quem não segue, com consulta na hora. O Instagram só informa isso de quem já respondeu no Direct, então a condição vem depois de uma mensagem com botão. Sem saber, ou se a consulta falhar, a pessoa vale como quem segue. No Testar, uma caixa diz se a pessoa segue.
+- **Áudio ou foto no lugar da resposta:** o robô escreve "Não consigo ouvir áudio nem ver foto por aqui. Pode escrever?" e continua esperando. Na segunda vez seguida, passa a conversa para a equipe. Vale nas perguntas com opções ou com a resposta guardada; pergunta que pede uma foto para a equipe não muda.
+- **PARAR** ou **SAIR** tira a pessoa de todos os fluxos; **VOLTAR** traz de volta.
+- **Resultados:** entradas, leads, mensagens e quantas pessoas passaram em cada bloco.
+- **Telefone digitado:** se o número já é de outro card, ou de um contato excluído, esse outro contato não muda. Quem digitou ganha o próprio card, com o número em **Respostas** ("Telefone informado") e o aviso para confirmar com a pessoa. O mesmo vale quando o número é diferente do que já está no card.
+- Quem já está no CRM (pela conversa ou pelo número do próprio WhatsApp) não muda de etapa nem de responsável: ganha a origem, as etiquetas e a conversa do Direct. O bloco tem a opção de mover para a etapa escolhida.
+- **Um card, duas conversas:** se a pessoa do Instagram escreve no WhatsApp com o mesmo telefone, a conversa entra no mesmo card, com os botões **Abrir Direct** e **Abrir WhatsApp**.
+- Lead que nasceu no Instagram não gera evento de conversão para a Meta.
+
+### Mensagem no privado e a janela de 24 horas
+
+Quem monta o fluxo escolhe só **Mensagem no privado**; o CRM se adapta ao momento da conversa e mostra o que vai fazer:
+
+| Momento | O que acontece |
+|---|---|
+| A pessoa só comentou | Sai como a única resposta que o Instagram permite; mídia não vai; o fluxo espera ela responder |
+| Respondeu há menos de 24 horas | Sai normalmente |
+| Passaram 24 horas | Não sai. Se o bloco só é alcançado assim, publicar é impedido e o editor oferece trocar por um modelo |
+
+**Modelo do WhatsApp** é a outra forma de enviar: um modelo aprovado pela Meta, que sai a qualquer hora para o telefone que o fluxo guardou. Cada variável vem do nome, de uma resposta guardada ou de um texto fixo. Antes de enviar, o servidor confere quem pediu para sair e a lista de bloqueio.
+
+- **Limites:** 3 modelos em 24 horas por pessoa e por telefone; até 2 telefones diferentes por pessoa em 30 dias; 1.500 modelos em 24 horas no total. O que passa do limite não sai e aparece como falha nos resultados.
+- **O que a pessoa escreve:** do nome vai só o primeiro; nome com link, telefone ou sem letras vira "cliente". Resposta escrita com link ou com mais de 60 letras não sai em modelo.
+
+### Opções para a pessoa tocar
+
+| Canal | Como aparece |
+|---|---|
+| WhatsApp, até 3 opções | Botões |
+| WhatsApp, de 4 a 10 | Lista, aberta pelo botão **Ver opções** |
+| WhatsApp, um link sozinho | Botão que abre o link |
+| WhatsApp, link junto de opções | O link vai escrito no texto: o WhatsApp não mistura os dois |
+| Instagram | Até 3 botões (links inclusive) ou até 13 respostas rápidas |
+
+- O editor numera as opções e mostra a prévia de como chegam em cada canal.
+- **Cada opção pode ir para um bloco diferente.** Quem escreve outra coisa segue por "Outra resposta".
+- Além do toque, vale escrever o número da posição, o nome ou parte do nome da opção.
+- **Link para o WhatsApp:** uma opção com link `https://wa.me/<número>?text=<frase>` leva a pessoa do Instagram ao número oficial com a frase pronta. Um fluxo do WhatsApp que começa por essa frase continua a conversa.
+
+### Respostas no card
+
+O que a pessoa responde em **Guardar resposta** aparece no card do lead, na seção **Respostas**, com o nome que o campo recebeu. Quem toca em uma opção ou escreve o número dela fica com o nome da opção. Só entram as respostas guardadas antes do bloco de lead; o editor avisa quando uma ficou depois.
+
+### Modelos do WhatsApp (aba Modelos)
+
+- **Para aprovar** (rascunhos e em análise), **Aprovados**, **Recusados** (com o motivo) e **Biblioteca da Meta** (42 textos em português; o texto é fixo, só muda o destino dos botões).
+- O editor de modelo tem título, mensagem com variáveis e exemplos, rodapé e até 3 botões, com prévia. Confere as regras da Meta antes de enviar.
+- Um modelo recusado pode ser recomeçado com outro nome.
+- Só modelo aprovado, sem imagem no topo e sem variável fora do texto principal, pode ir em um fluxo.
+
 ## Notificações push
 
 - Avisa quando um lead escreve no WhatsApp, mesmo com o CRM fechado. Cada pessoa liga em cada aparelho.
@@ -108,7 +181,7 @@ Limites: só mensagem recebida de WhatsApp gera aviso, e todos os aparelhos de q
 Conecta um assistente, como o Claude, ao CRM com o login de cada pessoa. O painel mostra:
 
 - O **endereço** para colar no aplicativo de IA e o passo a passo para conectar.
-- Três chaves, só do administrador: **Assistente ligado** (desligada, tudo para na hora, inclusive a consulta), **Pode alterar dados** (mover leads, etiquetar, criar e renomear pipelines, etapas e etiquetas) e **Pode enviar mensagens aos leads** (nasce desligada e pede confirmação para ligar).
+- Três chaves, só do administrador: **Assistente ligado** (desligada, tudo para na hora, inclusive a consulta), **Pode alterar dados** (mover e etiquetar leads, organizar pipelines, etapas e etiquetas, montar fluxos e modelos em rascunho, tirar um fluxo do ar) e **Pode enviar e publicar** (mandar mensagem a um lead, pôr um fluxo no ar, mandar um modelo à Meta; nasce desligada e pede confirmação para ligar).
 - A lista do que o assistente consulta, altera e envia, com o estado de cada grupo.
 - Os **aplicativos conectados** com o login da pessoa, com o botão Desconectar. Cada um vê só os seus.
 

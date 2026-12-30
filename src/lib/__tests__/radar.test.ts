@@ -116,3 +116,13 @@ describe('radarCounts', () => {
     expect(radarCounts(leads, new Set(['open1']), now)).toEqual({ waiting: 2, cooling: 2, late: 2 });
   });
 });
+
+describe('robô chamou a equipe', () => {
+  it('conta e filtra junto com quem espera resposta', () => {
+    const now = new Date('2026-12-27T15:00:00Z');
+    const called = { stage_id: 'S', team_called_at: '2026-12-27T14:50:00Z', last_direction: 'outgoing', last_message_at: '2026-12-27T14:50:01Z' } as never;
+    expect(radarCounts([called], new Set(['S']), now)).toEqual({ waiting: 1, cooling: 0, late: 0 });
+    expect(matchesRadarFilter(radarState(called, now), 'waiting')).toBe(true);
+    expect(matchesRadarFilter(radarState(called, now), 'cooling')).toBe(false);
+  });
+});

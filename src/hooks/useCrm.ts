@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiFetch, pollInterval } from '@/lib/api-client';
 import { canSend, seesAllLeads } from '@/lib/crm-access';
@@ -22,6 +22,9 @@ import type { AutomationOrigin, LeadAutomation } from '@/lib/automations';
 import type { DateType } from '@/lib/date-types';
 import type { Goal, GoalKind, GoalProgressData } from '@/lib/goals';
 import { instagramLeadRow } from '@/lib/instagram-lead';
+import type { LeadConversationLink } from '@/lib/lead-conversations';
+import { LeadSnapshot } from '@/lib/lead-snapshot';
+import { LeadSyncRunner } from '@/lib/lead-sync-runner';
 import { phoneKey } from '@/lib/meta-capi';
 import { createClient } from '@/lib/supabase/client';
 import type { Conversation } from '@/lib/types';
@@ -33,6 +36,7 @@ export const crmKeys = {
   stages: ['crm', 'stages'] as const,
   pipelines: ['crm', 'pipelines'] as const,
   leads: ['crm', 'leads'] as const,
+  leadConversations: ['crm', 'lead-conversations'] as const,
   team: ['crm', 'team'] as const,
   invites: ['crm', 'invites'] as const,
   me: ['crm', 'me'] as const,
@@ -78,29 +82,65 @@ export function usePipelines() {
   });
 }
 
-export function useLeads() {
-  return useQuery({
-    queryKey: crmKeys.leads,
-    refetchInterval: () => pollInterval(LEADS_REFRESH_MS),
-    queryFn: async (): Promise<Lead[]> => {
-      const supabase = createClient();
+const PAGE = 1000;
+const asLeads = (data: unknown): Lead[] =>
+  ((data ?? []) as Lead[]).map((l) => ({ ...l, deal_value: l.deal_value === null ? null : Number(l.deal_value) }));
+
+/** Uma lista guardada por aba: baixa inteira uma vez e depois só o que mudou. */
+const snapshots = new WeakMap<QueryClient, LeadSnapshot>();
+function leadSnapshot(client: QueryClient): LeadSnapshot {
+  const have = snapshots.get(client);
+  if (have) return have;
+  const made = new LeadSnapshot({
+    async full() {
       const all: Lead[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await createClient()
           .from('leads')
           .select('*')
           .order('last_message_at', { ascending: false, nullsFirst: false })
-          .range(from, from + 999);
+          .range(from, from + PAGE - 1);
         fail(error);
-        all.push(
-          ...((data ?? []) as Lead[]).map((l) => ({
-            ...l,
-            deal_value: l.deal_value === null ? null : Number(l.deal_value),
-          })),
-        );
-        if (!data || data.length < 1000) break;
+        all.push(...asLeads(data));
+        if (!data || data.length < PAGE) return all;
       }
-      return all;
+    },
+    async since(iso) {
+      const { data, error } = await createClient().from('leads').select('*').gte('updated_at', iso).limit(PAGE);
+      fail(error);
+      return (data?.length ?? 0) < PAGE ? asLeads(data) : null;
+    },
+    async total() {
+      const { count, error } = await createClient().from('leads').select('id', { count: 'exact', head: true });
+      fail(error);
+      return count ?? 0;
+    },
+  });
+  snapshots.set(client, made);
+  return made;
+}
+
+export function useLeads() {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: crmKeys.leads,
+    refetchInterval: LEADS_REFRESH_MS,
+    queryFn: () => leadSnapshot(queryClient).load(),
+  });
+}
+
+/** Segunda conversa dos leads que falam no Direct e no WhatsApp. */
+export function useLeadConversations() {
+  return useQuery({
+    queryKey: crmKeys.leadConversations,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<LeadConversationLink[]> => {
+      const { data, error } = await createClient()
+        .from('lead_conversations')
+        .select('account_id, conversation_id, platform, lead_id')
+        .limit(5000);
+      fail(error);
+      return (data ?? []) as LeadConversationLink[];
     },
   });
 }
@@ -153,15 +193,10 @@ export interface SyncResult {
   pending: number;
 }
 
-let syncInFlight: Promise<SyncResult> | null = null;
-
-/** One sync at a time: callers that arrive while it runs share the same request. */
-function postLeadSync(): Promise<SyncResult> {
-  syncInFlight ??= apiFetch<SyncResult>('/api/leads/sync', { method: 'POST' }).finally(() => {
-    syncInFlight = null;
-  });
-  return syncInFlight;
-}
+/** One sync at a time for the whole tab: callers that arrive while it runs share the same request. */
+const leadSync = new LeadSyncRunner<SyncResult>((scope) =>
+  apiFetch<SyncResult>(`/api/leads/sync${scope === 'recent' ? '?scope=recent' : ''}`, { method: 'POST' }),
+);
 
 /** Pulls new WhatsApp conversations from Zernio into the leads table (manual trigger). */
 export function useLeadSync() {
@@ -172,7 +207,7 @@ export function useLeadSync() {
     async (opts?: { silent?: boolean }) => {
       setSyncing(true);
       try {
-        const result = await postLeadSync();
+        const result = await leadSync.run({ full: !opts?.silent });
         await queryClient.invalidateQueries({ queryKey: crmKeys.leads });
         if (result.measured > 0) {
           await queryClient.invalidateQueries({ queryKey: ['crm', 'metrics'] });
@@ -238,6 +273,7 @@ export type LeadPatch = Partial<
     | 'date_type_id'
     | 'next_action'
     | 'next_action_at'
+    | 'team_called_at'
   >
 >;
 

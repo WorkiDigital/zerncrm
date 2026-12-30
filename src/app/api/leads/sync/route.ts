@@ -2,8 +2,9 @@ import { isBlocked } from '@/lib/blocklist';
 import { isFormCard, pickFormCard, type FormCardRef } from '@/lib/form-leads';
 import { instagramLeadFresh, instagramRefresh } from '@/lib/instagram-lead';
 import { parseLeadForm } from '@/lib/lead-form';
-import { ctwaCapturedAt } from '@/lib/meta-capi';
-import { computeMessageStats, type Direction } from '@/lib/message-stats';
+import type { LeadConversationLink } from '@/lib/lead-conversations';
+import { ctwaCapturedAt, phoneKey } from '@/lib/meta-capi';
+import { computeMessageStats } from '@/lib/message-stats';
 import { canSeeChannel, seesAllLeads } from '@/lib/crm-access';
 import { getAccess } from '@/lib/server/access';
 import { importFormLeads, readBlocklist, type FormImportResult } from '@/lib/server/form-leads';
@@ -17,6 +18,8 @@ import { SYSTEM_PARTICIPANTS, type ServerLead } from '@/lib/webhook-lead';
 
 const MAX_PAGES = 5;
 const MAX_INSTAGRAM_PAGES = 3;
+/** Rodada curta: para de virar páginas ao passar disto. Precisa ser bem maior que o intervalo entre as completas. */
+const RECENT_MS = 60 * 60_000;
 const MAX_FORM_FETCHES = 25;
 const CONCURRENCY = 5;
 /** Leads whose messages are read per sync, so the first runs fill in the history gradually. */
@@ -26,6 +29,24 @@ const MESSAGES_PAGE = 100;
 interface ConversationsPage {
   data?: Conversation[];
   pagination?: { hasMore?: boolean; nextCursor?: string | null };
+}
+
+/**
+ * As conversas vêm da mais nova para a mais antiga: quando a página chega em conversa parada desde antes de
+ * `since`, as próximas são todas mais antigas. Se alguma vier fora de ordem ou sem data, não dá mais para
+ * afirmar isso naquele canal: lê tudo, como na rodada completa.
+ */
+function stopBefore(since: number): (page: Conversation[]) => boolean {
+  let previous = Infinity;
+  let ordered = true;
+  return (page) => {
+    for (const { updatedTime } of page) {
+      const time = Date.parse(updatedTime);
+      if (Number.isNaN(time) || time > previous) ordered = false;
+      previous = time;
+    }
+    return ordered && previous < since;
+  };
 }
 
 async function inChunks<T>(items: T[], size: number, fn: (item: T) => Promise<void>) {
@@ -55,20 +76,28 @@ async function findFormAnswers(conv: Conversation) {
   return null;
 }
 
-
-async function readMessageStats(accountId: string, conversationId: string) {
+async function readMessages(accountId: string, conversationId: string): Promise<{ messages: Message[]; latest?: Message } | null> {
   const base = `/v1/inbox/conversations/${encodeURIComponent(conversationId)}/messages`;
   const params = new URLSearchParams({ accountId, sortOrder: 'asc', limit: String(MESSAGES_PAGE) });
   const res = await zernioFetch(`${base}?${params}`);
   if (!res.ok) return null;
   const messages = ((await res.json()) as { messages?: Message[] }).messages ?? [];
-  let last: Direction | undefined;
+  let latest: Message | undefined;
   if (messages.length >= MESSAGES_PAGE) {
-    const latest = new URLSearchParams({ accountId, sortOrder: 'desc', limit: '1' });
-    const r2 = await zernioFetch(`${base}?${latest}`);
-    if (r2.ok) last = ((await r2.json()) as { messages?: Message[] }).messages?.[0]?.direction;
+    const newest = new URLSearchParams({ accountId, sortOrder: 'desc', limit: '1' });
+    const r2 = await zernioFetch(`${base}?${newest}`);
+    if (r2.ok) latest = ((await r2.json()) as { messages?: Message[] }).messages?.[0];
   }
-  return computeMessageStats(messages, last);
+  return { messages, latest };
+}
+
+/** Tempo de resposta e quem falou por último, somando as conversas do lead (Direct e WhatsApp). */
+async function readLeadStats(conversations: { account_id: string; conversation_id: string }[]) {
+  const parts = await Promise.all(conversations.map((c) => readMessages(c.account_id, c.conversation_id)));
+  const read = parts.filter((p) => p !== null);
+  if (read.length < conversations.length || read.length === 0) return null;
+  if (read.length === 1) return computeMessageStats(read[0].messages, read[0].latest?.direction);
+  return computeMessageStats(read.flatMap((p) => (p.latest ? [...p.messages, p.latest] : p.messages)));
 }
 
 function sourceOf(conv: Conversation) {
@@ -127,6 +156,20 @@ async function createAsServer(conversations: Conversation[]): Promise<number> {
   }
 }
 
+async function readLinks(db: Awaited<ReturnType<typeof createClient>>): Promise<LeadConversationLink[]> {
+  const out: LeadConversationLink[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('lead_conversations')
+      .select('account_id, conversation_id, platform, lead_id')
+      .range(from, from + 999);
+    if (error) return out;
+    out.push(...((data ?? []) as LeadConversationLink[]).filter((l) => l.lead_id));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
+
 /** Pulls WhatsApp conversations from Zernio and keeps one lead per conversation. */
 // Sincronização com muitas chamadas à Zernio: dá fôlego sem deixar a rota pendurada até o limite da plataforma.
 export const maxDuration = 120;
@@ -148,17 +191,22 @@ export async function POST(req: Request) {
   });
   const selected = new Set(selectedAccountIds);
 
+  // `scope=recent`: só o que mexeu na última hora. A tela pede a completa ao abrir, a cada 10 minutos e no botão.
+  const recentOnly = new URL(req.url).searchParams.get('scope') === 'recent';
+  const since = recentOnly ? Date.now() - RECENT_MS : -Infinity;
+
   const conversations: Conversation[] = [];
+  const whatsappDone = stopBefore(since);
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const params = new URLSearchParams({ platform: 'whatsapp', limit: '100' });
+    const params = new URLSearchParams({ platform: 'whatsapp', limit: '100', sortOrder: 'desc' });
     if (cursor) params.set('cursor', cursor);
     const res = await zernioFetch(`/v1/inbox/conversations?${params}`);
     if (!res.ok) return passthrough(res);
     const body = (await res.json()) as ConversationsPage;
     conversations.push(...(body.data ?? []));
     cursor = body.pagination?.nextCursor ?? null;
-    if (!body.pagination?.hasMore || !cursor) break;
+    if (!body.pagination?.hasMore || !cursor || whatsappDone(body.data ?? [])) break;
   }
 
   // Canal WhatsApp Business (OpenWA, não oficial): mesma esteira de leads, conversas à parte.
@@ -205,6 +253,9 @@ export async function POST(req: Request) {
   >();
   /** Cards que vieram só do formulário e ainda esperam a conversa da pessoa. */
   const formCards: FormCardRef[] = [];
+  const byId = new Map<string, { id: string; last_message_at: string | null }>();
+  /** Quem deixou o telefone no Instagram: se escrever no WhatsApp, a conversa entra no mesmo card. */
+  const directPhones = new Set<string>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('leads')
@@ -213,6 +264,9 @@ export async function POST(req: Request) {
     if (error) return Response.json({ error: error.message, code: 'db_error' }, { status: 500 });
     for (const row of data ?? []) {
       existing.set(`${row.account_id}:${row.conversation_id}`, row);
+      byId.set(row.id, row);
+      const key = row.platform === 'instagram' ? phoneKey(row.phone) : null;
+      if (key) directPhones.add(key);
       if (isFormCard(row.conversation_id)) {
         formCards.push({ id: row.id, phone: row.phone, conversation_id: row.conversation_id });
       }
@@ -220,10 +274,32 @@ export async function POST(req: Request) {
     if (!data || data.length < 1000) break;
   }
 
+  // Segunda conversa de um lead (Direct + WhatsApp). Sem a tabela no banco, segue como antes.
+  const links = await readLinks(supabase);
+  const linkByConversation = new Map(links.map((l) => [`${l.account_id}:${l.conversation_id}`, l]));
+  const linkedLeads = new Set(links.map((l) => l.lead_id));
+  /** Com duas conversas, a mais antiga não pode puxar a última mensagem para trás. */
+  const isNewer = (leadId: string, at: string) =>
+    new Date(at).getTime() > new Date(byId.get(leadId)?.last_message_at ?? 0).getTime();
+  const touched = new Map<string, Conversation>();
+  const touchLinked = (conv: Conversation) => {
+    const link = linkByConversation.get(`${conv.accountId}:${conv.id}`);
+    if (!link || !byId.has(link.lead_id) || !isNewer(link.lead_id, conv.updatedTime)) return;
+    const other = touched.get(link.lead_id);
+    if (!other || new Date(conv.updatedTime) > new Date(other.updatedTime)) touched.set(link.lead_id, conv);
+  };
+  customers.forEach(touchLinked);
+
   // Conversa nova de quem já tem card do formulário: o card ganha a conversa, não nasce outro.
-  const unseen = customers.filter((c) => !existing.has(`${c.accountId}:${c.id}`));
-  const createdByServer = seesAll || !seesWhatsApp ? 0 : await createAsServer(unseen);
-  const allFresh = seesAll ? unseen : [];
+  const unseen = customers.filter((c) => {
+    const key = `${c.accountId}:${c.id}`;
+    return !existing.has(key) && !linkByConversation.has(key);
+  });
+  // Juntar com o card do Instagram é trabalho do servidor (ninguém grava a segunda conversa pela própria sessão).
+  const fromDirect = (c: Conversation) => directPhones.has(phoneKey(c.participantUsername) ?? '');
+  const forServer = seesAll ? unseen.filter(fromDirect) : unseen;
+  const createdByServer = seesWhatsApp ? await createAsServer(forServer) : 0;
+  const allFresh = seesAll ? unseen.filter((c) => !fromDirect(c)) : [];
   const usedCards = new Set<string>();
   const merges: { cardId: string; conv: Conversation }[] = [];
   const fresh: Conversation[] = [];
@@ -292,6 +368,7 @@ export async function POST(req: Request) {
   const changed = customers.filter((c) => {
     const row = existing.get(`${c.accountId}:${c.id}`);
     if (!row) return false;
+    if (linkedLeads.has(row.id) && !isNewer(row.id, c.updatedTime)) return false;
     const photoChanged = !!c.participantPicture && c.participantPicture !== row.picture_url;
     return (
       photoChanged ||
@@ -300,6 +377,7 @@ export async function POST(req: Request) {
   });
   await inChunks(changed, 10, async (conv) => {
     const row = existing.get(`${conv.accountId}:${conv.id}`)!;
+    byId.set(row.id, { id: row.id, last_message_at: conv.updatedTime });
     await supabase
       .from('leads')
       .update({
@@ -314,28 +392,35 @@ export async function POST(req: Request) {
   // Instagram não cria lead sozinho (a pessoa envia a conversa para o pipeline), mas quem já é lead
   // acompanha a conversa: última mensagem, nome e foto. Falha aqui não derruba a sincronização.
   let instagramUpdated = 0;
-  const hasInstagramLeads = [...existing.values()].some((row) => row.platform === 'instagram');
+  const hasInstagramLeads =
+    [...existing.values()].some((row) => row.platform === 'instagram') || links.some((l) => l.platform === 'instagram');
   if (hasInstagramLeads) {
     try {
       const igConversations: Conversation[] = [];
+      const instagramDone = stopBefore(since);
       let igCursor: string | null = null;
       for (let page = 0; page < MAX_INSTAGRAM_PAGES; page++) {
-        const params = new URLSearchParams({ platform: 'instagram', limit: '100' });
+        const params = new URLSearchParams({ platform: 'instagram', limit: '100', sortOrder: 'desc' });
         if (igCursor) params.set('cursor', igCursor);
         const res = await zernioFetch(`/v1/inbox/conversations?${params}`);
         if (!res.ok) break;
         const body = (await res.json()) as ConversationsPage;
         igConversations.push(...(body.data ?? []));
         igCursor = body.pagination?.nextCursor ?? null;
-        if (!body.pagination?.hasMore || !igCursor) break;
+        if (!body.pagination?.hasMore || !igCursor || instagramDone(body.data ?? [])) break;
       }
+      igConversations.forEach((c) => {
+        if (selected.has(c.accountId)) touchLinked(c);
+      });
       const igChanged = igConversations.filter((c) => {
         if (c.platform !== 'instagram' || !selected.has(c.accountId)) return false;
         const row = existing.get(`${c.accountId}:${c.id}`);
+        if (row && linkedLeads.has(row.id) && !isNewer(row.id, c.updatedTime)) return false;
         return row?.platform === 'instagram' && !instagramLeadFresh(row, c);
       });
       await inChunks(igChanged, 10, async (conv) => {
         const row = existing.get(`${conv.accountId}:${conv.id}`)!;
+        byId.set(row.id, { id: row.id, last_message_at: conv.updatedTime });
         const { error } = await supabase.from('leads').update(instagramRefresh(conv)).eq('id', row.id);
         if (!error) instagramUpdated++;
       });
@@ -343,6 +428,15 @@ export async function POST(req: Request) {
       // Best effort: as conversas do Instagram são lidas de novo na próxima sincronização.
     }
   }
+
+  await inChunks([...touched], 10, async ([leadId, conv]) => {
+    // A principal pode ter acabado de gravar uma mensagem ainda mais nova nesta mesma rodada.
+    if (!isNewer(leadId, conv.updatedTime)) return;
+    await supabase
+      .from('leads')
+      .update({ last_message: conv.lastMessage?.slice(0, 500) ?? null, last_message_at: conv.updatedTime })
+      .eq('id', leadId);
+  });
 
   // Clique de anúncio de WhatsApp (ctwa_clid) que a Zernio registrou depois de o lead já existir,
   // ou um clique mais novo (vale o último). Só a data é guardada: o código fica na Zernio.
@@ -389,7 +483,7 @@ export async function POST(req: Request) {
   let measured = 0;
   await inChunks(stale.slice(0, MAX_STATS_PER_SYNC), CONCURRENCY, async (row) => {
     try {
-      const stats = await readMessageStats(row.account_id, row.conversation_id);
+      const stats = await readLeadStats([row, ...links.filter((l) => l.lead_id === row.id)]);
       if (!stats) return;
       const { error } = await supabase
         .from('leads')

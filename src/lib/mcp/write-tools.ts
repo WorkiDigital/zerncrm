@@ -3,7 +3,7 @@ import { canMove, canViewResults } from '@/lib/crm-access';
 import { LOST_REASONS, WON_REASONS } from '@/lib/crm-reasons';
 import type { Lead, Pipeline, PipelineStage, StageKind, Tag } from '@/lib/crm-types';
 import { loadMcpSettings } from './settings';
-import { McpToolError, norm, type McpContext } from './tools';
+import { McpToolError, conversationsOf, norm, type McpContext } from './tools';
 
 /**
  * Ferramentas do MCP que alteram dados. Como as de leitura, gravam com o token da própria pessoa:
@@ -12,7 +12,7 @@ import { McpToolError, norm, type McpContext } from './tools';
  * acrescenta é a chave geral do painel (Integrações → Assistente) e mensagens de erro claras.
  */
 
-async function needWrite(ctx: McpContext): Promise<void> {
+export async function needWrite(ctx: McpContext): Promise<void> {
   const settings = await loadMcpSettings(ctx.db);
   if (!settings.allow_write) {
     throw new McpToolError(
@@ -21,7 +21,15 @@ async function needWrite(ctx: McpContext): Promise<void> {
   }
 }
 
-function needAdmin(ctx: McpContext, what: string): void {
+/** Pôr um fluxo no ar ou mandar um modelo à Meta também chega a gente de fora: vale a chave de envio. */
+export async function needSend(ctx: McpContext, what: string): Promise<void> {
+  const settings = await loadMcpSettings(ctx.db);
+  if (!settings.allow_send) {
+    throw new McpToolError(`O envio pelo assistente está desligado, então não dá para ${what}. Um administrador liga em Integrações → Assistente (MCP).`);
+  }
+}
+
+export function needAdmin(ctx: McpContext, what: string): void {
   if (ctx.me.role !== 'admin') throw new McpToolError(`Só um administrador pode ${what}.`);
 }
 
@@ -31,7 +39,7 @@ type DbError = { message: string; code?: string } | null | undefined;
  * Erro do banco vira mensagem para a pessoa. As regras do banco (gatilhos e funções do CRM) já
  * respondem em português com o motivo, então essas mensagens passam; o resto vira um texto genérico.
  */
-function dbFail(error: DbError, what: string, duplicate?: string): void {
+export function dbFail(error: DbError, what: string, duplicate?: string): void {
   if (!error) return;
   if (error.code === '23505' && duplicate) throw new McpToolError(duplicate);
   if (error.code === '42501') {
@@ -40,10 +48,12 @@ function dbFail(error: DbError, what: string, duplicate?: string): void {
     throw new McpToolError(own ? error.message : 'Seu acesso não permite esta ação.');
   }
   if (error.code === 'P0001' && error.message) throw new McpToolError(error.message);
+  // Recusa escrita por uma função do CRM; a de uma regra de coluna vem em inglês.
+  if (error.code === '23514' && error.message && !/violates check/i.test(error.message)) throw new McpToolError(error.message);
   throw new McpToolError(`Não foi possível ${what}.`);
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
 
@@ -253,6 +263,30 @@ export async function etiquetarLead(ctx: McpContext, args: EtiquetarLeadArgs) {
     lead: lead.name ?? 'Sem nome',
     etiquetas_agora: tags.filter((t) => now.has(t.id)).map((t) => t.name),
     ...(created.length ? { etiquetas_criadas: created } : {}),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Devolver a conversa ao robô
+// ---------------------------------------------------------------------------------------------
+
+export async function devolverAoRobo(ctx: McpContext, args: { id: string }) {
+  await needWrite(ctx);
+  const lead = await loadLead(ctx.db, args.id);
+  const back: string[] = [];
+  for (const c of await conversationsOf(ctx.db, lead)) {
+    const where = { p_account: c.account_id, p_conversation: c.conversation_id };
+    const paused = await ctx.db.rpc('flow_robot_paused', where);
+    dbFail(paused.error, 'ler a situação do robô');
+    if (!paused.data) continue;
+    const { error } = await ctx.db.rpc('flow_robot_resume', where);
+    dbFail(error, 'devolver a conversa ao robô');
+    back.push(c.platform === 'instagram' ? 'Instagram' : 'WhatsApp');
+  }
+  return {
+    lead: lead.name ?? 'Sem nome',
+    alterado: back.length > 0,
+    ...(back.length ? { robo_voltou_em: back } : { aviso: 'O robô não estava parado nas conversas deste lead.' }),
   };
 }
 

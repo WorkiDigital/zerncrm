@@ -1,17 +1,22 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { NextResponse } from 'next/server';
-import { buildPushPayload, verifyZernioSignature, type PushPayload } from '@/lib/push';
-import { pushConfigured, sendPush, type PushTarget } from '@/lib/server/push';
+import { after, NextResponse } from 'next/server';
+import { inboundFromWebhook } from '@/lib/flows/inbound';
+import { buildPushPayload, verifyZernioSignature } from '@/lib/push';
+import { handleInbound, linkBridge, runDue } from '@/lib/server/flows';
+import { pushToTeam } from '@/lib/server/push-team';
 import { saveLeads, sessionlessDb } from '@/lib/server/server-leads';
 import { leadFromWebhook } from '@/lib/webhook-lead';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+// Os fluxos rodam depois da resposta: a Zernio desiste de esperar em 5 segundos.
+export const maxDuration = 120;
 
 /**
  * Receptor dos avisos da Zernio. Sem sessão de usuário: a prova de que veio da Zernio é a assinatura
  * do corpo (X-Zernio-Signature). Mensagem recebida de WhatsApp:
  *  - cria o lead (ou atualiza a última mensagem) na hora, com ou sem alguém com o CRM aberto;
+ *  - passa pelos fluxos (menu Flows), que também ouvem o Direct e os comentários do Instagram;
  *  - vira notificação para os aparelhos cadastrados; os que o serviço de push disser que morreram são apagados.
  */
 export async function POST(req: Request) {
@@ -34,11 +39,31 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Corpo inválido.' }, { status: 400 });
   }
 
+  const inbound = inboundFromWebhook(event);
   const payload = buildPushPayload(event);
-  if (!payload) return NextResponse.json({ ok: true, ignored: true });
+  // O lead do WhatsApp nasce antes: o bloco "Lead no Zerncrm" precisa encontrar o card.
+  const flows = () => {
+    if (!inbound) return;
+    after(async () => {
+      try {
+        const did = await handleInbound(db, token, inbound);
+        // Com a Zernio cheia, quem espera sai pelo relógio: tentar daqui só gastaria o limite.
+        if (did !== 'queued') await runDue(db, token);
+      } catch (err) {
+        console.error('webhook: fluxo', err instanceof Error ? err.message : err);
+      }
+    });
+  };
+  if (!payload) {
+    flows();
+    return NextResponse.json({ ok: true, ignored: !inbound });
+  }
 
+  // Veio do Instagram pelo botão do fluxo: a conversa entra no card que já existe, em vez de nascer outro.
+  if (inbound) await linkBridge(db, token, inbound).catch((err) => console.error('webhook: card do Instagram', err));
   // Uma coisa não derruba a outra: o lead é gravado mesmo se o push falhar, e o contrário.
-  const [lead, push] = await Promise.all([saveLead(db, token, event), notify(db, token, payload)]);
+  const [lead, push] = await Promise.all([saveLead(db, token, event), pushToTeam(db, token, payload)]);
+  flows();
   if (!push) return NextResponse.json({ error: 'Não foi possível ler os aparelhos.', lead }, { status: 500 });
   return NextResponse.json({ ok: true, lead, ...push });
 }
@@ -53,23 +78,4 @@ async function saveLead(db: SupabaseClient, token: string, event: unknown): Prom
     console.error('webhook: lead não gravado', err instanceof Error ? err.message : err);
     return 'error';
   }
-}
-
-async function notify(
-  db: SupabaseClient,
-  token: string,
-  payload: PushPayload,
-): Promise<{ sent: number; removed: number; failed: number } | null> {
-  const none = { sent: 0, removed: 0, failed: 0 };
-  if (!pushConfigured()) return none;
-  // Mensagem recebida é atividade nova: quem foi excluído e escreveu de novo volta ao CRM, então avisa.
-  const { data, error } = await db.rpc('push_webhook_targets', { p_token: token });
-  if (error) return null;
-  const targets = (data ?? []) as PushTarget[];
-  if (!targets.length) return none;
-  const result = await sendPush(targets, payload);
-  if (result.gone.length) {
-    await db.rpc('push_webhook_prune', { p_token: token, p_endpoints: result.gone });
-  }
-  return { sent: result.sent, removed: result.gone.length, failed: result.failed };
 }

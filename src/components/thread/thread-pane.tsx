@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Loader2, MessageSquare, Phone } from 'lucide-react';
+import { ArrowLeft, Bot, Loader2, MessageSquare, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Composer } from '@/components/composer/composer';
 import { BlockMenu } from '@/components/thread/block-menu';
@@ -27,6 +27,9 @@ import { cn } from '@/lib/utils';
 import type { Account, Conversation, Message, Selection } from '@/lib/types';
 import { EagleBackdrop } from './eagle-backdrop';
 import { MessageList, type MessageListApi } from './message-list';
+import { RobotPaused } from './robot-paused';
+import { StartFlowDialog } from './start-flow';
+import { TeamCalled } from './team-called';
 import { ThreadHeader } from './thread-header';
 import { ThreadSearch } from './thread-search';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -35,6 +38,9 @@ export interface ThreadPaneProps {
   selected: Selection | null;
   conversation: Conversation | null;
   account: Account | null;
+  /** A conversa selecionada não pôde ser carregada. */
+  loadError?: ApiError | null;
+  onRetry?: () => void;
   onBack: () => void;
   /** Optimistic sidebar bump after a send; forwarded to the composer. */
   patchConversation?: (id: string, patch: Partial<Conversation>) => void;
@@ -60,6 +66,8 @@ export function ThreadPane({
   selected,
   conversation,
   account,
+  loadError,
+  onRetry,
   onBack,
   patchConversation,
   headerExtra,
@@ -91,6 +99,7 @@ export function ThreadPane({
   const [editText, setEditText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [callOpen, setCallOpen] = useState(false);
+  const [flowOpen, setFlowOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   // Active match tracked by ID, not index: when loadOlder prepends new
@@ -106,6 +115,7 @@ export function ThreadPane({
     setHighlightedMessageId(null);
     setEditing(null);
     setCallOpen(false);
+    setFlowOpen(false);
     setSearchOpen(false);
     setSearchQuery('');
     setActiveMatchId(null);
@@ -297,8 +307,21 @@ export function ThreadPane({
             >
               <ArrowLeft className="size-4" />
             </Button>
-            <Loader2 className="size-6 animate-spin text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">Carregando conversa</p>
+            {loadError ? (
+              <>
+                <p className="px-6 text-center text-sm text-muted-foreground" role="alert">
+                  Não foi possível abrir a conversa. {loadError.message}
+                </p>
+                <Button variant="outline" size="sm" onClick={onRetry}>
+                  Tentar de novo
+                </Button>
+              </>
+            ) : (
+              <>
+                <Loader2 className="size-6 animate-spin text-muted-foreground/50" />
+                <p className="text-sm text-muted-foreground">Carregando conversa</p>
+              </>
+            )}
           </>
         ) : (
           <>
@@ -316,8 +339,11 @@ export function ThreadPane({
   // country supports business-initiated calling (Meta blocks US/CA/EG/VN/NG;
   // the business number is the WhatsApp account's username digits).
   const isWhatsAppThread = conversation.platform === 'whatsapp' && !!conversation.participantId;
+  // Quem pode enviar mensagem pode pôr a pessoa em um fluxo.
+  const canStartFlow = !!me && canSend(me) && (conversation.platform === 'instagram' || conversation.platform === 'whatsapp');
+  // Ligação falada pelo navegador, ainda em teste: só administrador (a rota da sessão de áudio confere o mesmo).
   const canCall =
-    process.env.NEXT_PUBLIC_WHATSAPP_CALLING_ENABLED === 'true' &&
+    me?.role === 'admin' &&
     isWhatsAppThread &&
     !isBicBlocked(countryCodeFromE164(account?.username ?? ''));
 
@@ -330,6 +356,11 @@ export function ThreadPane({
         actionsSlot={
           <>
             {headerExtra}
+            {canStartFlow && !isWhatsAppThread && (
+              <Button variant="ghost" size="icon" className="text-muted-foreground" onClick={() => setFlowOpen(true)} title="Iniciar fluxo" aria-label="Iniciar fluxo">
+                <Bot className="size-4" />
+              </Button>
+            )}
             {isWhatsAppThread && (
               <>
                 {canCall && (
@@ -346,12 +377,15 @@ export function ThreadPane({
                     <Phone className="size-4" />
                   </Button>
                 )}
-                <BlockMenu conversation={conversation} />
+                {/* No WhatsApp o topo já tem muitos botões: no celular, mais um esconderia o nome. */}
+                <BlockMenu conversation={conversation} onStartFlow={canStartFlow ? () => setFlowOpen(true) : undefined} />
               </>
             )}
           </>
         }
       />
+      {selected && <TeamCalled accountId={selected.accountId} conversationId={selected.conversationId} />}
+      {selected && <RobotPaused accountId={selected.accountId} conversationId={selected.conversationId} />}
       {searchOpen && (
         <ThreadSearch
           query={searchQuery}
@@ -406,6 +440,17 @@ export function ThreadPane({
         messages={messages}
         messagesLoading={isLoading}
       />
+      )}
+
+      {canStartFlow && (
+        <StartFlowDialog
+          key={`fluxo:${threadKey}`}
+          accountId={conversation.accountId}
+          conversationId={conversation.id}
+          open={flowOpen}
+          setOpen={setFlowOpen}
+          onStarted={() => void refreshHead()}
+        />
       )}
 
       {/* WhatsApp Business Calling dial pad; mounted per open so its polling

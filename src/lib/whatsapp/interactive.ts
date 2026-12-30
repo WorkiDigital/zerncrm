@@ -32,6 +32,8 @@ export function validateButtons({ message, labels }: { message: string; labels: 
 // 2. List (single section) ---------------------------------------------------
 
 export interface ListRow {
+  /** Código que volta quando a pessoa toca (até 200 letras). Sem nada: a posição na lista. */
+  id?: string;
   title: string;
   description?: string;
 }
@@ -59,7 +61,7 @@ export function buildListBody({
             rows: rows
               .filter((r) => r.title.trim())
               .map((r, i) => ({
-                id: `row_${i}`,
+                id: r.id ?? `row_${i}`,
                 title: r.title.slice(0, 24),
                 ...(r.description?.trim() ? { description: r.description.slice(0, 72) } : {}),
               })),

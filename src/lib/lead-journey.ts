@@ -99,9 +99,9 @@ export function buildJourney(
       at: now.toISOString(),
       title: `Agora: ${current.name}`,
       detail: `Há ${formatDuration(secsBetween(lead.stage_changed_at, now.toISOString()))} nesta etapa${
-        lead.last_direction === 'incoming' ? ' · lead aguardando resposta' : ''
+        lead.last_direction === 'incoming' || lead.team_called_at ? ' · lead aguardando resposta' : ''
       }`,
-      tone: lead.last_direction === 'incoming' ? 'warn' : 'neutral',
+      tone: lead.last_direction === 'incoming' || lead.team_called_at ? 'warn' : 'neutral',
     });
   }
   return items;

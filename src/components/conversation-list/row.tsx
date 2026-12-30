@@ -1,5 +1,6 @@
 'use client';
 
+import { BellRing } from 'lucide-react';
 import { PlatformIcon } from '@/components/platform-icon';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -12,8 +13,9 @@ import {
   initials,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { PipelineStage, Tag } from '@/lib/crm-types';
+import type { Lead, PipelineStage, Tag } from '@/lib/crm-types';
 import { isGroupConversation } from '@/lib/inbox-filters';
+import { describeRadar, radarState } from '@/lib/radar';
 import { UsersRound } from 'lucide-react';
 import type { Conversation } from '@/lib/types';
 import { TagChip } from '@/components/pipeline/lead-tags';
@@ -26,6 +28,7 @@ export function ConversationRow({
   onSelect,
   tags = [],
   stage,
+  calledLead,
 }: {
   conversation: Conversation;
   isSelected: boolean;
@@ -34,6 +37,8 @@ export function ConversationRow({
   onSelect: (conv: Conversation) => void;
   tags?: Tag[];
   stage?: PipelineStage;
+  /** Lead desta conversa, quando o robô chamou a equipe e ninguém respondeu. */
+  calledLead?: Lead;
 }) {
   const name = conversationDisplayName(conversation);
   const unread = (conversation.unreadCount ?? 0) > 0;
@@ -55,6 +60,8 @@ export function ConversationRow({
         ? formatPhonePretty(conversation.accountUsername)
         : `@${conversation.accountUsername}`
       : null;
+
+  const called = calledLead ? describeRadar(radarState(calledLead)) : null;
 
   return (
     <button
@@ -107,6 +114,12 @@ export function ConversationRow({
           </span>
           {unread && <span aria-label={`${conversation.unreadCount} não lidas`} className="ml-auto flex min-w-5 flex-none items-center justify-center rounded-full bg-[var(--inbox-unread)] px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">{(conversation.unreadCount ?? 0) > 99 ? '99+' : conversation.unreadCount}</span>}
         </div>
+        {called && (
+          <div className={cn('mt-0.5 flex items-center gap-1 text-xs font-medium', called.tone === 'red' ? 'text-destructive' : 'text-[var(--chat-warning-fg)]')} title={called.title}>
+            <BellRing className="size-3.5 flex-none" aria-hidden />
+            <span className="truncate">{called.text}</span>
+          </div>
+        )}
         {tags.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
             {tags.slice(0, 3).map((t) => (
