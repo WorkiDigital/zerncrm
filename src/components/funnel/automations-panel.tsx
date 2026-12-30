@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Trash2, Zap } from 'lucide-react';
+import { Plus, Trash2, Zap, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useConfirm } from '@/components/confirm-dialog';
-import { selectClass } from '@/components/pipeline/lead-sections';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,7 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAutomationActions, useAutomations, useTags, useTeam } from '@/hooks/useCrm';
+import { useAutomationActions, useAutomations, usePipelines, useStages, useTags, useTeam } from '@/hooks/useCrm';
 import { useMetaForms } from '@/hooks/useMeta';
 import {
   ORIGIN_HINT,
@@ -30,6 +29,23 @@ import {
 import { memberName } from '@/lib/crm-access';
 import type { Tag, TeamMember } from '@/lib/crm-types';
 import { cn } from '@/lib/utils';
+
+const fieldClass = 'block text-sm font-medium text-foreground';
+const hintClass = 'mt-1.5 block text-xs font-normal text-muted-foreground';
+const controlClass =
+  'h-10 w-full rounded-lg border bg-background text-sm font-normal text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
+
+/** Lista com a mesma altura e borda do campo de texto, e a seta afastada da borda. */
+function SelectField({ children, ...props }: React.ComponentProps<'select'>) {
+  return (
+    <span className="relative mt-1.5 block">
+      <select {...props} className={`${controlClass} appearance-none truncate pl-3 pr-10`}>
+        {children}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    </span>
+  );
+}
 
 function AutomationDialog({
   rule,
@@ -50,6 +66,9 @@ function AutomationDialog({
   const [tagIds, setTagIds] = useState<string[]>(rule?.tag_ids ?? []);
   const [ownerId, setOwnerId] = useState(rule?.owner_id ?? '');
   const forms = useMetaForms(origin === 'form');
+  const [stageId, setStageId] = useState(rule?.stage_id ?? '');
+  const pipelines = usePipelines();
+  const stages = useStages();
 
   const toggleTag = (id: string) =>
     setTagIds((list) => (list.includes(id) ? list.filter((t) => t !== id) : [...list, id]));
@@ -57,8 +76,8 @@ function AutomationDialog({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return toast.error('Dê um nome para a automação.');
-    if (!automationHasAction({ tag_ids: tagIds, owner_id: ownerId || null })) {
-      return toast.error('Escolha pelo menos uma etiqueta ou um responsável.');
+    if (!automationHasAction({ tag_ids: tagIds, owner_id: ownerId || null, stage_id: stageId || null })) {
+      return toast.error('Escolha um pipeline, uma etiqueta ou um responsável.');
     }
     try {
       await save.mutateAsync({
@@ -68,6 +87,7 @@ function AutomationDialog({
         formId: origin === 'form' && formId ? formId : null,
         tagIds,
         ownerId: ownerId || null,
+        stageId: stageId || null,
       });
       toast.success('Automação salva');
       onClose();
@@ -83,14 +103,13 @@ function AutomationDialog({
           <DialogHeader>
             <DialogTitle>{rule ? 'Editar automação' : 'Nova automação'}</DialogTitle>
             <DialogDescription>
-              Todo lead novo que chegar por essa origem recebe as etiquetas e o responsável escolhidos.
+              Todo lead novo que chegar por essa origem vai para a etapa, as etiquetas e o responsável escolhidos.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
-            <label className="block space-y-1 text-xs text-muted-foreground">
+          <div className="-mx-1 max-h-[60vh] space-y-4 overflow-y-auto px-1 py-0.5">
+            <label className={fieldClass}>
               Quando o lead chegar por
-              <select
-                className={selectClass}
+              <SelectField
                 value={origin}
                 onChange={(e) => {
                   const next = e.target.value as AutomationOrigin;
@@ -104,13 +123,13 @@ function AutomationDialog({
                     {ORIGIN_LABEL[o]}
                   </option>
                 ))}
-              </select>
-              <span className="block">{ORIGIN_HINT[origin]}</span>
+              </SelectField>
+              <span className={hintClass}>{ORIGIN_HINT[origin]}</span>
             </label>
             {origin === 'form' && (
-              <label className="block space-y-1 text-xs text-muted-foreground">
+              <label className={fieldClass}>
                 Formulário
-                <select className={selectClass} value={formId} onChange={(e) => setFormId(e.target.value)}>
+                <SelectField value={formId} onChange={(e) => setFormId(e.target.value)}>
                   <option value="">Qualquer formulário</option>
                   {(forms.data ?? []).map((f) => (
                     <option key={f.id} value={f.id}>
@@ -120,12 +139,13 @@ function AutomationDialog({
                   {formId && !(forms.data ?? []).some((f) => f.id === formId) && (
                     <option value={formId}>Formulário escolhido antes</option>
                   )}
-                </select>
+                </SelectField>
               </label>
             )}
-            <label className="block space-y-1 text-xs text-muted-foreground">
+            <label className={fieldClass}>
               Nome da automação
               <Input
+                className={`${controlClass} mt-1.5`}
                 autoComplete="off"
                 maxLength={60}
                 value={name}
@@ -135,10 +155,27 @@ function AutomationDialog({
                 }}
               />
             </label>
-            <fieldset className="space-y-1.5">
-              <legend className="text-xs text-muted-foreground">Aplicar as etiquetas</legend>
+            <label className={fieldClass}>
+              Mover para o pipeline
+              <SelectField value={stageId} onChange={(e) => setStageId(e.target.value)}>
+                <option value="">Não mover (fica em Novo lead)</option>
+                {(pipelines.data ?? []).map((p) => (
+                  <optgroup key={p.id} label={p.name}>
+                    {(stages.data ?? [])
+                      .filter((st) => st.pipeline_id === p.id)
+                      .map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {p.name} · {st.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </SelectField>
+            </label>
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium text-foreground">Aplicar as etiquetas</legend>
               {tags.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Ainda não há etiquetas. Crie na seção Etiquetas, abaixo.</p>
+                <p className="text-xs text-muted-foreground">Ainda não há etiquetas. Crie na aba Etiquetas.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {tags.map((t) => {
@@ -163,17 +200,17 @@ function AutomationDialog({
                 </div>
               )}
             </fieldset>
-            <label className="block space-y-1 text-xs text-muted-foreground">
+            <label className={fieldClass}>
               Definir o responsável
-              <select className={selectClass} value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+              <SelectField value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
                 <option value="">Não definir</option>
                 {members.map((m) => (
                   <option key={m.user_id} value={m.user_id}>
                     {memberName(m)}
                   </option>
                 ))}
-              </select>
-              <span className="block">
+              </SelectField>
+              <span className={hintClass}>
                 Só vale para o lead que nasce sem responsável. Quem já tem dono não é trocado.
               </span>
             </label>
@@ -208,7 +245,7 @@ function AutomationRow({
     const ok = await askConfirm({
       title: `Aplicar “${rule.name}” aos leads que já existem?`,
       description:
-        'As etiquetas entram em todos os leads dessa origem. O responsável só é definido onde está vazio.',
+        'As etiquetas entram em todos os leads dessa origem. O responsável só é definido onde está vazio. Só muda de etapa quem ainda está em Novo lead.',
       confirmLabel: 'Aplicar',
     });
     if (!ok) return;
@@ -216,7 +253,8 @@ function AutomationRow({
     if (res) {
       toast.success(
         `${res.tags_added} ${res.tags_added === 1 ? 'etiqueta aplicada' : 'etiquetas aplicadas'}` +
-          (rule.owner_id ? ` e ${res.owners_set} ${res.owners_set === 1 ? 'responsável definido' : 'responsáveis definidos'}` : ''),
+          (rule.owner_id ? ` e ${res.owners_set} ${res.owners_set === 1 ? 'responsável definido' : 'responsáveis definidos'}` : '') +
+          (rule.stage_id ? ` · ${res.moved ?? 0} ${res.moved === 1 ? 'lead movido' : 'leads movidos'}` : ''),
       );
     }
   }
@@ -269,6 +307,8 @@ export function AutomationsPanel() {
   const tags = useTags();
   const team = useTeam();
   const forms = useMetaForms(true);
+  const pipelines = usePipelines();
+  const stages = useStages();
   const [editing, setEditing] = useState<LeadAutomation | 'new' | null>(null);
 
   const members = (team.data ?? []).filter((m) => m.approved);
@@ -279,6 +319,12 @@ export function AutomationsPanel() {
       return m ? memberName(m) : null;
     },
     formName: (id: string) => (forms.data ?? []).find((f) => f.id === id)?.name ?? null,
+    stageName: (id: string) => {
+      const st = (stages.data ?? []).find((x) => x.id === id);
+      if (!st) return null;
+      const p = (pipelines.data ?? []).find((x) => x.id === st.pipeline_id);
+      return p ? `${p.name} · ${st.name}` : st.name;
+    },
   };
 
   return (
@@ -289,8 +335,8 @@ export function AutomationsPanel() {
             <Zap className="size-4" aria-hidden /> Automações
           </h2>
           <p className="text-xs text-muted-foreground">
-            Todo lead novo que chegar por uma origem recebe as etiquetas e o responsável que você escolher. Vale
-            para os leads criados daqui para frente e só roda quando o lead entra no pipeline, com o CRM aberto.
+            Lead de anúncio ou formulário entra sozinho; conversa comum, só se você enviar. Para cada origem,
+            escolha o pipeline, as etiquetas e o responsável.
           </p>
         </div>
         <Button size="sm" onClick={() => setEditing('new')}>

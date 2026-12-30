@@ -259,7 +259,7 @@ export function McpPanel() {
 
   if (settings.isLoading || (!s && !settings.isError)) {
     return (
-      <section className="mt-3" id="assistente">
+      <section className="mt-8" id="assistente">
         {header}
         <Skeleton className="mt-3 h-40 w-full rounded-xl" />
       </section>
@@ -268,7 +268,7 @@ export function McpPanel() {
 
   if (!s) {
     return (
-      <section className="mt-3" id="assistente">
+      <section className="mt-8" id="assistente">
         {header}
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-4 text-sm">
           <p className="text-muted-foreground">Não foi possível carregar a configuração do assistente.</p>
@@ -284,7 +284,7 @@ export function McpPanel() {
   const busy = save.isPending;
 
   return (
-    <section className="mt-3" id="assistente">
+    <section className="mt-8" id="assistente">
       <div className="flex items-start justify-between gap-3">
         {header}
         <span className={cn('flex-none rounded-full px-2.5 py-1 text-xs font-medium', TONE_CLASS[summary.tone])}>

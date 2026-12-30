@@ -168,7 +168,7 @@ export function MetaPanel() {
   const failedEvents = overview.data ? total(overview.data, 'failed', 'lead_form') + total(overview.data, 'failed', 'whatsapp') : 0;
 
   return (
-    <section className="mt-3" id="meta">
+    <section className="mt-8" id="meta">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Meta: conversão de leads</h2>

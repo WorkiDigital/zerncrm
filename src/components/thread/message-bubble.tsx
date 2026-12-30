@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Copy, MapPin, Pencil, Reply, Trash2, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import { QUICK_REACTIONS, supportsDelete, supportsEdit, supportsReactions, supportsReply } from '@/lib/capabilities';
+import { isUnofficialAccount, QUICK_REACTIONS, supportsDelete, supportsEdit, supportsReactions, supportsReply } from '@/lib/capabilities';
 import { formatPhonePretty, groupSenderColor, messagePreviewText } from '@/lib/format';
 import {
   getContacts,
@@ -175,8 +175,10 @@ export function MessageBubble({
   const location = getLocation(msg.metadata);
   const contacts = getContacts(msg.metadata);
 
-  const canReact = supportsReactions(platform);
-  const canReply = supportsReply(platform);
+  // Reagir e responder citando ainda não funcionam na API não oficial.
+  const unofficial = isUnofficialAccount(msg.accountId);
+  const canReact = !unofficial && supportsReactions(platform);
+  const canReply = !unofficial && supportsReply(platform);
   const canEdit = outgoing && supportsEdit(platform);
   const canDelete = outgoing && supportsDelete(platform);
   // No toolbar on optimistic stubs: they have no server id to act on yet.

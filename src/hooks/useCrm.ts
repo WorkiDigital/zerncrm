@@ -21,7 +21,7 @@ import type {
 import type { AutomationOrigin, LeadAutomation } from '@/lib/automations';
 import type { DateType } from '@/lib/date-types';
 import type { Goal, GoalKind, GoalProgressData } from '@/lib/goals';
-import { instagramLeadRow } from '@/lib/instagram-lead';
+import { manualLeadRow } from '@/lib/instagram-lead';
 import type { LeadConversationLink } from '@/lib/lead-conversations';
 import { LeadSnapshot } from '@/lib/lead-snapshot';
 import { LeadSyncRunner } from '@/lib/lead-sync-runner';
@@ -231,8 +231,8 @@ export function useLeadSync() {
 }
 
 /**
- * Leva uma conversa do Direct do Instagram para o pipeline, na etapa "Novo lead".
- * O Instagram não cria lead sozinho: quem decide é a pessoa, conversa por conversa.
+ * Leva uma conversa para o pipeline, na etapa "Novo lead" (a automação pode movê-la).
+ * Direct do Instagram e WhatsApp sem anúncio nem formulário não viram lead sozinhos: quem decide é a pessoa.
  */
 export function useSendToPipeline() {
   const queryClient = useQueryClient();
@@ -246,7 +246,7 @@ export function useSendToPipeline() {
       if (!stage) throw new Error('Etapa "Novo lead" não encontrada.');
       // Quem só vê os próprios leads precisa ser o responsável, senão o lead some da tela dele.
       const ownerId = me.data && !seesAllLeads(me.data) ? me.data.user_id : null;
-      const row = instagramLeadRow(conv, { stageId: stage.id, ownerId });
+      const row = manualLeadRow(conv, { stageId: stage.id, ownerId });
       const { error } = await createClient()
         .from('leads')
         .upsert(row, { onConflict: 'account_id,conversation_id', ignoreDuplicates: true });
@@ -1002,7 +1002,7 @@ export function useAutomations(enabled = true) {
     queryFn: async (): Promise<LeadAutomation[]> => {
       const { data, error } = await createClient()
         .from('lead_automations')
-        .select('id, name, origin, form_id, tag_ids, owner_id, enabled, created_at')
+        .select('id, name, origin, form_id, tag_ids, owner_id, stage_id, enabled, created_at')
         .order('created_at');
       fail(error);
       return (data ?? []) as LeadAutomation[];
@@ -1017,6 +1017,7 @@ export interface AutomationInput {
   formId: string | null;
   tagIds: string[];
   ownerId: string | null;
+  stageId: string | null;
 }
 
 export function useAutomationActions() {
@@ -1033,6 +1034,7 @@ export function useAutomationActions() {
         form_id: v.origin === 'form' ? v.formId : null,
         tag_ids: v.tagIds,
         owner_id: v.ownerId,
+        stage_id: v.stageId,
         updated_at: new Date().toISOString(),
       };
       const q = createClient().from('lead_automations');
@@ -1063,10 +1065,10 @@ export function useAutomationActions() {
   });
   /** Aplica a regra aos leads que já existem: etiquetas em todos os que casam, responsável só onde está vazio. */
   const applyExisting = useMutation({
-    mutationFn: async (id: string): Promise<{ tags_added: number; owners_set: number }> => {
+    mutationFn: async (id: string): Promise<{ tags_added: number; owners_set: number; moved?: number }> => {
       const { data, error } = await createClient().rpc('automation_apply_existing', { p_rule: id });
       fail(error);
-      return data as { tags_added: number; owners_set: number };
+      return data as { tags_added: number; owners_set: number; moved?: number };
     },
     onSuccess: () =>
       Promise.all([

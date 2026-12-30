@@ -28,7 +28,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch, ApiError } from '@/lib/api-client';
-import { isWhatsApp, supportsAttachments, supportsReply, supportsTyping } from '@/lib/capabilities';
+import { isUnofficialAccount, isWhatsApp, supportsAttachments, supportsReply, supportsTyping } from '@/lib/capabilities';
 import { messagePreviewText } from '@/lib/format';
 import { isWhatsAppOutside24h, makeOptimisticMessage } from '@/lib/optimistic';
 import { useEverOpened, useIdlePreload } from '@/hooks/useLazyMount';
@@ -173,13 +173,14 @@ export function Composer({
   attachmentRef.current = attachment;
 
   const platform = conversation.platform;
-  const canAttach = supportsAttachments(platform);
+  const unofficial = isUnofficialAccount(conversation.accountId);
+  const canAttach = !unofficial && supportsAttachments(platform);
   const whatsapp = isWhatsApp(platform);
   useIdlePreload(preloadDrawers, whatsapp);
 
   // Outside WhatsApp's 24h customer-care window only approved templates are
   // deliverable, so the whole composer row swaps for the template picker.
-  const outside24h = isWhatsAppOutside24h({ platform, messages, messagesLoading });
+  const outside24h = !unofficial && isWhatsAppOutside24h({ platform, messages, messagesLoading });
   const template = useTemplateComposer({
     accountId: conversation.accountId,
     enabled: outside24h,
@@ -836,7 +837,7 @@ export function Composer({
             </Button>
           ))}
 
-        {whatsapp && (
+        {whatsapp && !unofficial && (
           <VoiceRecorder
             disabled={sending}
             onRecorded={sendVoiceNote}

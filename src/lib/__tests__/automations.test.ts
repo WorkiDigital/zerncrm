@@ -64,3 +64,14 @@ describe('automationSummary', () => {
     );
   });
 });
+
+describe('mover para pipeline', () => {
+  const lookup = { tagName: () => null, ownerName: () => null, formName: () => null, stageName: () => 'Tráfego · Novo' };
+
+  it('só mover já é uma ação e aparece no resumo', () => {
+    expect(automationHasAction({ tag_ids: [], owner_id: null, stage_id: 's1' })).toBe(true);
+    expect(
+      automationSummary({ origin: 'whatsapp_ad', form_id: null, tag_ids: [], owner_id: null, stage_id: 's1' }, lookup),
+    ).toContain('vai para Tráfego · Novo');
+  });
+});

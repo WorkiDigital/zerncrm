@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const zernioFetch = vi.fn();
 let selected: string[] = [];
+let hiddenGroups = new Set<string>();
+const listCalls: { id: string; hideGroups?: boolean }[] = [];
+
+vi.mock('@/lib/server/openwa-prefs', () => ({ hiddenGroupSessions: async () => hiddenGroups }));
 
 vi.mock('@/lib/server/zernio', () => ({
   hasApiKey: () => true,
@@ -28,7 +32,10 @@ vi.mock('@/lib/server/settings', () => ({
 vi.mock('@/lib/server/openwa', () => ({
   openwaConfigured: () => true,
   openwaSessionIdOf: (id: string) => (id.startsWith('openwa:') ? id.slice(7) : null),
-  openwaListConversations: async (id: string) => [{ id: `chat-${id}`, platform: 'whatsapp' }],
+  openwaListConversations: async (id: string, opts?: { hideGroups?: boolean }) => {
+    listCalls.push({ id, hideGroups: opts?.hideGroups });
+    return [{ id: `chat-${id}`, platform: 'whatsapp' }];
+  },
 }));
 
 const get = async () => {
@@ -37,6 +44,8 @@ const get = async () => {
 };
 
 beforeEach(() => {
+  hiddenGroups = new Set();
+  listCalls.length = 0;
   zernioFetch.mockReset();
   zernioFetch.mockImplementation(async () =>
     Response.json({ data: [{ id: 'z1', accountId: 'zer', platform: 'whatsapp' }] }),
@@ -56,5 +65,12 @@ describe('lista de conversas', () => {
     const body = await get();
     expect(body.data.map((c: { id: string }) => c.id)).toEqual(['z1', 'chat-one']);
     expect(zernioFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('respeita a escolha de grupos de cada instância', async () => {
+    selected = ['openwa:one', 'openwa:two'];
+    hiddenGroups = new Set(['two']);
+    await get();
+    expect(listCalls).toEqual([{ id: 'one', hideGroups: false }, { id: 'two', hideGroups: true }]);
   });
 });

@@ -13,7 +13,7 @@ import {
   initials,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { Lead, PipelineStage, Tag } from '@/lib/crm-types';
+import type { Lead, Tag } from '@/lib/crm-types';
 import { isGroupConversation } from '@/lib/inbox-filters';
 import { describeRadar, radarState } from '@/lib/radar';
 import { UsersRound } from 'lucide-react';
@@ -27,7 +27,6 @@ export function ConversationRow({
   allAccountsMode,
   onSelect,
   tags = [],
-  stage,
   calledLead,
 }: {
   conversation: Conversation;
@@ -36,7 +35,6 @@ export function ConversationRow({
   allAccountsMode: boolean;
   onSelect: (conv: Conversation) => void;
   tags?: Tag[];
-  stage?: PipelineStage;
   /** Lead desta conversa, quando o robô chamou a equipe e ninguém respondeu. */
   calledLead?: Lead;
 }) {
@@ -69,14 +67,14 @@ export function ConversationRow({
       onClick={() => onSelect(conversation)}
       aria-current={isSelected ? 'true' : undefined}
       className={cn(
-        'flex min-h-[76px] w-full items-center gap-3 rounded-lg border border-transparent border-b-[var(--chat-border)] px-2.5 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+        'flex min-h-[68px] w-full items-center gap-3 border-b border-[var(--chat-border)] px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
         isSelected
-          ? 'border-[var(--inbox-selected-border)] bg-[var(--inbox-selected)] shadow-[inset_3px_0_0_var(--inbox-gold)]'
-          : 'hover:bg-[var(--chat-hover)]',
+          ? 'bg-[var(--chat-hover)]'
+          : 'hover:bg-[color-mix(in_oklab,var(--chat-hover)_60%,transparent)]',
       )}
     >
       <div className="relative flex-none">
-        <Avatar className="size-11 md:size-12">
+        <Avatar className="size-11">
           {conversation.participantPicture && (
             <AvatarImage src={conversation.participantPicture} alt="" referrerPolicy="no-referrer" />
           )}
@@ -95,7 +93,7 @@ export function ConversationRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className={cn('truncate text-sm', unread || isSelected ? 'font-semibold' : 'font-medium')}>{name}</span>
+          <span className="truncate text-sm font-semibold">{name}</span>
           {isVerifiedType(conversation.participantVerifiedType) && (
             <XVerifiedBadge type={conversation.participantVerifiedType} />
           )}
@@ -112,7 +110,7 @@ export function ConversationRow({
           >
             {preview || 'Mensagem sem texto'}
           </span>
-          {unread && <span aria-label={`${conversation.unreadCount} não lidas`} className="ml-auto flex min-w-5 flex-none items-center justify-center rounded-full bg-[var(--inbox-unread)] px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">{(conversation.unreadCount ?? 0) > 99 ? '99+' : conversation.unreadCount}</span>}
+          {unread && <span aria-label={`${conversation.unreadCount} não lidas`} className="ml-auto size-2 flex-none rounded-full bg-primary" />}
         </div>
         {called && (
           <div className={cn('mt-0.5 flex items-center gap-1 text-xs font-medium', called.tone === 'red' ? 'text-destructive' : 'text-[var(--chat-warning-fg)]')} title={called.title}>
@@ -128,9 +126,8 @@ export function ConversationRow({
             {tags.length > 3 && <span className="text-xs text-muted-foreground">+{tags.length - 3}</span>}
           </div>
         )}
-        {(contactId || viaAccount || (stage && !group)) && (
+        {(contactId || viaAccount) && (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            {stage && !group && <span className="flex min-w-0 items-center gap-1"><span className="size-1.5 flex-none rounded-full" style={{ backgroundColor: stage.color }} /><span className="truncate">{stage.name}</span></span>}
             {contactId && <span className="min-w-0 truncate">{contactId}</span>}
             {viaAccount && (
               <span className="max-w-44 flex-none truncate rounded-full bg-muted px-1.5 py-px text-xs">
