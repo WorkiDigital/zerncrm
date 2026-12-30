@@ -157,7 +157,7 @@ export function MessageList({
   }, [registerApi, scrollToMessage, handleLoadOlder]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[var(--wa-bg)]">
+    <div className="wa-wallpaper flex min-h-0 flex-1 flex-col">
     <div ref={containerRef} className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[1050px] px-3 py-5 sm:px-6 lg:px-8">
         {isLoading ? (
