@@ -32,10 +32,13 @@ Limites conhecidos: o valor em R$ é escondido na tela, não no banco; lead sem 
 - **Painel do lead ao lado da conversa** (ou por botão, em telas menores): etapa, responsável, respostas do formulário, valor, data marcada, próxima ação, etiquetas, notas e jornada.
 - Bloquear e desbloquear contato, e discador de ligações do WhatsApp Business (opcional, por variável de ambiente).
 - O discador, as gavetas de anexo e o diálogo de nova mensagem são carregados sob demanda.
-- **WhatsApp não oficial (OpenWA, QR code):** texto, foto, vídeo, áudio (inclusive nota de voz gravada no navegador) e arquivo de qualquer tipo, mais link de chamada de voz ou vídeo (gerado e mandado como texto na conversa). Sem janela de 24h, templates, localização, contato ou mensagens interativas — isso é só da API oficial (Zernio).
+- **WhatsApp não oficial (OpenWA, QR code):** texto, foto, vídeo, áudio (inclusive nota de voz gravada no navegador) e arquivo de qualquer tipo, mais ligação de voz pelo computador e link de chamada de voz ou vídeo. Sem janela de 24h, templates, localização, contato ou mensagens interativas — isso é só da API oficial (Zernio).
 - **Visual da conversa:** cores clássicas do WhatsApp (fundo bege com desenhos, balão verde para o que a equipe envia, com "rabicho"), cabeçalho compacto com nome, telefone e última atividade, e campo de mensagem em uma barra única.
 - **Barra de mensagem:** emoji, anexo, áudio e enviar, no computador e no celular. As respostas salvas não têm botão: digitar "/" abre a lista. Em telas com menos de 360 px o cabeçalho mostra só o telefone.
-- **Botão de ligar (WhatsApp não oficial):** o telefone no cabeçalho envia um link de chamada de voz ou de vídeo na conversa. Esse canal não disca direto. Não aparece em grupos.
+- **Botão de ligar (WhatsApp não oficial):** o telefone no cabeçalho tem **Ligar agora** (ligação de voz real, com o microfone e o som do computador ou celular) e o envio de link de voz ou vídeo. Não aparece em grupos. Quem pode enviar mensagem pode ligar.
+  - A ligação é experimental e usa a conexão não oficial: há risco de bloqueio do número. O gateway aceita **uma ligação por vez**, toca por até 60 s e a conversa dura no máximo 3 minutos. Precisa de `CALLS_TEST_ENABLED=true` e do motor Baileys no gateway.
+  - A ligação continua ao trocar de conversa ou de página e é encerrada ao fechar a aba. Não há gravação no CRM.
+  - Um áudio cujo arquivo não existe mais no gateway aparece como **Áudio indisponível**.
 - **Áudio que não carrega:** o CRM tenta de novo sozinho três vezes (após 2, 5 e 10 segundos). Se ainda falhar, mostra "Tentar de novo" e o download.
 
 ## Pipeline (`/pipeline`)

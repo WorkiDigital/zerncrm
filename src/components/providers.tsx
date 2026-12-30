@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AppearanceRuntime } from '@/hooks/useAppearance';
 import { LiveUpdates } from '@/components/live-updates';
+import { LiveCallPanel } from '@/components/live-call-panel';
 import { ApiError } from '@/lib/api-client';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -33,6 +34,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <AppearanceRuntime />
       <LiveUpdates />
       {children}
+      <LiveCallPanel />
       <Toaster richColors position="top-right" />
     </QueryClientProvider>
   );

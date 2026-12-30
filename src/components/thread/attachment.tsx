@@ -68,6 +68,7 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
   const [duration, setDuration] = useState(0);
   const [rate, setRate] = useState(1);
   const [failed, setFailed] = useState(false);
+  const [gone, setGone] = useState(false);
   const retries = useRef(0);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heights = useMemo(() => barHeights(src), [src]);
@@ -90,6 +91,10 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
     const delay = RETRY_DELAYS_MS[retries.current];
     if (delay === undefined) {
       setFailed(true);
+      // Se o arquivo não existe mais (404), tentar de novo não adianta.
+      void fetch(src)
+        .then((res) => setGone(res.status === 404))
+        .catch(() => {});
       return;
     }
     retries.current += 1;
@@ -101,6 +106,15 @@ function VoiceNote({ src, name }: { src: string; name?: string }) {
     retries.current = 0;
     setFailed(false);
   };
+
+  if (gone) {
+    return (
+      <div className={LINK_ROW}>
+        <Mic className="size-5 shrink-0 text-muted-foreground" />
+        <span className="text-sm text-muted-foreground">Áudio indisponível</span>
+      </div>
+    );
+  }
 
   if (failed) {
     return (

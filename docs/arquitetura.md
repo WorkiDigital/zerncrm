@@ -99,6 +99,7 @@ Revogar o acesso de alguém pode levar até 15 segundos para valer no middleware
 
 ## Segurança
 
+- **Ligação do WhatsApp não oficial:** `POST /api/conversations/{id}/live-call` passa pela guarda de envio, tira o telefone da própria conversa e inicia a ligação no gateway (`/test-call`). O navegador recebe um token assinado de 5 minutos, preso à pessoa e àquela ligação, e usa `/api/openwa/live-call` para o estado (GET, 1 por segundo), o áudio (POST, PCM 16 kHz a cada ~180 ms) e desligar (DELETE). Essas três não repetem a guarda completa: valem o login e a aprovação do middleware mais o token. Cada ligação gera várias chamadas por segundo ao servidor.
 - **Chave da Zernio** só no servidor. As únicas variáveis públicas são o endereço e a chave pública do Supabase e a flag do discador.
 - **Webhook:** confere o formato e a assinatura `X-Zernio-Signature` (HMAC-SHA256 do corpo, comparação em tempo constante). Como não tem sessão, lê os aparelhos por funções do banco que exigem um segredo; no banco fica só o hash SHA-256 dele. Não usa a chave de serviço do Supabase.
 - **Fila dos fluxos:** quando a Zernio recusa por excesso (429, ou o limite por hora da Meta), o motor para naquele bloco com `FlowBusy` e a conversa espera em `flow_sessions` (`waiting = 'time'`, com `fila_em` e `fila_desde` em `vars`). O relógio de cada minuto (`drainDue`) atende em turmas de 25 por até 45 segundos e continua da mesma parte, sem repetir a que já saiu. Desiste depois de 12 horas.

@@ -55,6 +55,9 @@ function sessionFetch(sessionId: string, path: string, init?: RequestInit): Prom
   return openwaFetch(`/api/sessions/${sessionId}${path}`, init);
 }
 
+/** Chamada a uma rota da sessão, para os outros módulos do servidor (a chave não sai daqui). */
+export const openwaSessionFetch = sessionFetch;
+
 // The OpenWA batch endpoint accepts at most 50 ids and can return partial results.
 // Keep photos per session (the same chat can have different visibility in another session).
 // This bounded cache is local to the server process; a cold start simply fetches photos again.

@@ -15,7 +15,7 @@ const JITTER_SECONDS = 0.15;
 /** Atraso máximo acumulado: passou disso, descarta para a conversa não ficar com eco de tempo. */
 const MAX_LAG_SECONDS = 0.8;
 
-const CAPTURE_WORKLET = `
+export const CAPTURE_WORKLET = `
 class Capture extends AudioWorkletProcessor {
   process(inputs) {
     const channel = inputs[0] && inputs[0][0];
@@ -26,7 +26,7 @@ class Capture extends AudioWorkletProcessor {
 registerProcessor('call-capture', Capture);
 `;
 
-async function askMicrophone(): Promise<MediaStream> {
+export async function askMicrophone(): Promise<MediaStream> {
   try {
     return await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },

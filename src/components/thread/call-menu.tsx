@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2, Phone, Video } from 'lucide-react';
+import { Loader2, Phone, PhoneCall, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,16 +9,15 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { apiFetch, ApiError } from '@/lib/api-client';
+import { liveCall } from '@/lib/calls/gateway-call';
 import type { Conversation } from '@/lib/types';
 
-/**
- * Botão de telefone do WhatsApp não oficial: ele não consegue discar, então gera um link de
- * chamada e o envia na conversa.
- */
-export function CallLinkMenu({ conversation, onSent }: { conversation: Conversation; onSent: () => void }) {
+/** Botão de telefone do WhatsApp não oficial: liga pelo computador ou envia um link de chamada na conversa. */
+export function CallMenu({ conversation, onSent }: { conversation: Conversation; onSent: () => void }) {
   const [sending, setSending] = useState(false);
   const base = `/api/conversations/${encodeURIComponent(conversation.id)}`;
   const post = <T,>(url: string, body: Record<string, unknown>) =>
@@ -44,6 +43,15 @@ export function CallLinkMenu({ conversation, onSent }: { conversation: Conversat
     }
   };
 
+  const call = () => {
+    const started = liveCall.start({
+      conversationId: conversation.id,
+      accountId: conversation.accountId,
+      name: conversation.participantName || 'Contato',
+    });
+    if (!started) toast.error('Você já está em uma ligação.');
+  };
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -52,6 +60,10 @@ export function CallLinkMenu({ conversation, onSent }: { conversation: Conversat
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem onSelect={call}>
+          <PhoneCall className="size-4" /> Ligar agora
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuLabel>Enviar link de chamada</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => void send('audio')}>
           <Phone className="size-4" /> Voz
