@@ -47,7 +47,17 @@ Todas as 13 migrations novas foram aplicadas em produção, em ordem, via MCP do
 
 Checagem final: `list_tables` confirmou as 11 tabelas novas, `get_advisors` (segurança e performance) não trouxe nada inesperado — só avisos informativos já esperados pelo padrão do projeto (funções `security definer` chamadas por `anon`/webhook, que conferem o próprio segredo, igual às demais; tabelas novas sem índice usado ainda, por estarem vazias).
 
-## 5. Pendências operacionais (fora do código e das migrations)
+## 5. Relógio dos fluxos (Vault + pg_cron + pg_net)
 
-- **Vault do Supabase**: criar o segredo `flows_tick_secret` (usado por `flow_tick_ok`, o relógio que processa esperas e prazos dos fluxos). Sem ele, o relógio dos fluxos não roda.
-- **Deploy**: o PR #4 ainda não foi mesclado nem publicado em produção — o código dos Flows só passa a valer depois do merge e do deploy na Vercel.
+Feito em 30/12/2026, direto no projeto Supabase ("bzap crm", `epezznvoppmnetxssize`), fora de migration (o valor do segredo não vai para o git):
+
+- Extensões `pg_cron` e `pg_net` ligadas (`create extension if not exists`).
+- Segredo aleatório (32 bytes, base64url) gravado no Vault com `vault.create_secret(..., 'flows_tick_secret', ...)`. Conferido com `select public.flow_tick_ok('<segredo>')` → `true`.
+- Job `cron.schedule('flows-tick', '* * * * *', ...)` agendado (jobid 1, ativo): a cada minuto faz um `net.http_post` para `https://zerncrm-gules.vercel.app/api/webhooks/flows-tick`, com `Authorization: Bearer <segredo>` lido do Vault na hora (`vault.decrypted_secrets`) e `timeout_milliseconds: 55000`.
+- O valor do segredo não fica em nenhum arquivo deste repositório — só no Vault do Supabase.
+
+**Importante:** até o PR #4 ser mesclado e o deploy sair na Vercel, essa rota (`/api/webhooks/flows-tick`) ainda não existe em produção — o cron vai bater nela a cada minuto e receber 404 sem problema nenhum, até o deploy. Depois do deploy não precisa fazer mais nada: o relógio já está rodando.
+
+## 6. Pendência restante
+
+- **Deploy**: o PR #4 ainda não foi mesclado nem publicado em produção — o código dos Flows (e o relógio) só passam a valer depois do merge e do deploy na Vercel.
