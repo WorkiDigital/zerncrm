@@ -9,6 +9,13 @@ export function floatToPcm16(samples: Float32Array): Uint8Array {
   return new Uint8Array(view.buffer);
 }
 
+/** Volume de um trecho (RMS ampliado), de 0 a 1. */
+export function voiceLevel(samples: Float32Array): number {
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return samples.length ? Math.min(1, Math.sqrt(sum / samples.length) * 5) : 0;
+}
+
 export function pcm16ToFloat(bytes: Uint8Array): Float32Array<ArrayBuffer> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out = new Float32Array(bytes.byteLength >> 1);

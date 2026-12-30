@@ -1,7 +1,7 @@
 import { Downsampler, fromBase64, toBase64 } from '@/lib/calls/audio';
 import { askMicrophone, CAPTURE_WORKLET } from '@/lib/calls/browser-call';
 import type { GatewayCallState } from '@/lib/calls/gateway-types';
-import { floatToPcm16, PCM_RATE, pcm16ToFloat } from '@/lib/calls/pcm16';
+import { floatToPcm16, PCM_RATE, pcm16ToFloat, voiceLevel } from '@/lib/calls/pcm16';
 
 /**
  * A ligação do WhatsApp não oficial no navegador. Vive fora dos componentes para continuar no ar quando a
@@ -9,6 +9,14 @@ import { floatToPcm16, PCM_RATE, pcm16ToFloat } from '@/lib/calls/pcm16';
  */
 export interface LiveCallView {
   name: string;
+  /** Telefone ou outro identificador mostrado sob o nome. */
+  contact: string | null;
+  picture: string | null;
+  /** Chave da cor do avatar sem foto. */
+  avatarKey: string;
+  /** Volume recente de cada lado, de 0 a 1, para as ondas da tela. */
+  myLevel: number;
+  theirLevel: number;
   phase: 'starting' | 'ringing' | 'active' | 'ended';
   muted: boolean;
   /** Quando o outro lado atendeu (ms). */
@@ -162,6 +170,8 @@ class LiveCall {
     const mic = new Float32Array(this.queuedSamples);
     parts.reduce((at, part) => (mic.set(part, at), at + part.length), 0);
     this.queuedSamples = 0;
+    const myLevel = voiceLevel(mic);
+    let theirLevel = 0;
     try {
       const res = await fetch('/api/openwa/live-call', {
         method: 'POST',
@@ -172,12 +182,15 @@ class LiveCall {
       if (res.ok) {
         const { data } = (await res.json()) as { data: { audio: string; cursor: number } };
         this.cursor = data.cursor;
-        this.play(pcm16ToFloat(fromBase64(data.audio)));
+        const heard = pcm16ToFloat(fromBase64(data.audio));
+        theirLevel = voiceLevel(heard);
+        this.play(heard);
       }
     } catch {
       // Uma rodada perdida é uma falha curta; a próxima segue.
     }
     if (!this.closed) {
+      this.emit(this, { myLevel, theirLevel });
       this.sendTimer = setTimeout(() => void this.exchange(), Math.max(0, SEND_EVERY_MS - (Date.now() - started)));
     }
   }
@@ -244,12 +257,23 @@ export const liveCall = {
   },
   snapshot: () => snapshot,
   /** Devolve false quando já existe uma ligação em andamento nesta aba. */
-  start(input: { conversationId: string; accountId: string; name: string }): boolean {
+  start(input: {
+    conversationId: string;
+    accountId: string;
+    name: string;
+    contact: string | null;
+    picture: string | null;
+    avatarKey: string;
+  }): boolean {
     if (active && active.view.phase !== 'ended') return false;
-    active = new LiveCall({ name: input.name, phase: 'starting', muted: false, answeredAt: null, message: null }, update);
+    const { conversationId, accountId, ...contact } = input;
+    active = new LiveCall(
+      { ...contact, myLevel: 0, theirLevel: 0, phase: 'starting', muted: false, answeredAt: null, message: null },
+      update,
+    );
     window.addEventListener('pagehide', onPageHide);
     publish({ ...active.view });
-    void active.start(input.conversationId, input.accountId);
+    void active.start(conversationId, accountId);
     return true;
   },
   hangup: () => active?.hangup(),

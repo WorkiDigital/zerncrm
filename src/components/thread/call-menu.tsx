@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { liveCall } from '@/lib/calls/gateway-call';
+import { conversationContactLabel, conversationDisplayName } from '@/lib/format';
 import type { Conversation } from '@/lib/types';
 
 /** Botão de telefone do WhatsApp não oficial: liga pelo computador ou envia um link de chamada na conversa. */
@@ -44,10 +45,14 @@ export function CallMenu({ conversation, onSent }: { conversation: Conversation;
   };
 
   const call = () => {
+    const name = conversationDisplayName(conversation);
     const started = liveCall.start({
       conversationId: conversation.id,
       accountId: conversation.accountId,
-      name: conversation.participantName || 'Contato',
+      name,
+      contact: conversationContactLabel(conversation) || null,
+      picture: conversation.participantPicture || null,
+      avatarKey: conversation.participantId ?? name,
     });
     if (!started) toast.error('Você já está em uma ligação.');
   };

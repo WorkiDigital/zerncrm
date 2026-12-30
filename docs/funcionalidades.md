@@ -36,6 +36,7 @@ Limites conhecidos: o valor em R$ é escondido na tela, não no banco; lead sem 
 - **Visual da conversa:** cores clássicas do WhatsApp (fundo bege com desenhos, balão verde para o que a equipe envia, com "rabicho"), cabeçalho compacto com nome, telefone e última atividade, e campo de mensagem em uma barra única.
 - **Barra de mensagem:** emoji, anexo, áudio e enviar, no computador e no celular. As respostas salvas não têm botão: digitar "/" abre a lista. Em telas com menos de 360 px o cabeçalho mostra só o telefone.
 - **Botão de ligar (WhatsApp não oficial):** o telefone no cabeçalho tem **Ligar agora** (ligação de voz real, com o microfone e o som do computador ou celular) e o envio de link de voz ou vídeo. Não aparece em grupos. Quem pode enviar mensagem pode ligar.
+- **Tela da ligação:** foto do contato (ou as iniciais), nome, telefone, estado ou duração, ondas de quem está falando, mudo e desligar. No celular ocupa a tela toda e pode ser minimizada; no computador é um cartão no canto.
   - A ligação é experimental e usa a conexão não oficial: há risco de bloqueio do número. O gateway aceita **uma ligação por vez**, toca por até 60 s e a conversa dura no máximo 3 minutos. Precisa de `CALLS_TEST_ENABLED=true` e do motor Baileys no gateway.
   - A ligação continua ao trocar de conversa ou de página e é encerrada ao fechar a aba. Não há gravação no CRM.
   - Um áudio cujo arquivo não existe mais no gateway aparece como **Áudio indisponível**.
